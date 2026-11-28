@@ -188,13 +188,6 @@ static NSArray<UIImage *> *KZPresetImages(void) {
     return a;
 }
 
-static NSArray<NSString *> *KZPresetNames(void) {
-    NSMutableArray *a = [NSMutableArray array];
-    for (int i = 0; i < kKZPresetCount; i++) [a addObject:[NSString stringWithUTF8String:kKZPresetNames[i]]];
-    NSInteger n = (NSInteger)KZCustomList().count;
-    for (NSInteger i = 0; i < n; i++) [a addObject:[NSString stringWithFormat:@"自定%ld", (long)(i + 1)]];
-    return a;
-}
 
 
 static BOOL gPresetEditMode = NO;
