@@ -114,6 +114,8 @@ static void KZPost(void) { notify_post(KZ_NOTIFY); }
 
 - (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
     [super refreshCellContentsWithSpecifier:specifier];
+    self.textLabel.hidden = YES;
+    self.detailTextLabel.hidden = YES;
     if (!_slider) return;
     double d = [self cur];
     _slider.value = (float)d;
@@ -208,6 +210,10 @@ static BOOL gPresetEditMode = NO;
     self = [super initWithStyle:style reuseIdentifier:reuseIdentifier specifier:specifier];
     if (self) {
         self.selectionStyle = UITableViewCellSelectionStyleNone;
+        // PSTableCell 会画 specifier 名字（"素材"），会和缩略图重叠，把它彻底藏起来
+        self.textLabel.hidden = YES;
+        self.textLabel.text = @"";
+        self.detailTextLabel.hidden = YES;
         [self kzRebuild];
     }
     return self;
@@ -260,6 +266,8 @@ static BOOL gPresetEditMode = NO;
 
 - (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
     [super refreshCellContentsWithSpecifier:specifier];
+    self.textLabel.hidden = YES;
+    self.detailTextLabel.hidden = YES;
     if (_builtCount != (NSInteger)KZPresetImages().count) [self kzRebuild];
     if (!_btns.count) return;
     NSInteger cur = (NSInteger)round([KZPrefStr(@"eyePreset") doubleValue]);
@@ -577,19 +585,8 @@ static BOOL gPresetEditMode = NO;
 }
 
 - (void)importPhoto {
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"导入素材"
-                                                              message:@"选择图片来源"
-                                                       preferredStyle:UIAlertControllerStyleActionSheet];
-    [a addAction:[UIAlertAction actionWithTitle:@"从相册选择" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
-        [self pickFromPhotos];
-    }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"从文件选择（PNG/JPG）" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
-        [self pickFromFiles];
-    }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    a.popoverPresentationController.sourceView = self.view;
-    a.popoverPresentationController.sourceRect = CGRectMake(self.view.bounds.size.width / 2, self.view.bounds.size.height / 2, 1, 1);
-    [self presentViewController:a animated:YES completion:nil];
+    // 只要文件导入（PNG/JPG/HEIC），不再提供相册
+    [self pickFromFiles];
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
