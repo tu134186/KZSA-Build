@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.56"
+#define KZ_VER "1.57"
 
 #pragma mark - 日志
 
@@ -157,7 +157,8 @@ static double gActiveSince = 0;
 static double gEyeGate = 2.8;
 static BOOL KZEyeAllowed(void) {
     if (gActiveSince <= 0) return NO;
-    return (CACurrentMediaTime() - gActiveSince) >= gEyeGate;
+    double gate = KZCaptured() ? 0.35 : gEyeGate;   // isCaptured 只有在倒计时结束后才为真
+    return (CACurrentMediaTime() - gActiveSince) >= gate;
 }
 
 #pragma mark - 写轮眼视图
@@ -433,9 +434,10 @@ static void KZInjectInto(UIView *host, NSString *slot) {
         eye = KZMakeEye(KZEyeSide());
         [host addSubview:eye];
         KZOnce([NSString stringWithFormat:@"inj-%@", slot],
-               [NSString stringWithFormat:@"[inject] %@ ← %@ %.0fx%.0f",
+               [NSString stringWithFormat:@"[inject] %@ ← %@ %.0fx%.0f t=%.2f",
                 slot, NSStringFromClass(host.class),
-                CGRectGetWidth(host.bounds), CGRectGetHeight(host.bounds)]);
+                CGRectGetWidth(host.bounds), CGRectGetHeight(host.bounds),
+                gActiveSince > 0 ? (CACurrentMediaTime() - gActiveSince) : -1.0]);
     } else if (eye.superview != host) {
         [eye removeFromSuperview];
         [host addSubview:eye];
@@ -571,7 +573,7 @@ static void KZTick(void) {
             gActiveSince = now;
             gSeen = nil;
             if (gLeadingPills) [gLeadingPills removeAllObjects];
-            PLog(@"[state] 录屏开始（倒计时保护 %.1fs）", gEyeGate);
+            PLog(@"[state] 录屏开始 cap=%d rec=%d gate=%.1f/0.35", (int)KZCaptured(), (int)KZRecorderRecording(), gEyeGate);
         }
     } else if (gWasActive && (now - gLastActiveAt) > 3.0) {
         // 连续 3 秒都检测不到录屏才算结束 —— 暂停时 isCaptured 会短暂掉一下，不能立刻清
