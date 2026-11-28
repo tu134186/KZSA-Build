@@ -206,7 +206,7 @@ static BOOL gPresetEditMode = NO;
     NSMutableArray<UIControl *> *_wraps;
     NSMutableArray<UIButton *> *_btns;
     NSMutableArray<UILabel *> *_badges;
-    NSMutableArray<UILabel *> *_labels;
+    NSInteger _builtCount;
 }
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style
@@ -215,166 +215,139 @@ static BOOL gPresetEditMode = NO;
     self = [super initWithStyle:style reuseIdentifier:reuseIdentifier specifier:specifier];
     if (self) {
         self.selectionStyle = UITableViewCellSelectionStyleNone;
-        _wraps = [NSMutableArray array];
-        _btns = [NSMutableArray array];
-        _badges = [NSMutableArray array];
-        _labels = [NSMutableArray array];
-
-        NSArray<UIImage *> *imgs = KZPresetImages();
-        NSArray<NSString *> *names = KZPresetNames();
-        for (NSInteger i = 0; i < imgs.count; i++) {
-            UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-            b.tag = i;
-            b.layer.cornerRadius = 20;
-            b.layer.masksToBounds = YES;
-            b.backgroundColor = [UIColor blackColor];
-            b.imageView.contentMode = UIViewContentModeScaleAspectFill;
-            [b setImage:imgs[i] forState:UIControlStateNormal];
-            b.userInteractionEnabled = NO;
-
-            UILabel *lb = [[UILabel alloc] init];
-            lb.text = names[i];
-            lb.font = [UIFont systemFontOfSize:9 weight:UIFontWeightRegular];
-            lb.textColor = [UIColor secondaryLabelColor];
-            lb.textAlignment = NSTextAlignmentCenter;
-            [b addSubview:lb];
-
-            // 红色减号徽标（编辑模式显示，只给自定义素材）
-            UILabel *badge = [[UILabel alloc] init];
-            badge.text = @"−";
-            badge.textColor = [UIColor whiteColor];
-            badge.backgroundColor = [UIColor systemRedColor];
-            badge.font = [UIFont boldSystemFontOfSize:13];
-            badge.textAlignment = NSTextAlignmentCenter;
-            badge.layer.cornerRadius = 9;
-            badge.layer.masksToBounds = YES;
-            badge.userInteractionEnabled = NO;
-            badge.hidden = YES;
-
-            UIControl *wrap = [[UIControl alloc] init];
-            wrap.tag = i;
-            [wrap addSubview:b];
-            [wrap addSubview:badge];
-            [wrap addTarget:self action:@selector(tapWrap:) forControlEvents:UIControlEventTouchUpInside];
-            UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(longPress:)];
-            [wrap addGestureRecognizer:lp];
-
-            [self.contentView addSubview:wrap];
-            [_wraps addObject:wrap];
-            [_btns addObject:b];
-            [_badges addObject:badge];
-            [_labels addObject:lb];
-        }
-        [self refreshCellContentsWithSpecifier:specifier];
+        [self kzRebuild];
     }
     return self;
 }
 
+- (void)kzRebuild {
+    for (UIView *v in self.contentView.subviews) [v removeFromSuperview];
+    _wraps = [NSMutableArray array];
+    _btns = [NSMutableArray array];
+    _badges = [NSMutableArray array];
+
+    NSArray<UIImage *> *imgs = KZPresetImages();
+    _builtCount = (NSInteger)imgs.count;
+    for (NSInteger i = 0; i < (NSInteger)imgs.count; i++) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+        b.tag = i;
+        b.layer.cornerRadius = 20;
+        b.layer.masksToBounds = YES;
+        b.backgroundColor = [UIColor blackColor];
+        b.imageView.contentMode = UIViewContentModeScaleAspectFill;
+        [b setImage:imgs[i] forState:UIControlStateNormal];
+        b.userInteractionEnabled = NO;
+
+        UILabel *badge = [[UILabel alloc] init];
+        badge.text = @"−";
+        badge.textColor = [UIColor whiteColor];
+        badge.backgroundColor = [UIColor systemRedColor];
+        badge.font = [UIFont boldSystemFontOfSize:13];
+        badge.textAlignment = NSTextAlignmentCenter;
+        badge.layer.cornerRadius = 9;
+        badge.layer.masksToBounds = YES;
+        badge.userInteractionEnabled = NO;
+        badge.hidden = YES;
+
+        UIControl *wrap = [[UIControl alloc] init];
+        wrap.tag = i;
+        [wrap addSubview:b];
+        [wrap addSubview:badge];
+        [wrap addTarget:self action:@selector(tapWrap:) forControlEvents:UIControlEventTouchUpInside];
+        UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(longPress:)];
+        [wrap addGestureRecognizer:lp];
+
+        [self.contentView addSubview:wrap];
+        [_wraps addObject:wrap];
+        [_btns addObject:b];
+        [_badges addObject:badge];
+    }
+    [self setNeedsLayout];
+}
+
 - (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
     [super refreshCellContentsWithSpecifier:specifier];
+    if (_builtCount != (NSInteger)KZPresetImages().count) [self kzRebuild];
     if (!_btns.count) return;
     NSInteger cur = (NSInteger)round([KZPrefStr(@"eyePreset") doubleValue]);
-    NSInteger total = (NSInteger)_btns.count;
-    for (NSInteger i = 0; i < total; i++) {
+    for (NSInteger i = 0; i < (NSInteger)_btns.count; i++) {
         UIButton *b = _btns[i];
         BOOL sel = (i == cur);
         b.layer.borderWidth = sel ? 2.5 : 0.0;
         b.layer.borderColor = sel ? [UIColor systemBlueColor].CGColor : [UIColor clearColor].CGColor;
         b.alpha = sel ? 1.0 : 0.85;
-
         BOOL isCustom = (i >= kKZPresetCount);
         UILabel *badge = _badges[i];
-        UIControl *wrap = _wraps[i];
-        if (gPresetEditMode && isCustom) {
-            badge.hidden = NO;
-            wrap.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.001];   // 保证可点击
-        } else {
-            badge.hidden = YES;
-        }
+        badge.hidden = !(gPresetEditMode && isCustom);
     }
+    [self setNeedsLayout];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat w = self.contentView.bounds.size.width - 24;
+    if (w <= 0) w = 320;
+    NSInteger cols = 5;
+    CGFloat cellW = w / cols;
+    CGFloat thumb = MIN(40.0, cellW - 8);
+    for (NSInteger i = 0; i < (NSInteger)_wraps.count; i++) {
+        NSInteger row = i / cols, col = i % cols;
+        UIControl *wrap = _wraps[i];
+        CGFloat x = 12 + col * cellW + (cellW - thumb) / 2.0;
+        CGFloat y = 6 + row * 62;
+        wrap.frame = CGRectMake(x - 4, y - 4, thumb + 8, thumb + 8);
+        _btns[i].frame = CGRectMake(4, 4, thumb, thumb);
+        _btns[i].layer.cornerRadius = thumb / 2.0;
+        _badges[i].frame = CGRectMake(-2, -2, 18, 18);
+    }
+}
+
+- (void)tapWrap:(UIControl *)sender {
+    NSInteger idx = sender.tag;
+    if (gPresetEditMode && idx >= kKZPresetCount) {
+        [self askDelete:idx];
+        return;
+    }
+    KZPrefSet(@"eyePreset", @(idx));
+    KZPost();
+    [[self hostVC] performSelector:NSSelectorFromString(@"reloadSpecifiers") withObject:nil afterDelay:0];
+}
+
+- (void)askDelete:(NSInteger)idx {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"删除这张素材？"
+                                                              message:nil
+                                                       preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) {
+        NSMutableArray *list = [KZCustomList() mutableCopy];
+        NSInteger k = idx - kKZPresetCount;
+        if (k >= 0 && k < (NSInteger)list.count) {
+            [list removeObjectAtIndex:k];
+            KZPrefSet(@"eyeCustoms", list);
+            if ((NSInteger)round([KZPrefStr(@"eyePreset") doubleValue]) >= kKZPresetCount) KZPrefSet(@"eyePreset", @(0));
+            KZPresetInvalidateCache();
+            KZPost();
+            [[self hostVC] performSelector:NSSelectorFromString(@"reloadSpecifiers") withObject:nil afterDelay:0];
+        }
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    [[self hostVC] presentViewController:a animated:YES completion:nil];
+}
+
+- (void)longPress:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    gPresetEditMode = !gPresetEditMode;
+    [[self hostVC] performSelector:NSSelectorFromString(@"reloadSpecifiers") withObject:nil afterDelay:0];
 }
 
 - (UIViewController *)hostVC {
     UIResponder *r = self;
     NSInteger guard = 0;
-    while (r && guard++ < 24) {
+    while (r && guard++ < 30) {
         if ([r isKindOfClass:[UIViewController class]]) return (UIViewController *)r;
         r = r.nextResponder;
     }
     return nil;
 }
-
-- (void)longPress:(UILongPressGestureRecognizer *)g {
-    if (g.state != UIGestureRecognizerStateBegan) return;
-    if (KZCustomList().count == 0) return;
-    gPresetEditMode = !gPresetEditMode;
-    [[NSNotificationCenter defaultCenter] postNotificationName:@"KZPresetEditChanged" object:nil];
-}
-
-- (void)tapWrap:(UIControl *)w {
-    NSInteger idx = w.tag;
-    if (gPresetEditMode && idx >= kKZPresetCount) {
-        // 编辑模式下点的是自定义素材 → 删除
-        NSArray *list = KZCustomList();
-        NSInteger ci = idx - kKZPresetCount;
-        if (ci >= 0 && ci < (NSInteger)list.count) {
-            NSMutableArray *m = [list mutableCopy];
-            [m removeObjectAtIndex:ci];
-            KZPrefSet(@"eyeCustoms", m);
-            NSInteger cur = (NSInteger)round([KZPrefStr(@"eyePreset") doubleValue]);
-            if (cur >= kKZPresetCount + (NSInteger)m.count) KZPrefSet(@"eyePreset", @(0));
-            KZPost();
-            KZPresetInvalidateCache();
-            gPresetEditMode = NO;
-            [[NSNotificationCenter defaultCenter] postNotificationName:@"KZPresetEditChanged" object:nil];
-            return;
-        }
-        return;
-    }
-    if (idx >= (NSInteger)_btns.count) return;
-    KZPrefSet(@"eyePreset", @(idx));
-    KZPost();
-    NSInteger total = (NSInteger)_btns.count;
-    for (NSInteger i = 0; i < total; i++) {
-        UIButton *b = _btns[i];
-        BOOL sel = (i == idx);
-        b.layer.borderWidth = sel ? 2.5 : 0.0;
-        b.layer.borderColor = sel ? [UIColor systemBlueColor].CGColor : [UIColor clearColor].CGColor;
-        b.alpha = sel ? 1.0 : 0.85;
-    }
-}
-
-- (void)setHighlighted:(BOOL)h animated:(BOOL)a { [super setHighlighted:NO animated:NO]; }
-
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    self.textLabel.hidden = YES;
-    self.detailTextLabel.hidden = YES;
-
-    CGRect b = self.contentView.bounds;
-    CGFloat pad = 10;
-    CGFloat cols = 5;
-    CGFloat avail = b.size.width - pad * 2;
-    CGFloat gap = 6;
-    CGFloat cellW = (avail - gap * (cols - 1)) / cols;
-    CGFloat thumb = MIN(40.0, cellW);
-
-    for (NSInteger i = 0; i < (NSInteger)_wraps.count; i++) {
-        UIControl *wrap = _wraps[i];
-        UIButton *btn = _btns[i];
-        UILabel *badge = _badges[i];
-        UILabel *lb = _labels[i];
-        NSInteger row = i / (NSInteger)cols;
-        NSInteger col = i % (NSInteger)cols;
-        CGFloat x = pad + col * (cellW + gap);
-        CGFloat y = 4 + row * 62;
-        wrap.frame = CGRectMake(x, y, cellW, 58);
-        btn.frame = CGRectMake((cellW - thumb) / 2.0, 0, thumb, thumb);
-        badge.frame = CGRectMake(btn.frame.origin.x, 0, 18, 18);
-        lb.frame = CGRectMake(-4, thumb + 2, cellW + 8, 12);
-    }
-}
-
 @end
 
 #pragma mark - 素材子页面（把 8 套收纳进来）
