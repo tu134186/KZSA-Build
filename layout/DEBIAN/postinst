@@ -2,5 +2,29 @@
 DL=/var/jb/Library/MobileSubstrate/DynamicLibraries
 PATCH=/usr/lib/DynamicPatches/AutoPatches.dylib
 [ -e "$PATCH" ] || PATCH=/var/jb/usr/lib/DynamicPatches/AutoPatches.dylib
-[ -d "$DL" ] && [ -e "$PATCH" ] && ln -sf "$PATCH" "$DL/KZSA.dylib.roothidepatch" 2>/dev/null || true
+
+# 清掉所有其它位置的 KZSA.dylib，防止旧版本抢先加载
+for d in /var/jb/usr/lib/TweakInject /var/jb/Library/TweakInject /var/jb/usr/lib/MobileSubstrate/DynamicLibraries; do
+  [ -f "$d/KZSA.dylib" ] && rm -f "$d/KZSA.dylib" "$d/KZSA.plist" 2>/dev/null
+done
+
+[ -d "$DL" ] && [ -e "$PATCH" ] && ln -sf "$PATCH" "$DL/KZSA.dylib.roothidepatch" 2>/dev/null
+
+mkdir -p /var/jb/usr/bin 2>/dev/null
+cat > /var/jb/usr/bin/kzsa-check <<'CHK'
+#!/bin/sh
+echo "== KZSA 诊断 =="
+echo "-- 所有 KZSA.dylib --"
+for f in $(find /var/jb -name 'KZSA.dylib' 2>/dev/null); do
+  V=$(grep -a -o 'ctor v[0-9.]*' "$f" | tail -1)
+  echo "$f  [$V]  $(ls -l "$f" | awk '{print $5}') bytes"
+done
+echo "-- roothidepatch 标记 --"
+ls -l /var/jb/Library/MobileSubstrate/DynamicLibraries/KZSA.dylib.roothidepatch 2>/dev/null || echo "缺失"
+echo "-- 运行的版本(ver) --"
+plutil -extract ver raw -o - /var/mobile/Library/Preferences/com.minis.kzprobe.plist 2>/dev/null || echo "未写入"
+echo "-- 安装版本 --"
+dpkg -s com.minis.kzsa 2>/dev/null | grep -E '^Version|^Status'
+CHK
+chmod 755 /var/jb/usr/bin/kzsa-check 2>/dev/null
 exit 0
