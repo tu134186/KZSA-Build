@@ -1,26 +1,35 @@
 #!/bin/sh
+# 绝不删除任何 dylib：roothide 下 /usr/lib/TweakInject 等目录是符号链接，
+# rm "$d/KZSA.dylib" 会删掉主目录里的真身（1.54 就是因此把插件删废了）。
 DL=/var/jb/Library/MobileSubstrate/DynamicLibraries
+[ -d "$DL" ] || DL=/Library/MobileSubstrate/DynamicLibraries
+
+# 只补 roothidepatch 标记（缺了它 roothide 会静默跳过加载）
 PATCH=/usr/lib/DynamicPatches/AutoPatches.dylib
 [ -e "$PATCH" ] || PATCH=/var/jb/usr/lib/DynamicPatches/AutoPatches.dylib
+if [ -d "$DL" ] && [ -e "$PATCH" ] && [ -f "$DL/KZSA.dylib" ]; then
+  ln -sf "$PATCH" "$DL/KZSA.dylib.roothidepatch" 2>/dev/null
+fi
 
-# 清掉所有其它位置的 KZSA.dylib，防止旧版本抢先加载
-for d in /var/jb/usr/lib/TweakInject /var/jb/Library/TweakInject /var/jb/usr/lib/MobileSubstrate/DynamicLibraries; do
-  [ -f "$d/KZSA.dylib" ] && rm -f "$d/KZSA.dylib" "$d/KZSA.plist" 2>/dev/null
-done
-
-[ -d "$DL" ] && [ -e "$PATCH" ] && ln -sf "$PATCH" "$DL/KZSA.dylib.roothidepatch" 2>/dev/null
+chown mobile:wheel "$DL/KZSA.dylib" 2>/dev/null
+chmod 644 "$DL/KZSA.dylib" 2>/dev/null
 
 mkdir -p /var/jb/usr/bin 2>/dev/null
 cat > /var/jb/usr/bin/kzsa-check <<'CHK'
 #!/bin/sh
 echo "== KZSA 诊断 =="
-echo "-- 所有 KZSA.dylib --"
-for f in $(find /var/jb -name 'KZSA.dylib' 2>/dev/null); do
-  V=$(grep -a -o 'ctor v[0-9.]*' "$f" | tail -1)
-  echo "$f  [$V]  $(ls -l "$f" | awk '{print $5}') bytes"
+echo "-- 主目录 --"
+for d in /Library/MobileSubstrate/DynamicLibraries /var/jb/Library/MobileSubstrate/DynamicLibraries; do
+  [ -e "$d/KZSA.dylib" ] && ls -l "$d/KZSA.dylib"
 done
+echo "-- 主 dylib 内嵌版本 --"
+for d in /Library/MobileSubstrate/DynamicLibraries /var/jb/Library/MobileSubstrate/DynamicLibraries; do
+  [ -e "$d/KZSA.dylib" ] && grep -a -o 'ctor v[0-9.]*' "$d/KZSA.dylib" | tail -1
+done
+echo "-- 目录结构（是否为符号链接） --"
+ls -ld /usr/lib/TweakInject /Library/TweakInject 2>/dev/null
 echo "-- roothidepatch 标记 --"
-ls -l /var/jb/Library/MobileSubstrate/DynamicLibraries/KZSA.dylib.roothidepatch 2>/dev/null || echo "缺失"
+ls -l /Library/MobileSubstrate/DynamicLibraries/KZSA.dylib.roothidepatch 2>/dev/null || echo "缺失"
 echo "-- 运行的版本(ver) --"
 plutil -extract ver raw -o - /var/mobile/Library/Preferences/com.minis.kzprobe.plist 2>/dev/null || echo "未写入"
 echo "-- 安装版本 --"
