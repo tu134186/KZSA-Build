@@ -1,15 +1,16 @@
 #!/bin/sh
 # 绝不删除任何 dylib：roothide 下 /usr/lib/TweakInject 等目录是符号链接，
 # rm "$d/KZSA.dylib" 会删掉主目录里的真身（1.54 就是因此把插件删废了）。
-DL=/var/jb/Library/MobileSubstrate/DynamicLibraries
-[ -d "$DL" ] || DL=/Library/MobileSubstrate/DynamicLibraries
-
-# 只补 roothidepatch 标记（缺了它 roothide 会静默跳过加载）
+DL=/Library/MobileSubstrate/DynamicLibraries
 PATCH=/usr/lib/DynamicPatches/AutoPatches.dylib
-[ -e "$PATCH" ] || PATCH=/var/jb/usr/lib/DynamicPatches/AutoPatches.dylib
-if [ -d "$DL" ] && [ -e "$PATCH" ] && [ -f "$DL/KZSA.dylib" ]; then
-  ln -sf "$PATCH" "$DL/KZSA.dylib.roothidepatch" 2>/dev/null
-fi
+
+echo "[kzsa] 安装后处理开始"
+echo "[kzsa] dylib: $(ls -l $DL/KZSA.dylib 2>&1)"
+echo "[kzsa] patch: $(ls -l $PATCH 2>&1)"
+
+# 无条件建标记（不加任何 -d/-e 判断，避免 dpkg 环境下判断失败静默跳过）
+ln -sf "$PATCH" "$DL/KZSA.dylib.roothidepatch"
+echo "[kzsa] marker: $(ls -l $DL/KZSA.dylib.roothidepatch 2>&1)"
 
 chown mobile:wheel "$DL/KZSA.dylib" 2>/dev/null
 chmod 644 "$DL/KZSA.dylib" 2>/dev/null
