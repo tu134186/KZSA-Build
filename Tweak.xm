@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.88"
+#define KZ_VER "1.89"
 
 #pragma mark - 日志
 
@@ -489,7 +489,7 @@ static double gCanvasLastSeen = 0;
 static BOOL KZHasSmallPill(void);
 
 // ---- 配置缓存：tick 里刷新，60fps 里只读变量，不碰 CFPreferences ----
-static BOOL cEnabled = YES, cCanvasOn = NO, cGateOK = NO, cSmallPill = NO;
+static BOOL cEnabled = YES, cCanvasOn = NO, cGateOK = NO, cSmallPill = NO, cRightOn = NO;
 static double cExtraL = 0, cExtraR = 55, cPad = 38, cOffX = 0, cOffXR = 0, cOffY = 0, cOffYR = 0, cDur = 1.5;
 static double cScale = 1.0, cScaleR = 1.0;
 static NSInteger cPreset = 0;
@@ -499,10 +499,11 @@ static double KZClamp(double v, double lo, double hi) { return v < lo ? lo : (v 
 static void KZLoadCfg(void) {
     cEnabled  = KZPrefBool(@"enabled", YES);
     cCanvasOn = KZPrefBool(@"canvasOn", NO);
+    cRightOn  = KZPrefBool(@"rightOn", NO);
     cGateOK   = KZEyeAllowed();
     cExtraL = KZClamp(KZPrefNum(@"extraL", 0.0), 0, 200);
     cExtraR = KZClamp(KZPrefNum(@"extraW", 55.0), 0, 200);
-    cPad    = KZClamp(KZPrefNum(@"camPad", 38.0), -60, 90);
+    cPad    = KZClamp(KZPrefNum(@"camPad", 0.0), -60, 90);
     cScale  = KZClamp(KZPrefNum(@"scale", 1.0), 0.2, 3.0);
     cScaleR = KZClamp(KZPrefNum(@"scaleR", 1.0), 0.2, 3.0);
     cOffX   = KZClamp(KZPrefNum(@"offX", 0.0), -120, 120);
@@ -627,6 +628,12 @@ static void KZCanvasStep(CADisplayLink *link) {
     }
     gCanvas.frame = f;
     gCanvas.layer.cornerRadius = h / 2.0;
+    // 容器里有一层比容器大一圈的 UIView（-10,-1 145x49），那就是暂停时看到的"阴影"，直接藏掉
+    for (UIView *sv in pill.subviews) {
+        if (sv == gCanvas) continue;
+        if (CGRectGetWidth(sv.frame) > CGRectGetWidth(pill.bounds) + 2 ||
+            CGRectGetHeight(sv.frame) > CGRectGetHeight(pill.bounds) + 2) sv.hidden = YES;
+    }
 
     // 岛变高（展开成大面板）或系统把岛压暗时淡出
     CGFloat eff = 1.0;
@@ -679,7 +686,7 @@ static void KZCanvasStep(CADisplayLink *link) {
     R.layer.cornerRadius = sideR / 2.0;
     R.img.frame = R.bounds;
     // 画布窄到两个素材会挤在一起时，先只留左边那个
-    R.hidden = (W < sideL + sideR + inset * 2.0);
+    R.hidden = (!cRightOn) || (W < sideL + sideR + inset * 2.0);
 
     if (L.preset != cPreset) { L.preset = cPreset; [L kzApplyImage]; }
     if (R.preset != cPreset) { R.preset = cPreset; [R kzApplyImage]; }
