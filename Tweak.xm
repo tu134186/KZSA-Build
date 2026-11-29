@@ -485,8 +485,10 @@ static double gPillAt = 0;
 static __weak UIView *gLastPill = nil;
 static double gCanvasLastSeen = 0;
 
+static BOOL KZHasSmallPill(void);
+
 // ---- 配置缓存：tick 里刷新，60fps 里只读变量，不碰 CFPreferences ----
-static BOOL cEnabled = YES, cCanvasOn = NO, cGateOK = NO;
+static BOOL cEnabled = YES, cCanvasOn = NO, cGateOK = NO, cSmallPill = NO;
 static double cExtraL = 0, cExtraR = 55, cPad = 38, cOffX = 0, cOffXR = 0, cOffY = 0, cOffYR = 0, cDur = 1.5;
 static double cScale = 1.0, cScaleR = 1.0;
 static NSInteger cPreset = 0;
@@ -509,6 +511,7 @@ static void KZLoadCfg(void) {
     cDur    = KZPrefNum(@"duration", 1.5);
     if (cDur < 0.05) cDur = 1.5;
     cPreset = KZPreset();
+    cSmallPill = KZHasSmallPill();
 }
 
 // 找当前录屏素材所在的药丸容器（= 岛本体），找到后缓存住
@@ -543,6 +546,15 @@ static void KZRemoveCanvas(void) {
     gCanvas.eyeR = nil;
     [gCanvas removeFromSuperview];
     gCanvas = nil;
+}
+
+static BOOL KZHasSmallPill(void) {
+    if (!gHosts) return NO;
+    for (UIView *h in [gHosts allObjects]) {
+        UIView *p = KZPillAncestor(h);
+        if (p && p.window && CGRectGetWidth(p.bounds) < 70) return YES;
+    }
+    return NO;
 }
 
 // 岛是否真的显示在屏幕上（App切换器/退后台时系统会把岛藏起来，我们也要跟着藏）
@@ -607,6 +619,7 @@ static void KZCanvasStep(CADisplayLink *link) {
         gCanvas.userInteractionEnabled = NO;
         gCanvas.clipsToBounds = YES;
         gCanvas.layer.cornerCurve = kCACornerCurveCircular;
+        gCanvas.alpha = 0.0;      // 从 0 淡入，避免倒计时一结束"蹦"出来
         [box insertSubview:gCanvas aboveSubview:pill];   // 盖在岛（含它自己的内容）上面
         PLog(@"[canvas] 建 %.0fx%.0f @(%.0f,%.0f) 可视=%.0f 左加=%.0f 右加=%.0f",
              CGRectGetWidth(f), h, x, CGRectGetMinY(r), visW, cExtraL, cExtraR);
@@ -648,6 +661,7 @@ static void KZCanvasStep(CADisplayLink *link) {
     }
     KZEyeDot *L = gCanvas.eyeL;
     L.frame = CGRectMake(KZClamp(inset + cOffX, 0, maxL), ly, sideL, sideL);
+    L.hidden = cSmallPill;    // 独立小岛出现后，左边不要再挂一个
     L.layer.cornerRadius = sideL / 2.0;
     L.img.frame = L.bounds;
 
