@@ -54,7 +54,7 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>0.85</real>
+			<real>1.0</real>
 			<key>height</key>
 			<integer>70</integer>
 			<key>key</key>
@@ -62,9 +62,9 @@
 			<key>label</key>
 			<string>左侧大小</string>
 			<key>max</key>
-			<real>1.2</real>
+			<real>1.0</real>
 			<key>min</key>
-			<real>0.4</real>
+			<real>0.3</real>
 			<key>step</key>
 			<real>0.01</real>
 		</dict>
@@ -72,7 +72,7 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
-			<real>0.0</real>
+			<real>30.0</real>
 			<key>height</key>
 			<integer>70</integer>
 			<key>key</key>
@@ -80,7 +80,7 @@
 			<key>label</key>
 			<string>左侧水平偏移</string>
 			<key>max</key>
-			<integer>40</integer>
+			<integer>60</integer>
 			<key>min</key>
 			<integer>-40</integer>
 			<key>step</key>
