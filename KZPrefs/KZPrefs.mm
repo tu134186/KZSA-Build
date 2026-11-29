@@ -361,42 +361,86 @@ static BOOL gPresetEditMode = NO;
 - (id)specifiers {
     if (_specifiers == nil) {
         NSMutableArray *arr = [NSMutableArray array];
-        PSSpecifier *g = [PSSpecifier groupSpecifierWithName:@"点一下立即替换"];
-        [arr addObject:g];
+        [arr addObject:[PSSpecifier groupSpecifierWithName:@"点一下即可替换"]];
 
-        PSSpecifier *pick = [PSSpecifier preferenceSpecifierNamed:@"素材"
-                                                           target:self
-                                                              set:nil
-                                                              get:nil
-                                                           detail:nil
-                                                             cell:PSStaticTextCell
-                                                             edit:nil];
-        Class pc = NSClassFromString(@"KZPresetCell");
-        [pick setProperty:pc forKey:@"cellClass"];
-        if ([pick respondsToSelector:@selector(setCellClass:)]) [pick setCellClass:pc];
-        [pick setProperty:@(132.0) forKey:@"height"];
-        [pick setProperty:@YES forKey:@"presetPicker"];
-        [arr addObject:pick];
+        NSArray *customs = KZCustomList();
+        NSInteger total = kKZPresetCount + (NSInteger)customs.count;
+        NSInteger cur = (NSInteger)round(KZPrefNum(@"eyePreset", 0));
 
-        PSSpecifier *imp = [PSSpecifier preferenceSpecifierNamed:@"导入素材"
-                                                          target:self set:nil get:nil detail:nil
-                                                            cell:PSButtonCell edit:nil];
-        [imp setButtonAction:@selector(importPhoto)];
-        [arr addObject:imp];
+        for (NSInteger i = 0; i < total; i++) {
+            NSString *name = nil;
+            if (i < kKZPresetCount) {
+                name = [NSString stringWithUTF8String:kKZPresetNames[i]];
+            } else {
+                name = [NSString stringWithFormat:@"自定义 %ld", (long)(i - kKZPresetCount + 1)];
+            }
+            NSString *title = (i == cur) ? [@"✓  " stringByAppendingString:name] : name;
 
-        PSSpecifier *del = [PSSpecifier preferenceSpecifierNamed:@"删除素材"
-                                                          target:self set:nil get:nil detail:nil
-                                                            cell:PSButtonCell edit:nil];
-        [del setButtonAction:@selector(deleteCustom)];
-        [arr addObject:del];
-
-        PSSpecifier *note = [PSSpecifier groupSpecifierWithName:nil];
-        [note setProperty:@"点一下就换；长按素材进入编辑模式，点红色 − 可逐个删除自定义素材。" forKey:@"footerText"];
-        [arr addObject:note];
-
+            PSSpecifier *s = [PSSpecifier preferenceSpecifierNamed:title
+                                                            target:self set:nil get:nil detail:nil
+                                                              cell:PSButtonCell edit:nil];
+            [s setButtonAction:@selector(pickPreset:)];
+            [s setProperty:@(i) forKey:@"kzIndex"];
+            [arr addObject:s];
+        }
         _specifiers = arr;
     }
     return _specifiers;
+}
+
+- (void)pickPreset:(id)sender {
+    NSNumber *idx = nil;
+    @try {
+        if ([sender respondsToSelector:@selector(propertyForKey:)]) idx = [sender propertyForKey:@"kzIndex"];
+        if (!idx && [sender isKindOfClass:[UITableViewCell class]]) {
+            id sp = [(UITableViewCell *)sender specifier];
+            if ([sp respondsToSelector:@selector(propertyForKey:)]) idx = [sp propertyForKey:@"kzIndex"];
+        }
+    } @catch (...) {}
+    if (!idx) return;
+
+    NSInteger i = idx.integerValue;
+    if (i < kKZPresetCount) { [self applyPreset:i]; return; }
+
+    NSInteger ci = i - kKZPresetCount;
+    NSString *name = [NSString stringWithFormat:@"自定义 %ld", (long)(ci + 1)];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:name
+                                                              message:nil
+                                                       preferredStyle:UIAlertControllerStyleActionSheet];
+    __weak typeof(self) weakSelf = self;
+    [a addAction:[UIAlertAction actionWithTitle:@"使用这张" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+        [weakSelf applyPreset:i];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"删除这张" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) {
+        [weakSelf deleteCustomAt:i];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+- (void)applyPreset:(NSInteger)i {
+    KZPrefSet(@"eyePreset", @(i));
+    KZPost();
+    KZPresetInvalidateCache();
+    _specifiers = nil;
+    [self reloadSpecifiers];
+}
+
+- (void)deleteCustomAt:(NSInteger)i {
+    NSInteger ci = i - kKZPresetCount;
+    NSMutableArray *list = [KZCustomList() mutableCopy];
+    if (ci < 0 || ci >= (NSInteger)list.count) return;
+    [list removeObjectAtIndex:ci];
+    KZPrefSet(@"eyeCustoms", list);
+
+    NSInteger cur = (NSInteger)round(KZPrefNum(@"eyePreset", 0));
+    if (cur == i) KZPrefSet(@"eyePreset", @(0));
+    else if (cur > i) KZPrefSet(@"eyePreset", @(cur - 1));
+
+    KZPost();
+    KZPresetInvalidateCache();
+    _specifiers = nil;
+    [self reloadSpecifiers];
 }
 
 - (void)forwardTo:(NSString *)sel {
@@ -569,14 +613,16 @@ static BOOL gPresetEditMode = NO;
             if (t) [types addObject:t];
         }
     }
-    UIDocumentPickerViewController *d;
-    if (types.count && [UIDocumentPickerViewController instancesRespondToSelector:@selector(initForOpeningContentTypes:)]) {
-        d = ((id (*)(id, SEL, id))objc_msgSend)([UIDocumentPickerViewController alloc], @selector(initForOpeningContentTypes:), types);
-    } else {
-        d = nil;
+    UIDocumentPickerViewController *d = nil;
+    if (types.count && [UIDocumentPickerViewController instancesRespondToSelector:@selector(initForOpeningContentTypes:asCopy:)]) {
+        d = ((id (*)(id, SEL, id, BOOL))objc_msgSend)([UIDocumentPickerViewController alloc],
+                                                      @selector(initForOpeningContentTypes:asCopy:), types, YES);
+    } else if (types.count && [UIDocumentPickerViewController instancesRespondToSelector:@selector(initForOpeningContentTypes:)]) {
+        d = ((id (*)(id, SEL, id))objc_msgSend)([UIDocumentPickerViewController alloc],
+                                                @selector(initForOpeningContentTypes:), types);
     }
     if (!d) {
-        [self alert:@"这个系统版本不支持从文件导入，请用相册"];
+        [self alert:@"这个系统版本不支持从文件导入"];
         return;
     }
     d.delegate = self;
