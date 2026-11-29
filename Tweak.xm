@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.60"
+#define KZ_VER "1.61"
 
 #pragma mark - 日志
 
@@ -194,6 +194,8 @@ static BOOL KZEyeAllowed(void) {
 @end
 
 // 尺寸：不再受宿主高度限制（1.42 实测证明祖先不裁剪），允许溢出到岛外
+static UIView *KZPillAncestor(UIView *v);
+
 static CGFloat KZEyeSide(void) {
     double sc = KZPrefNum(@"scale", 1.0);
     if (sc < 0.05) sc = 1.0;
@@ -248,6 +250,22 @@ static void KZLayoutEyeS(KZEyeDot *eye, UIView *host, BOOL right) {
 
     eye.frame = CGRectMake((CGRectGetWidth(b) - side) / 2.0 + offx,
                            (CGRectGetHeight(b) - side) / 2.0 + offy, side, side);
+    // 药丸左端是半径 = 药丸高/2 的半圆；眼睛要完整，左缘必须让进 (capR - side/2)
+    UIView *pillForClamp = KZPillAncestor(host);
+    if (pillForClamp) {
+        CGRect pr = [host convertRect:pillForClamp.bounds fromView:pillForClamp];
+        CGFloat capR = CGRectGetHeight(pr) / 2.0;
+        CGFloat minX = CGRectGetMinX(pr) + (capR - side / 2.0);
+        if (CGRectGetMinX(eye.frame) < minX) {
+            eye.frame = CGRectMake(minX, eye.frame.origin.y, side, side);
+        }
+        KZOnce([NSString stringWithFormat:@"geo-%@", right ? @"min" : @"lead"],
+               [NSString stringWithFormat:@"[geo] pill=%.0f,%.0f %.0fx%.0f eye=%.0f,%.0f %.0fx%.0f minX=%.0f",
+                CGRectGetMinX(pr), CGRectGetMinY(pr), CGRectGetWidth(pr), CGRectGetHeight(pr),
+                CGRectGetMinX(eye.frame), CGRectGetMinY(eye.frame),
+                CGRectGetWidth(eye.frame), CGRectGetHeight(eye.frame), minX]);
+    }
+
     double rp = KZPrefNum(@"radius", 50.0);
     if (rp < 0) rp = 0;
     if (rp > 50) rp = 50;
