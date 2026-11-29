@@ -721,7 +721,7 @@ static BOOL gPresetEditMode = NO;
     KZPrefClear(@"enabled");
     KZPrefClear(@"canvasOn");
     KZPrefClear(@"extraW");
-    KZPrefClear(@"visW");
+    KZPrefClear(@"camPad");
     KZPost();
     KZPresetInvalidateCache();
     [self reloadSpecifiers];
