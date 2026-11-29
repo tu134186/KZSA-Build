@@ -424,7 +424,11 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
     KZTrack(host);
     if (!KZPrefBool(@"enabled", YES)) return;
-    if (KZPrefBool(@"canvasOn", NO)) return;   // 画布模式下素材由画布自己画，不往系统槽位里塞
+    if (KZPrefBool(@"canvasOn", NO)) {
+        // 大岛交给画布；37x37 的独立小岛仍然往里注入素材
+        UIView *p = KZPillAncestor(host);
+        if (!p || CGRectGetWidth(p.bounds) > 70) return;
+    }
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
     KZEyeDot *eye = nil;
@@ -476,7 +480,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
 static KZCanvasView *gCanvas = nil;
 static CADisplayLink *gLink = nil;
 static id gDriver = nil;
-static __weak UIView *gPill = nil;
+static UIView *gPill = nil;
 static double gPillAt = 0;
 static __weak UIView *gLastPill = nil;
 static double gCanvasLastSeen = 0;
@@ -510,16 +514,24 @@ static void KZLoadCfg(void) {
 // 找当前录屏素材所在的药丸容器（= 岛本体），找到后缓存住
 static UIView *KZPillOfHosts(void) {
     double now = CACurrentMediaTime();
-    // 缓存只留 0.3 秒：音乐一播岛会合并/换容器，长时间缓存会一直用旧的窄岛
-    if (gPill && gPill.window && (now - gPillAt) < 0.30) return gPill;
     if (!gHosts) return nil;
+
     UIView *best = nil;
     CGFloat bw = -1;
     for (UIView *h in [gHosts allObjects]) {
         UIView *p = KZPillAncestor(h);
         if (!p || !p.window) continue;
-        CGFloat w = CGRectGetWidth(p.bounds);
-        if (w > bw) { bw = w; best = p; }
+        if (CGRectGetWidth(p.bounds) < 60) continue;      // 37x37 的独立小岛不归画布管
+        if (CGRectGetWidth(p.bounds) > bw) { bw = CGRectGetWidth(p.bounds); best = p; }
+    }
+
+    // 迟滞：已经在用的容器只要还活着就继续用，只有新的明显更宽（岛合并长大）才换
+    if (gPill && gPill.window) {
+        if (!best) return gPill;
+        if ((now - gPillAt) < 0.25) return gPill;
+        if (bw > CGRectGetWidth(gPill.bounds) + 12) { gPill = best; gPillAt = now; }
+        else gPillAt = now;
+        return gPill;
     }
     if (best) { gPill = best; gPillAt = now; }
     return best;
