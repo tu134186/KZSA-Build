@@ -94,42 +94,6 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>0.95</real>
-			<key>height</key>
-			<integer>70</integer>
-			<key>key</key>
-			<string>scaleR</string>
-			<key>label</key>
-			<string>右侧大小</string>
-			<key>max</key>
-			<real>1.2</real>
-			<key>min</key>
-			<real>0.4</real>
-			<key>step</key>
-			<real>0.01</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>height</key>
-			<integer>70</integer>
-			<key>key</key>
-			<string>offXR</string>
-			<key>label</key>
-			<string>右侧水平偏移</string>
-			<key>max</key>
-			<integer>40</integer>
-			<key>min</key>
-			<integer>-40</integer>
-			<key>step</key>
-			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>其它</string>
