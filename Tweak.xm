@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.66"
+#define KZ_VER "1.67"
 
 #pragma mark - 日志
 
@@ -256,7 +256,9 @@ static void KZLayoutEyeS(KZEyeDot *eye, UIView *host, BOOL right) {
 
     CGFloat x = (CGRectGetWidth(b) - side) / 2.0 + offx;
     CGFloat y = (CGRectGetHeight(b) - side) / 2.0 + offy;
-    eye.frame = CGRectMake(x, y, side, side);
+    CGRect kzR = CGRectMake(x, y, side, side);
+    if (eye.superview && eye.superview != host) kzR = [host convertRect:kzR toView:eye.superview];
+    eye.frame = kzR;
     if (hasPill) {
         KZOnce([NSString stringWithFormat:@"geo-%@", right ? @"min" : @"lead"],
                [NSString stringWithFormat:@"[geo] host=%.0fx%.0f pill=%.0f,%.0f %.0fx%.0f eye=%.0f,%.0f %.0fx%.0f r=%.2f",
@@ -418,7 +420,7 @@ static NSInteger KZScanAccessories(void) {
 
         // 同一个药丸里已经有写轮眼 → 说明这是右半边的槽位，跳过（避免一个岛里两个素材）
         BOOL alreadyHasEye = NO;
-        for (UIView *s in host.subviews) {
+        for (UIView *s in kzTarget.subviews) {
             if (s.tag == KZ_EYE_TAG) { alreadyHasEye = YES; break; }
         }
         BOOL pillTaken = (pill && [gLeadingPills containsObject:pill] && !alreadyHasEye);
@@ -461,13 +463,14 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     if ([slot isEqualToString:@"trailingView"] && !KZPrefBool(@"showRight", YES)) return;
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
+    UIView *kzPill0 = KZPillAncestor(host); UIView *kzTarget = kzPill0.window ?: host;
     KZEyeDot *eye = nil;
     for (UIView *s in host.subviews) {
         if (s.tag == KZ_EYE_TAG && [s isKindOfClass:[KZEyeDot class]]) { eye = (KZEyeDot *)s; break; }
     }
     if (!eye) {
         eye = KZMakeEye(KZEyeSide());
-        [host addSubview:eye];
+        [kzTarget addSubview:eye];
         // 淡入 + 轻微放大，避免「蹦」出来
         eye.alpha = 0.0;
         eye.transform = CGAffineTransformMakeScale(0.82, 0.82);
@@ -480,9 +483,9 @@ static void KZInjectInto(UIView *host, NSString *slot) {
                 slot, NSStringFromClass(host.class),
                 CGRectGetWidth(host.bounds), CGRectGetHeight(host.bounds),
                 gActiveSince > 0 ? (CACurrentMediaTime() - gActiveSince) : -1.0]);
-    } else if (eye.superview != host) {
+    } else if (eye.superview != kzTarget) {
         [eye removeFromSuperview];
-        [host addSubview:eye];
+        [kzTarget addSubview:eye];
     }
     [host bringSubviewToFront:eye];
     eye.hidden = NO;
