@@ -143,7 +143,7 @@ static void KZPost(void) { notify_post(KZ_NOTIFY); }
     CGFloat plusX = valueX - gap - btn;
     CGFloat sliderX = 96 + btn + gap;
     CGFloat sliderW = plusX - gap - sliderX;
-    _name.frame = CGRectMake(16, (h - 21) / 2.0, sliderX - 16 - 8, 21);
+    _name.frame = CGRectMake(16, (h - 21) / 2.0, 96 - 16 - 6, 21);   // 到减号前就结束，不能再压过去
     _minus.frame = CGRectMake(96, (h - btn) / 2.0, btn, btn);
     _slider.frame = CGRectMake(sliderX, (h - 30) / 2.0, MAX(sliderW, 40), 30);
     _plus.frame = CGRectMake(plusX, (h - btn) / 2.0, btn, btn);
