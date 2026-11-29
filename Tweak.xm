@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.70"
+#define KZ_VER "1.71"
 
 #pragma mark - 日志
 
@@ -424,6 +424,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
     KZTrack(host);
     if (!KZPrefBool(@"enabled", YES)) return;
+    if (KZPrefBool(@"canvasOn", NO)) return;   // 画布模式下素材由画布自己画，不往系统槽位里塞
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
     KZEyeDot *eye = nil;
@@ -458,6 +459,98 @@ static void KZInjectInto(UIView *host, NSString *slot) {
         if (!gLeadingPills) gLeadingPills = [NSHashTable weakObjectsHashTable];
         [gLeadingPills addObject:pill];
     }
+}
+
+#pragma mark - 画布（自绘加长岛）
+
+#define KZ_CANVAS_TAG 0x4B5B
+
+@interface KZCanvasView : UIView
+@property (nonatomic, strong) KZEyeDot *eye;
+@end
+
+@implementation KZCanvasView
+@end
+
+static KZCanvasView *gCanvas = nil;
+
+// 找当前录屏素材所在的药丸容器（= 岛本体）
+static UIView *KZPillOfHosts(void) {
+    if (!gHosts) return nil;
+    for (UIView *h in [gHosts allObjects]) {
+        UIView *p = KZPillAncestor(h);
+        if (p && p.window) return p;
+    }
+    return nil;
+}
+
+static void KZRemoveCanvas(void) {
+    if (!gCanvas) return;
+    gCanvas.eye = nil;
+    [gCanvas removeFromSuperview];
+    gCanvas = nil;
+}
+
+// 每 tick 重算：位置跟着真岛走，宽度 = 可视宽 + 加长
+static void KZUpdateCanvas(void) {
+    if (!KZPrefBool(@"canvasOn", NO)) { KZRemoveCanvas(); return; }
+    UIView *pill = KZPillOfHosts();
+    if (!pill || !pill.window) { KZRemoveCanvas(); return; }
+
+    CGRect r = [pill convertRect:pill.bounds toView:pill.window];
+    CGFloat h = CGRectGetHeight(r);
+    if (h < 18 || h > 64) { KZRemoveCanvas(); return; }   // 展开态不画，避免出怪东西
+
+    double vw = KZPrefNum(@"visW", 125.0);
+    if (vw < 60) vw = CGRectGetWidth(r) * 0.77;          // 0 = 自动
+    double extra = KZPrefNum(@"extraW", 55.0);
+    if (extra < 0) extra = 0;
+    if (extra > 160) extra = 160;
+
+    CGFloat x = CGRectGetMaxX(r) - vw;                   // 右边缘对齐真岛，向左取"可视宽"
+    CGFloat w = vw + extra;
+    CGRect f = CGRectMake(x, CGRectGetMinY(r), w, h);
+
+    if (!gCanvas || gCanvas.superview != pill.window) {
+        KZRemoveCanvas();
+        gCanvas = [[KZCanvasView alloc] initWithFrame:f];
+        gCanvas.tag = KZ_CANVAS_TAG;
+        gCanvas.backgroundColor = [UIColor blackColor];
+        gCanvas.userInteractionEnabled = NO;
+        gCanvas.clipsToBounds = YES;
+        gCanvas.layer.cornerCurve = kCACornerCurveCircular;
+        [pill.window addSubview:gCanvas];
+        PLog(@"[canvas] 建 %.0fx%.0f @(%.0f,%.0f) 可视=%.0f 加长=%.0f",
+             w, h, x, CGRectGetMinY(r), vw, extra);
+    } else {
+        gCanvas.frame = f;
+    }
+    gCanvas.layer.cornerRadius = h / 2.0;
+    [pill.window bringSubviewToFront:gCanvas];
+
+    // 素材：画布左端
+    CGFloat side = KZEyeSide();
+    if (side > h - 2) side = h - 2;
+    KZEyeDot *eye = gCanvas.eye;
+    if (!eye) {
+        eye = KZMakeEye(side);
+        gCanvas.eye = eye;
+        eye.alpha = 0.0;
+        [gCanvas addSubview:eye];
+        [UIView animateWithDuration:0.18 animations:^{ eye.alpha = 1.0; }];
+    }
+    CGFloat inset = 8.0 + (CGFloat)KZPrefNum(@"offX", 0.0);
+    CGFloat ey = (h - side) / 2.0 + (CGFloat)KZPrefNum(@"offY", 0.0);
+    eye.frame = CGRectMake(inset, ey, side, side);
+    eye.layer.cornerRadius = side / 2.0;
+    eye.img.frame = eye.bounds;
+
+    NSInteger p = KZPreset();
+    if (p != eye.preset) { eye.preset = p; [eye kzApplyImage]; }
+    double dur = KZPrefNum(@"duration", 1.5);
+    if (dur < 0.05) dur = 1.5;
+    if (fabs(dur - eye.spinDur) > 0.001) { eye.spinDur = dur; [eye kzAnim]; }
+    else if (![eye.img.layer animationForKey:@"kzspin"]) { [eye kzAnim]; }
 }
 
 #pragma mark - hooks
@@ -563,10 +656,12 @@ static void KZSweepEyes(UIView *v, NSInteger depth) {
     if (!v || depth > 24) return;
     for (UIView *s in [v.subviews copy]) {
         if (s.tag == KZ_EYE_TAG) { [s removeFromSuperview]; continue; }
+        if (s.tag == KZ_CANVAS_TAG) continue;
         KZSweepEyes(s, depth + 1);
     }
 }
 static void KZRemoveAllEyes(void) {
+    KZRemoveCanvas();
     for (UIWindow *w in KZAllWindows()) KZSweepEyes(w, 0);
     [gHosts removeAllObjects];
     if (gLeadingPills) [gLeadingPills removeAllObjects];
@@ -637,6 +732,7 @@ static void KZTick(void) {
             KZInjectInto(h, @"tick");
         }
     }
+    KZUpdateCanvas();
 }
 
 // 改设置：原地刷新（不销毁，避免素材消失）
@@ -653,6 +749,8 @@ static void KZReapply(void) {
                 KZInjectInto(h, @"reapply");
             }
         }
+        if (KZRecordingActive() && KZEyeAllowed()) KZUpdateCanvas();
+        else KZRemoveCanvas();
         static NSString *lastApply = nil;
         NSString *curApply = [NSString stringWithFormat:@"%.2f|%.1f|%.1f|%.2f|%ld",
                               KZPrefNum(@"scale", 1.0), KZPrefNum(@"offX", 0.0), KZPrefNum(@"offY", 0.0),
