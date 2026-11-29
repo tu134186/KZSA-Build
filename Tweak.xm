@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.72"
+#define KZ_VER "1.73"
 
 #pragma mark - 日志
 
@@ -496,6 +496,25 @@ static void KZRemoveCanvas(void) {
 
 static void KZCanvasStop(void);
 
+// 岛是否真的显示在屏幕上（App切换器/退到后台时系统会把岛藏起来，我们也要跟着藏）
+static BOOL KZShownUpChain(UIView *v) {
+    if (!v) return NO;
+    if (v.hidden) return NO;
+    if (v.window && v.window.hidden) return NO;
+    if (v.window && v.window.alpha < 0.02) return NO;
+    NSInteger hops = 0;
+    UIView *cur = v;
+    while (cur && hops++ < 20) {
+        if (cur.hidden) return NO;
+        if (cur.alpha < 0.02) return NO;
+        CALayer *pl = (CALayer *)[cur.layer presentationLayer];
+        float op = pl ? pl.opacity : cur.layer.opacity;
+        if (op < 0.02) return NO;
+        cur = cur.superview;
+    }
+    return YES;
+}
+
 // 60fps：读"呈现层"的实时 frame，跟着岛自己的弹簧动画走，不会慢半拍
 static void KZCanvasStep(CADisplayLink *link) {
     (void)link;
@@ -515,13 +534,20 @@ static void KZCanvasStep(CADisplayLink *link) {
     CGFloat h = CGRectGetHeight(r);
     if (h < 10 || h > 200 || CGRectGetWidth(r) < 10) { KZRemoveCanvas(); return; }
 
-    double vw = KZPrefNum(@"visW", 125.0);
-    if (vw < 60) vw = CGRectGetWidth(r) * 0.77;
+    if (!KZShownUpChain(pill)) { KZRemoveCanvas(); return; }
+
+    // 左边界 = 容器左边 + 挖孔遮挡补偿；宽度跟着容器实时变，岛变宽画布也跟着变宽
+    double pad = KZPrefNum(@"camPad", 38.0);
+    if (pad < 0) pad = 0;
+    if (pad > 90) pad = 90;
+    CGFloat visLeft = CGRectGetMinX(r) + pad;
+    CGFloat vw = CGRectGetMaxX(r) - visLeft;
+    if (vw < 24) { KZRemoveCanvas(); return; }
     double extra = KZPrefNum(@"extraW", 55.0);
     if (extra < 0) extra = 0;
     if (extra > 160) extra = 160;
 
-    CGFloat x = CGRectGetMaxX(r) - vw;
+    CGFloat x = visLeft;
     CGRect f = CGRectMake(x, CGRectGetMinY(r), vw + extra, h);
 
     if (!gCanvas || gCanvas.superview != pill.window) {
