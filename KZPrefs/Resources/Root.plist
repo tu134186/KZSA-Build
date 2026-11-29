@@ -45,14 +45,6 @@
 			<string>导入素材</string>
 		</dict>
 		<dict>
-			<key>action</key>
-			<string>deleteCustom</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>删除素材</string>
-		</dict>
-		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
