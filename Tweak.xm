@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.78"
+#define KZ_VER "1.79"
 
 #pragma mark - 日志
 
@@ -483,7 +483,7 @@ static double gCanvasLastSeen = 0;
 
 // ---- 配置缓存：tick 里刷新，60fps 里只读变量，不碰 CFPreferences ----
 static BOOL cEnabled = YES, cCanvasOn = NO, cGateOK = NO;
-static double cExtraL = 0, cExtraR = 55, cPad = 38, cOffX = 0, cOffXR = 0, cOffY = 0, cDur = 1.5;
+static double cExtraL = 0, cExtraR = 55, cPad = 38, cOffX = 0, cOffXR = 0, cOffY = 0, cOffYR = 0, cDur = 1.5;
 static double cScale = 1.0, cScaleR = 1.0;
 static NSInteger cPreset = 0;
 
@@ -501,6 +501,7 @@ static void KZLoadCfg(void) {
     cOffX   = KZClamp(KZPrefNum(@"offX", 0.0), -120, 120);
     cOffXR  = KZClamp(KZPrefNum(@"offXR", 0.0), -120, 120);
     cOffY   = KZClamp(KZPrefNum(@"offY", 0.0), -24, 24);
+    cOffYR  = KZClamp(KZPrefNum(@"offYR", 0.0), -24, 24);
     cDur    = KZPrefNum(@"duration", 1.5);
     if (cDur < 0.05) cDur = 1.5;
     cPreset = KZPreset();
@@ -512,11 +513,16 @@ static UIView *KZPillOfHosts(void) {
     // 缓存只留 0.3 秒：音乐一播岛会合并/换容器，长时间缓存会一直用旧的窄岛
     if (gPill && gPill.window && (now - gPillAt) < 0.30) return gPill;
     if (!gHosts) return nil;
+    UIView *best = nil;
+    CGFloat bw = -1;
     for (UIView *h in [gHosts allObjects]) {
         UIView *p = KZPillAncestor(h);
-        if (p && p.window) { gPill = p; gPillAt = now; return p; }
+        if (!p || !p.window) continue;
+        CGFloat w = CGRectGetWidth(p.bounds);
+        if (w > bw) { bw = w; best = p; }
     }
-    return nil;
+    if (best) { gPill = best; gPillAt = now; }
+    return best;
 }
 
 static void KZRemoveCanvas(void) {
@@ -637,7 +643,7 @@ static void KZCanvasStep(CADisplayLink *link) {
         [UIView animateWithDuration:0.18 animations:^{ e.alpha = 1.0; }];
     }
     KZEyeDot *R = gCanvas.eyeR;
-    R.frame = CGRectMake(W - inset - sideR + cOffXR, (h - sideR) / 2.0 + cOffY, sideR, sideR);
+    R.frame = CGRectMake(W - inset - sideR + cOffXR, (h - sideR) / 2.0 + cOffYR, sideR, sideR);
     R.layer.cornerRadius = sideR / 2.0;
     R.img.frame = R.bounds;
     // 画布窄到两个素材会挤在一起时，先只留左边那个
