@@ -76,7 +76,7 @@
 			<key>key</key>
 			<string>camPad</string>
 			<key>label</key>
-			<string>左遮挡补偿</string>
+			<string>左遮挡</string>
 			<key>max</key>
 			<real>90.0</real>
 			<key>min</key>
