@@ -116,6 +116,54 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<integer>50</integer>
+			<key>key</key>
+			<string>radius</string>
+			<key>label</key>
+			<string>素材圆角</string>
+			<key>max</key>
+			<integer>50</integer>
+			<key>min</key>
+			<integer>0</integer>
+			<key>step</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>1.0</real>
+			<key>key</key>
+			<string>scaleR</string>
+			<key>label</key>
+			<string>右侧大小</string>
+			<key>max</key>
+			<real>3.0</real>
+			<key>min</key>
+			<real>0.4</real>
+			<key>step</key>
+			<real>0.05</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>key</key>
+			<string>offXR</string>
+			<key>label</key>
+			<string>右侧水平</string>
+			<key>max</key>
+			<integer>24</integer>
+			<key>min</key>
+			<integer>-24</integer>
+			<key>step</key>
+			<real>0.5</real>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSGroupCell</string>
 		</dict>
 		<dict>
