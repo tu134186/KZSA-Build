@@ -48,7 +48,91 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>动画与尺寸</string>
+			<string>左侧素材</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>0.85</real>
+			<key>height</key>
+			<integer>70</integer>
+			<key>key</key>
+			<string>scale</string>
+			<key>label</key>
+			<string>左侧大小</string>
+			<key>max</key>
+			<real>1.2</real>
+			<key>min</key>
+			<real>0.4</real>
+			<key>step</key>
+			<real>0.01</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>height</key>
+			<integer>70</integer>
+			<key>key</key>
+			<string>offX</string>
+			<key>label</key>
+			<string>左侧水平偏移</string>
+			<key>max</key>
+			<integer>40</integer>
+			<key>min</key>
+			<integer>-40</integer>
+			<key>step</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>右侧素材</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>0.95</real>
+			<key>height</key>
+			<integer>70</integer>
+			<key>key</key>
+			<string>scaleR</string>
+			<key>label</key>
+			<string>右侧大小</string>
+			<key>max</key>
+			<real>1.2</real>
+			<key>min</key>
+			<real>0.4</real>
+			<key>step</key>
+			<real>0.01</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>height</key>
+			<integer>70</integer>
+			<key>key</key>
+			<string>offXR</string>
+			<key>label</key>
+			<string>右侧水平偏移</string>
+			<key>max</key>
+			<integer>40</integer>
+			<key>min</key>
+			<integer>-40</integer>
+			<key>step</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>其它</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -68,57 +152,29 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>1.0</real>
-			<key>key</key>
-			<string>scale</string>
-			<key>label</key>
-			<string>素材大小</string>
-			<key>max</key>
-			<real>3.0</real>
-			<key>min</key>
-			<real>0.3</real>
-			<key>step</key>
-			<real>0.05</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
+			<string>PSSliderCell</string>
 			<key>default</key>
 			<real>0.0</real>
-			<key>key</key>
-			<string>offX</string>
-			<key>label</key>
-			<string>水平位置</string>
-			<key>max</key>
-			<real>24.0</real>
-			<key>min</key>
-			<real>-24.0</real>
-			<key>step</key>
-			<real>0.5</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
+			<key>height</key>
+			<integer>70</integer>
 			<key>key</key>
 			<string>offY</string>
 			<key>label</key>
-			<string>垂直位置</string>
+			<string>垂直偏移</string>
 			<key>max</key>
-			<real>12.0</real>
+			<integer>20</integer>
 			<key>min</key>
-			<real>-12.0</real>
+			<integer>-20</integer>
 			<key>step</key>
-			<real>0.5</real>
+			<integer>1</integer>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
 			<integer>50</integer>
+			<key>height</key>
+			<integer>70</integer>
 			<key>key</key>
 			<string>radius</string>
 			<key>label</key>
@@ -129,6 +185,24 @@
 			<integer>0</integer>
 			<key>step</key>
 			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>hideBg</string>
+			<key>label</key>
+			<string>隐藏录屏中的岛背景</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>exportTree</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>导出图层诊断</string>
 		</dict>
 		<dict>
 			<key>cell</key>
