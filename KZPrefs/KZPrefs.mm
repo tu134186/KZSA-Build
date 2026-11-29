@@ -736,4 +736,9 @@ static BOOL gPresetEditMode = NO;
 
 - (void)applyNow { KZPost(); }
 
+- (void)dumpNow {
+    KZPrefSet(@"dumpReq", @([[NSDate date] timeIntervalSince1970]));
+    KZPost();
+}
+
 @end
