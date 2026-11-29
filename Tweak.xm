@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.61"
+#define KZ_VER "1.62"
 
 #pragma mark - 日志
 
@@ -236,6 +236,10 @@ static KZEyeDot *KZMakeEye(CGFloat side) {
 static void KZLayoutEyeS(KZEyeDot *eye, UIView *host, BOOL right) {
     if (!eye || !host) return;
     CGRect b = host.bounds;
+    UIView *pillForClamp = KZPillAncestor(host);
+    CGRect pr = CGRectZero;
+    BOOL hasPill = NO;
+    if (pillForClamp) { pr = [host convertRect:pillForClamp.bounds fromView:pillForClamp]; hasPill = YES; }
     CGFloat side = KZEyeSide();
     if (right) {
         double sr = KZPrefNum(@"scaleR", 1.0);
@@ -248,22 +252,34 @@ static void KZLayoutEyeS(KZEyeDot *eye, UIView *host, BOOL right) {
     double offx = KZPrefNum(right ? @"offXR" : @"offX", 0.0);
     double offy = KZPrefNum(@"offY", 0.0);
 
-    eye.frame = CGRectMake((CGRectGetWidth(b) - side) / 2.0 + offx,
-                           (CGRectGetHeight(b) - side) / 2.0 + offy, side, side);
-    // 药丸左端是半径 = 药丸高/2 的半圆；眼睛要完整，左缘必须让进 (capR - side/2)
-    UIView *pillForClamp = KZPillAncestor(host);
-    if (pillForClamp) {
-        CGRect pr = [host convertRect:pillForClamp.bounds fromView:pillForClamp];
+    // 物理上限：药丸是圆形遮罩，直径超过药丸高度必然缺角
+    if (hasPill && CGRectGetHeight(pr) > 6) {
+        CGFloat maxSide = CGRectGetHeight(pr) - 2.0;
+        if (side > maxSide) side = maxSide;
+    }
+    if (side < 8) side = 8;
+
+    CGFloat x = (CGRectGetWidth(b) - side) / 2.0 + offx;
+    CGFloat y = (CGRectGetHeight(b) - side) / 2.0 + offy;
+    if (hasPill) {
         CGFloat capR = CGRectGetHeight(pr) / 2.0;
-        CGFloat minX = CGRectGetMinX(pr) + (capR - side / 2.0);
-        if (CGRectGetMinX(eye.frame) < minX) {
-            eye.frame = CGRectMake(minX, eye.frame.origin.y, side, side);
-        }
+        CGFloat inset = capR - side / 2.0;
+        if (inset < 0) inset = 0;
+        CGFloat minX = CGRectGetMinX(pr) + inset;
+        CGFloat maxX = CGRectGetMaxX(pr) - inset - side;
+        if (x < minX) x = minX;
+        if (x > maxX && maxX >= minX) x = maxX;
+        CGFloat minY = CGRectGetMinY(pr) + inset;
+        CGFloat maxY = CGRectGetMaxY(pr) - inset - side;
+        if (y < minY) y = minY;
+        if (y > maxY && maxY >= minY) y = maxY;
+    }
+    eye.frame = CGRectMake(x, y, side, side);
+    if (hasPill) {
         KZOnce([NSString stringWithFormat:@"geo-%@", right ? @"min" : @"lead"],
-               [NSString stringWithFormat:@"[geo] pill=%.0f,%.0f %.0fx%.0f eye=%.0f,%.0f %.0fx%.0f minX=%.0f",
+               [NSString stringWithFormat:@"[geo] pill=%.0f,%.0f %.0fx%.0f eye=%.0f,%.0f %.0fx%.0f",
                 CGRectGetMinX(pr), CGRectGetMinY(pr), CGRectGetWidth(pr), CGRectGetHeight(pr),
-                CGRectGetMinX(eye.frame), CGRectGetMinY(eye.frame),
-                CGRectGetWidth(eye.frame), CGRectGetHeight(eye.frame), minX]);
+                x, y, side, side]);
     }
 
     double rp = KZPrefNum(@"radius", 50.0);
