@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.65"
+#define KZ_VER "1.66"
 
 #pragma mark - 日志
 
@@ -448,6 +448,12 @@ static void KZTrack(UIView *v) {
     [gHosts addObject:v];
 }
 
+static void KZSweepPill(UIView *pill, UIView *keep) {
+    for (UIView *sv in [pill.subviews copy]) {
+        if (sv.tag == KZ_EYE_TAG && sv != keep) [sv removeFromSuperview];
+    }
+}
+
 static void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
     KZTrack(host);
@@ -486,6 +492,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     if (pill) {
         if (!gLeadingPills) gLeadingPills = [NSHashTable weakObjectsHashTable];
         [gLeadingPills addObject:pill];
+        KZSweepPill(pill, eye);
     }
 }
 
@@ -518,7 +525,10 @@ static id (*origTrailing)(id, SEL);
 static id kzTrailing(id self, SEL _cmd) {
     id v = nil;
     @try { v = origTrailing ? origTrailing(self, _cmd) : nil; } @catch (...) {}
-    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"trailingView");
+    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) {
+        UIView *pill = KZPillAncestor((UIView *)v);
+        if (!pill || ![gLeadingPills containsObject:pill]) KZInjectInto((UIView *)v, @"trailingView");
+    }
     return v;
 }
 
