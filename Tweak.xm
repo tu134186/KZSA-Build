@@ -560,6 +560,25 @@ static NSInteger kzMax(id self, SEL _cmd) {
     return v;
 }
 
+
+static NSDirectionalEdgeInsets (*origOutsets)(id, SEL, NSInteger, NSDirectionalEdgeInsets, NSDirectionalEdgeInsets);
+static NSDirectionalEdgeInsets kzOutsets(id self, SEL _cmd, NSInteger mode, NSDirectionalEdgeInsets sug, NSDirectionalEdgeInsets mx) {
+    NSDirectionalEdgeInsets r = sug;
+    @try { if (origOutsets) r = origOutsets(self, _cmd, mode, sug, mx); } @catch (...) {}
+    if (!KZIsRecording(self)) return r;
+    double extra = KZPrefNum(@"padX", 24.0);
+    if (extra < 0) extra = 0;
+    if (extra > 60) extra = 60;
+    if (extra <= 0) return r;
+    NSDirectionalEdgeInsets w = r;
+    w.leading += extra; w.trailing += extra;
+    if (w.leading > mx.leading) w.leading = mx.leading;
+    if (w.trailing > mx.trailing) w.trailing = mx.trailing;
+    KZOnce([NSString stringWithFormat:@"pad-%.0f", extra],
+           [NSString stringWithFormat:@"[pad] leading %.0f->%.0f (max %.0f)", r.leading, w.leading, mx.leading]);
+    return w;
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -576,6 +595,8 @@ static void KZInstall(void) {
     if ([c instancesRespondToSelector:s3]) { MSHookMessageEx(c, s3, (IMP)kzMinimal, (IMP *)&origMinimal); n++; }
     if ([c instancesRespondToSelector:s4]) { MSHookMessageEx(c, s4, (IMP)kzPref, (IMP *)&origPref); n++; }
     if ([c instancesRespondToSelector:s5]) { MSHookMessageEx(c, s5, (IMP)kzMax, (IMP *)&origMax); n++; }
+    SEL s6 = NSSelectorFromString(@"preferredEdgeOutsetsForLayoutMode:suggestedOutsets:maximumOutsets:");
+    if ([c instancesRespondToSelector:s6]) { MSHookMessageEx(c, s6, (IMP)kzOutsets, (IMP *)&origOutsets); n++; }
     SEL s6 = NSSelectorFromString(@"trailingView");
     if ([c instancesRespondToSelector:s6]) { MSHookMessageEx(c, s6, (IMP)kzTrailing, (IMP *)&origTrailing); n++; }
     if (n) { gHooked = YES; PLog(@"[hook] hook 了 %d 个方法", n); }
