@@ -353,7 +353,10 @@ static BOOL gPresetEditMode = NO;
 
 #pragma mark - 素材子页面（把 8 套收纳进来）
 
-@interface KZPresetListController : PSListController
+@interface KZPresetListController : PSListController {
+    BOOL _kzEditMode;
+    BOOL _kzLongPressed;
+}
 @end
 
 @implementation KZPresetListController
@@ -401,22 +404,30 @@ static BOOL gPresetEditMode = NO;
     if (!idx) return;
 
     NSInteger i = idx.integerValue;
-    if (i < kKZPresetCount) { [self applyPreset:i]; return; }
+    [self applyPreset:i];   // 自定义素材也直接使用，不再二次确认
+}
 
-    NSInteger ci = i - kKZPresetCount;
-    NSString *name = [NSString stringWithFormat:@"自定义 %ld", (long)(ci + 1)];
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:name
-                                                              message:nil
-                                                       preferredStyle:UIAlertControllerStyleActionSheet];
-    __weak typeof(self) weakSelf = self;
-    [a addAction:[UIAlertAction actionWithTitle:@"使用这张" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
-        [weakSelf applyPreset:i];
-    }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"删除这张" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) {
-        [weakSelf deleteCustomAt:i];
-    }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:a animated:YES completion:nil];
+- (void)tableView:(UITableView *)tv willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)ip {
+    if (!_kzEditMode) { cell.accessoryView = nil; return; }
+    if (ip.row < kKZPresetCount) { cell.accessoryView = nil; return; }
+    if (ip.row >= kKZPresetCount + (NSInteger)KZCustomList().count) { cell.accessoryView = nil; return; }
+    UIButton *minus = [UIButton buttonWithType:UIButtonTypeCustom];
+    minus.frame = CGRectMake(0, 0, 26, 26);
+    minus.backgroundColor = [UIColor colorWithRed:1.0 green:0.23 blue:0.19 alpha:1.0];
+    minus.layer.cornerRadius = 13;
+    minus.clipsToBounds = YES;
+    [minus setTitle:@"\u2212" forState:UIControlStateNormal];
+    [minus setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    minus.titleLabel.font = [UIFont boldSystemFontOfSize:20];
+    minus.tag = 9000 + ip.row;
+    [minus addTarget:self action:@selector(kzDeleteRow:) forControlEvents:UIControlEventTouchUpInside];
+    cell.accessoryView = minus;
+}
+
+- (void)kzDeleteRow:(UIButton *)b {
+    NSInteger row = b.tag - 9000;
+    [self deleteCustomAt:row];
+    if (KZCustomList().count == 0) [self kzExitEdit];
 }
 
 - (void)applyPreset:(NSInteger)i {
