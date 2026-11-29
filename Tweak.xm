@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.86"
+#define KZ_VER "1.87"
 
 #pragma mark - 日志
 
@@ -758,7 +758,9 @@ static void KZDumpAll(void) {
     PLog(@"[tree]\n%@", out);
     KZFlush();
 }
-\n#pragma mark - hooks
+
+
+#pragma mark - hooks
 
 static id (*origLeading)(id, SEL);
 static id kzLeading(id self, SEL _cmd) {
