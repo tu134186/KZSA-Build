@@ -390,6 +390,12 @@ static BOOL gPresetEditMode = NO;
         }
         _specifiers = arr;
     }
+    if (!_kzLongPressed) {
+        _kzLongPressed = YES;
+        UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(kzLongPress:)];
+        lp.minimumPressDuration = 0.6;
+        [self.table addGestureRecognizer:lp];
+    }
     return _specifiers;
 }
 
