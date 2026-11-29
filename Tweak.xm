@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.59"
+#define KZ_VER "1.60"
 
 #pragma mark - 日志
 
@@ -200,7 +200,7 @@ static CGFloat KZEyeSide(void) {
     if (sc > 3.0) sc = 3.0;
     CGFloat side = 24.0 * sc;
     if (side < 8) side = 8;
-    if (side > 46) side = 46;      // 展开态岛高约 44，再大就超出硬件合理范围
+    if (side > 64) side = 64;      // 允许溢出槽位，1.42 实测祖先不裁剪
     return side;
 }
 
@@ -231,16 +231,27 @@ static KZEyeDot *KZMakeEye(CGFloat side) {
 }
 
 // 只动眼睛，不动宿主、不改系统子视图
-static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
+static void KZLayoutEyeS(KZEyeDot *eye, UIView *host, BOOL right) {
     if (!eye || !host) return;
     CGRect b = host.bounds;
     CGFloat side = KZEyeSide();
-    double offx = KZPrefNum(@"offX", 0.0);
+    if (right) {
+        double sr = KZPrefNum(@"scaleR", 1.0);
+        if (sr < 0.05) sr = 1.0;
+        if (sr > 3.0) sr = 3.0;
+        side = 24.0 * sr;
+        if (side < 8) side = 8;
+        if (side > 64) side = 64;
+    }
+    double offx = KZPrefNum(right ? @"offXR" : @"offX", 0.0);
     double offy = KZPrefNum(@"offY", 0.0);
 
     eye.frame = CGRectMake((CGRectGetWidth(b) - side) / 2.0 + offx,
                            (CGRectGetHeight(b) - side) / 2.0 + offy, side, side);
-    eye.layer.cornerRadius = side / 2.0;
+    double rp = KZPrefNum(@"radius", 50.0);
+    if (rp < 0) rp = 0;
+    if (rp > 50) rp = 50;
+    eye.layer.cornerRadius = side * (rp / 100.0);
     eye.img.frame = eye.bounds;
 
     NSInteger p = KZPreset();
@@ -451,7 +462,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     }
     [host bringSubviewToFront:eye];
     eye.hidden = NO;
-    KZLayoutEye(eye, host);
+    KZLayoutEyeS(eye, host, [slot isEqualToString:@"minimalView"]);
 
     UIView *pill = KZPillAncestor(host);
     if (pill) {
