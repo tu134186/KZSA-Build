@@ -56,15 +56,15 @@
 			<key>cell</key>
 			<string>PSStaticTextCell</string>
 			<key>default</key>
-			<real>125.0</real>
+			<real>38.0</real>
 			<key>key</key>
-			<string>visW</string>
+			<string>camPad</string>
 			<key>label</key>
-			<string>岛可视宽度</string>
+			<string>左侧遮挡补偿</string>
 			<key>max</key>
-			<real>180.0</real>
+			<real>90.0</real>
 			<key>min</key>
-			<real>60.0</real>
+			<real>0.0</real>
 			<key>step</key>
 			<real>1.0</real>
 		</dict>
