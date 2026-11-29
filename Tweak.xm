@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.67"
+#define KZ_VER "1.68"
 
 #pragma mark - 日志
 
@@ -202,7 +202,7 @@ static CGFloat KZEyeSide(void) {
     if (sc > 3.0) sc = 3.0;
     CGFloat side = 24.0 * sc;
     if (side < 8) side = 8;
-    if (side > 64) side = 64;      // 允许溢出槽位，1.42 实测祖先不裁剪
+    if (side > 40) side = 40;      // 允许溢出槽位，1.42 实测祖先不裁剪
     return side;
 }
 
@@ -250,7 +250,7 @@ static void KZLayoutEyeS(KZEyeDot *eye, UIView *host, BOOL right) {
     if (baseSide < 12) baseSide = 37.0;
     CGFloat side = baseSide * ratio;
     if (side < 8) side = 8;
-    if (side > 64) side = 64;
+    if (side > 40) side = 40;
     double offx = right ? 0.0 : KZPrefNum(@"offX", 0.0);
     double offy = right ? 0.0 : KZPrefNum(@"offY", 0.0);
 
@@ -566,7 +566,7 @@ static NSDirectionalEdgeInsets kzOutsets(id self, SEL _cmd, NSInteger mode, NSDi
     NSDirectionalEdgeInsets r = sug;
     @try { if (origOutsets) r = origOutsets(self, _cmd, mode, sug, mx); } @catch (...) {}
     if (!KZIsRecording(self)) return r;
-    double extra = KZPrefNum(@"padX", 24.0);
+    double extra = KZPrefNum(@"padX", 8.0);
     if (extra < 0) extra = 0;
     if (extra > 60) extra = 60;
     if (extra <= 0) return r;
