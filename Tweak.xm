@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.63"
+#define KZ_VER "1.64"
 
 #pragma mark - 日志
 
@@ -527,7 +527,7 @@ static NSInteger kzPref(id self, SEL _cmd) {
     NSInteger v = 0;
     @try { v = origPref ? origPref(self, _cmd) : 0; } @catch (...) {}
     if (KZIsRecording(self)) {
-        NSInteger out = MAX(v, 3);
+        NSInteger out = MAX(v, 2);
         KZOnce([NSString stringWithFormat:@"pref-%ld", (long)out],
                [NSString stringWithFormat:@"[layout] preferred %ld -> %ld", (long)v, (long)out]);
         return out;
@@ -539,7 +539,7 @@ static NSInteger kzMax(id self, SEL _cmd) {
     NSInteger v = 0;
     @try { v = origMax ? origMax(self, _cmd) : 0; } @catch (...) {}
     if (KZIsRecording(self)) {
-        NSInteger out = MAX(v, 3);
+        NSInteger out = MAX(v, 2);
         KZOnce([NSString stringWithFormat:@"max-%ld", (long)out],
                [NSString stringWithFormat:@"[layout] max %ld -> %ld", (long)v, (long)out]);
         return out;
