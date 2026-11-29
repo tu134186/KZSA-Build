@@ -618,8 +618,13 @@ static void KZCanvasStep(CADisplayLink *link) {
 
     CGFloat W = CGRectGetWidth(f);
     CGFloat inset = 8.0;
-    CGFloat sideL = KZClamp(24.0 * cScale, 8, h - 2);
-    CGFloat sideR = KZClamp(24.0 * cScaleR, 8, h - 2);
+    CGFloat sideL = KZClamp(24.0 * cScale, 8, MAX(h - 2, 8));
+    CGFloat sideR = KZClamp(24.0 * cScaleR, 8, MAX(h - 2, 8));
+    // 素材坐标必须夹在画布里面，否则 offX/offXR 一推就被 clipsToBounds 裁没（这就是右素材"调了没用"的原因）
+    CGFloat maxL = MAX(0.0, W - sideL);
+    CGFloat maxR = MAX(0.0, W - sideR);
+    CGFloat ly = KZClamp((h - sideL) / 2.0 + cOffY, 0, MAX(0.0, h - sideL));
+    CGFloat ry = KZClamp((h - sideR) / 2.0 + cOffYR, 0, MAX(0.0, h - sideR));
 
     // ---- 左端素材 ----
     if (!gCanvas.eyeL) {
@@ -630,7 +635,7 @@ static void KZCanvasStep(CADisplayLink *link) {
         [UIView animateWithDuration:0.18 animations:^{ e.alpha = 1.0; }];
     }
     KZEyeDot *L = gCanvas.eyeL;
-    L.frame = CGRectMake(inset + cOffX, (h - sideL) / 2.0 + cOffY, sideL, sideL);
+    L.frame = CGRectMake(KZClamp(inset + cOffX, 0, maxL), ly, sideL, sideL);
     L.layer.cornerRadius = sideL / 2.0;
     L.img.frame = L.bounds;
 
@@ -643,11 +648,11 @@ static void KZCanvasStep(CADisplayLink *link) {
         [UIView animateWithDuration:0.18 animations:^{ e.alpha = 1.0; }];
     }
     KZEyeDot *R = gCanvas.eyeR;
-    R.frame = CGRectMake(W - inset - sideR + cOffXR, (h - sideR) / 2.0 + cOffYR, sideR, sideR);
+    R.frame = CGRectMake(KZClamp(W - inset - sideR + cOffXR, 0, maxR), ry, sideR, sideR);
     R.layer.cornerRadius = sideR / 2.0;
     R.img.frame = R.bounds;
     // 画布窄到两个素材会挤在一起时，先只留左边那个
-    R.hidden = (W < sideL + sideR + inset * 3.0);
+    R.hidden = (W < sideL + sideR + inset * 2.0);
 
     if (L.preset != cPreset) { L.preset = cPreset; [L kzApplyImage]; }
     if (R.preset != cPreset) { R.preset = cPreset; [R kzApplyImage]; }
