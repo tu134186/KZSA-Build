@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.87"
+#define KZ_VER "1.88"
 
 #pragma mark - 日志
 
@@ -823,6 +823,14 @@ static void KZRemoveAllEyes(void) {
 
 static void KZTick(void) {
     KZInstall();
+    // 图层诊断：设置页按一下就导一次（不依赖录屏状态）
+    {
+        static double lastReq = -1;
+        double req = KZPrefNum(@"dumpReq", 0);
+        if (lastReq < 0) lastReq = req;
+        else if (req != lastReq) { lastReq = req; KZDumpAll(); }
+    }
+
 
     // 总开关：关掉立刻清除；重新打开立刻重扫注入
     static BOOL gSwitchWasOn = YES;
@@ -881,14 +889,6 @@ static void KZTick(void) {
     // 倒计时没走完，什么都不做（但 host 已经在 KZInjectInto 里登记过了）
     if (!KZEyeAllowed()) return;
 
-    // 图层诊断：设置页按一下按钮就导一次
-    {
-        static double lastReq = -1;
-        double req = KZPrefNum(@"dumpReq", 0);
-        if (lastReq < 0) lastReq = req;
-        else if (req != lastReq) { lastReq = req; KZDumpAll(); }
-    }
-
     // 每 tick 主动扫描并注入：不依赖系统再次调用 getter
 
     KZRescanInject();
@@ -922,6 +922,10 @@ static void KZReapply(void) {
                               KZPrefNum(@"duration", 1.5), (long)KZPreset()];
         if (![curApply isEqualToString:lastApply ?: @""]) {
             lastApply = curApply;
+        static double lastApplyLog = 0;
+        double nowLog = CACurrentMediaTime();
+        if (nowLog - lastApplyLog < 0.5) return;
+        lastApplyLog = nowLog;
         PLog(@"[apply] scale=%.2f offX=%.1f offY=%.1f dur=%.2f preset=%ld",
              KZPrefNum(@"scale", 1.0), KZPrefNum(@"offX", 0.0), KZPrefNum(@"offY", 0.0),
              KZPrefNum(@"duration", 1.5), (long)KZPreset());
