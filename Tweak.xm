@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.57"
+#define KZ_VER "1.58"
 
 #pragma mark - 日志
 
@@ -157,7 +157,7 @@ static double gActiveSince = 0;
 static double gEyeGate = 2.8;
 static BOOL KZEyeAllowed(void) {
     if (gActiveSince <= 0) return NO;
-    double gate = KZCaptured() ? 0.35 : gEyeGate;   // isCaptured 只有在倒计时结束后才为真
+    double gate = KZCaptured() ? 0.0 : gEyeGate;   // captured 已为真 = 倒计时结束，立刻注入   // isCaptured 只有在倒计时结束后才为真
     return (CACurrentMediaTime() - gActiveSince) >= gate;
 }
 
@@ -433,6 +433,13 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     if (!eye) {
         eye = KZMakeEye(KZEyeSide());
         [host addSubview:eye];
+        // 淡入 + 轻微放大，避免「蹦」出来
+        eye.alpha = 0.0;
+        eye.transform = CGAffineTransformMakeScale(0.82, 0.82);
+        [UIView animateWithDuration:0.18 delay:0
+                            options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                         animations:^{ eye.alpha = 1.0; eye.transform = CGAffineTransformIdentity; }
+                         completion:nil];
         KZOnce([NSString stringWithFormat:@"inj-%@", slot],
                [NSString stringWithFormat:@"[inject] %@ ← %@ %.0fx%.0f t=%.2f",
                 slot, NSStringFromClass(host.class),
@@ -623,9 +630,16 @@ static void KZReapply(void) {
                 KZInjectInto(h, @"reapply");
             }
         }
+        static NSString *lastApply = nil;
+        NSString *curApply = [NSString stringWithFormat:@"%.2f|%.1f|%.1f|%.2f|%ld",
+                              KZPrefNum(@"scale", 1.0), KZPrefNum(@"offX", 0.0), KZPrefNum(@"offY", 0.0),
+                              KZPrefNum(@"duration", 1.5), (long)KZPreset()];
+        if (![curApply isEqualToString:lastApply ?: @""]) {
+            lastApply = curApply;
         PLog(@"[apply] scale=%.2f offX=%.1f offY=%.1f dur=%.2f preset=%ld",
              KZPrefNum(@"scale", 1.0), KZPrefNum(@"offX", 0.0), KZPrefNum(@"offY", 0.0),
              KZPrefNum(@"duration", 1.5), (long)KZPreset());
+        }
     });
 }
 static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const void *ob, CFDictionaryRef i) {
@@ -643,7 +657,7 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         KZInstall();
         if (!gTimer || !gTimer.valid) {
-            gTimer = [NSTimer scheduledTimerWithTimeInterval:0.2 repeats:YES block:^(NSTimer *t) {
+            gTimer = [NSTimer scheduledTimerWithTimeInterval:0.12 repeats:YES block:^(NSTimer *t) {
                 @try { KZTick(); } @catch (NSException *e) { PLog(@"[tick] %@", e.reason); }
             }];
             [[NSRunLoop mainRunLoop] addTimer:gTimer forMode:NSRunLoopCommonModes];
