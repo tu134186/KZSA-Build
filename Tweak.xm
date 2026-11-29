@@ -579,6 +579,7 @@ static void KZSweepEyes(UIView *v, NSInteger depth) {
         KZSweepEyes(s, depth + 1);
     }
 }
+static void KZHideBackground(BOOL hide);
 static void KZRemoveAllEyes(void) {
     for (UIWindow *w in KZAllWindows()) KZSweepEyes(w, 0);
     [gHosts removeAllObjects];
@@ -706,7 +707,7 @@ static void KZTreeDump(void) {
     NSError *err = nil;
     BOOL ok = [out writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:&err];
     PLog(@"[tree] dump %@ (%lu bytes) %@", ok ? @"OK" : @"FAIL", (unsigned long)out.length, err.localizedDescription ?: @"");
-    CFPreferencesSetAppValue(CFSTR("dumpTree"), (__bridge CFStringRef)@(NO), CFSTR(KZ_DOMAIN));
+    CFPreferencesSetAppValue(CFSTR("dumpTree"), kCFBooleanFalse, CFSTR(KZ_DOMAIN));
     CFPreferencesAppSynchronize(CFSTR(KZ_DOMAIN));
 }
 
