@@ -357,6 +357,8 @@ static BOOL gPresetEditMode = NO;
     BOOL _kzEditMode;
     BOOL _kzLongPressed;
 }
+- (void)kzExitEdit;
+- (void)kzDeleteRow:(UIButton *)b;
 @end
 
 @implementation KZPresetListController
