@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.68"
+#define KZ_VER "1.69"
 
 #pragma mark - 日志
 
@@ -194,15 +194,13 @@ static BOOL KZEyeAllowed(void) {
 @end
 
 // 尺寸：不再受宿主高度限制（1.42 实测证明祖先不裁剪），允许溢出到岛外
-static UIView *KZPillAncestor(UIView *v);
-
 static CGFloat KZEyeSide(void) {
     double sc = KZPrefNum(@"scale", 1.0);
     if (sc < 0.05) sc = 1.0;
     if (sc > 3.0) sc = 3.0;
     CGFloat side = 24.0 * sc;
     if (side < 8) side = 8;
-    if (side > 40) side = 40;      // 允许溢出槽位，1.42 实测祖先不裁剪
+    if (side > 46) side = 46;      // 展开态岛高约 44，再大就超出硬件合理范围
     return side;
 }
 
@@ -233,44 +231,16 @@ static KZEyeDot *KZMakeEye(CGFloat side) {
 }
 
 // 只动眼睛，不动宿主、不改系统子视图
-static void KZLayoutEyeS(KZEyeDot *eye, UIView *host, BOOL right) {
+static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
     if (!eye || !host) return;
     CGRect b = host.bounds;
-    UIView *pillForClamp = KZPillAncestor(host);
-    CGRect pr = CGRectZero;
-    BOOL hasPill = NO;
-    if (pillForClamp) { pr = [host convertRect:pillForClamp.bounds fromView:pillForClamp]; hasPill = YES; }
-    // 相对倍数：素材 = 槽位尺寸 × 倍数（0.4~1.2），天然不会超出槽位
-    // 基准统一取「岛容器高度」：左右自动一样大
-    double ratio = KZPrefNum(@"scale", 1.0);
-    if (ratio < 0.3) ratio = 0.3;
-    if (ratio > 1.0) ratio = 1.0;
-    CGFloat baseSide = hasPill ? CGRectGetHeight(pr) : CGRectGetHeight(b);
-    if (baseSide < 12) baseSide = CGRectGetHeight(b);
-    if (baseSide < 12) baseSide = 37.0;
-    CGFloat side = baseSide * ratio;
-    if (side < 8) side = 8;
-    if (side > 40) side = 40;
-    double offx = right ? 0.0 : KZPrefNum(@"offX", 0.0);
-    double offy = right ? 0.0 : KZPrefNum(@"offY", 0.0);
+    CGFloat side = KZEyeSide();
+    double offx = KZPrefNum(@"offX", 0.0);
+    double offy = KZPrefNum(@"offY", 0.0);
 
-    CGFloat x = (CGRectGetWidth(b) - side) / 2.0 + offx;
-    CGFloat y = (CGRectGetHeight(b) - side) / 2.0 + offy;
-    CGRect kzR = CGRectMake(x, y, side, side);
-    if (eye.superview && eye.superview != host) kzR = [host convertRect:kzR toView:eye.superview];
-    eye.frame = kzR;
-    if (hasPill) {
-        KZOnce([NSString stringWithFormat:@"geo-%@", right ? @"min" : @"lead"],
-               [NSString stringWithFormat:@"[geo] host=%.0fx%.0f pill=%.0f,%.0f %.0fx%.0f eye=%.0f,%.0f %.0fx%.0f r=%.2f",
-                CGRectGetWidth(b), CGRectGetHeight(b),
-                CGRectGetMinX(pr), CGRectGetMinY(pr), CGRectGetWidth(pr), CGRectGetHeight(pr),
-                x, y, side, side, ratio]);
-    }
-
-    double rp = KZPrefNum(@"radius", 50.0);
-    if (rp < 0) rp = 0;
-    if (rp > 50) rp = 50;
-    eye.layer.cornerRadius = side * (rp / 100.0);
+    eye.frame = CGRectMake((CGRectGetWidth(b) - side) / 2.0 + offx,
+                           (CGRectGetHeight(b) - side) / 2.0 + offy, side, side);
+    eye.layer.cornerRadius = side / 2.0;
     eye.img.frame = eye.bounds;
 
     NSInteger p = KZPreset();
@@ -450,27 +420,19 @@ static void KZTrack(UIView *v) {
     [gHosts addObject:v];
 }
 
-static void KZSweepPill(UIView *pill, UIView *keep) {
-    for (UIView *sv in [pill.subviews copy]) {
-        if (sv.tag == KZ_EYE_TAG && sv != keep) [sv removeFromSuperview];
-    }
-}
-
 static void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
     KZTrack(host);
     if (!KZPrefBool(@"enabled", YES)) return;
-    if ([slot isEqualToString:@"trailingView"] && !KZPrefBool(@"showRight", YES)) return;
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
-    UIView *kzPill0 = KZPillAncestor(host); UIView *kzTarget = kzPill0.window ?: host;
     KZEyeDot *eye = nil;
     for (UIView *s in host.subviews) {
         if (s.tag == KZ_EYE_TAG && [s isKindOfClass:[KZEyeDot class]]) { eye = (KZEyeDot *)s; break; }
     }
     if (!eye) {
         eye = KZMakeEye(KZEyeSide());
-        [kzTarget addSubview:eye];
+        [host addSubview:eye];
         // 淡入 + 轻微放大，避免「蹦」出来
         eye.alpha = 0.0;
         eye.transform = CGAffineTransformMakeScale(0.82, 0.82);
@@ -483,19 +445,18 @@ static void KZInjectInto(UIView *host, NSString *slot) {
                 slot, NSStringFromClass(host.class),
                 CGRectGetWidth(host.bounds), CGRectGetHeight(host.bounds),
                 gActiveSince > 0 ? (CACurrentMediaTime() - gActiveSince) : -1.0]);
-    } else if (eye.superview != kzTarget) {
+    } else if (eye.superview != host) {
         [eye removeFromSuperview];
-        [kzTarget addSubview:eye];
+        [host addSubview:eye];
     }
     [host bringSubviewToFront:eye];
     eye.hidden = NO;
-    KZLayoutEyeS(eye, host, ([slot isEqualToString:@"minimalView"] || [slot isEqualToString:@"trailingView"]));
+    KZLayoutEye(eye, host);
 
     UIView *pill = KZPillAncestor(host);
     if (pill) {
         if (!gLeadingPills) gLeadingPills = [NSHashTable weakObjectsHashTable];
         [gLeadingPills addObject:pill];
-        KZSweepPill(pill, eye);
     }
 }
 
@@ -508,6 +469,27 @@ static id kzLeading(id self, SEL _cmd) {
     if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"leadingView");
     return v;
 }
+static CGSize (*origSizeFit)(id, SEL, CGSize, UIView *, long long);
+static CGSize kzSizeFit(id self, SEL _cmd, CGSize avail, UIView *pv, long long mode) {
+    CGSize r = CGSizeZero;
+    @try { r = origSizeFit ? origSizeFit(self, _cmd, avail, pv, mode) : CGSizeZero; } @catch (...) {}
+    @try {
+        if (mode == 2 && pv && KZIsRecording(self)) {
+            id lv = ((id (*)(id, SEL))objc_msgSend)(self, NSSelectorFromString(@"leadingView"));
+            if (lv && pv == lv) {
+                double delta = KZPrefNum(@"padX", 20.0);
+                if (delta < 0) delta = 0;
+                if (delta > 60) delta = 60;
+                double w = r.width + delta;
+                if (avail.width > 0 && avail.width < 1000 && w > avail.width) w = avail.width;
+                PLog(@"[size] w:%.0f->%.0f (max %.0f)", r.width, w, avail.width);
+                r.width = w;
+            }
+        }
+    } @catch (...) {}
+    return r;
+}
+
 static id (*origExpLeading)(id, SEL);
 static id kzExpLeading(id self, SEL _cmd) {
     id v = nil;
@@ -524,17 +506,6 @@ static id kzMinimal(id self, SEL _cmd) {
 }
 
 // 只对录屏 element 请求更宽的布局：拉长后左侧槽位右移，避开挖孔不裁角
-static id (*origTrailing)(id, SEL);
-static id kzTrailing(id self, SEL _cmd) {
-    id v = nil;
-    @try { v = origTrailing ? origTrailing(self, _cmd) : nil; } @catch (...) {}
-    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) {
-        UIView *pill = KZPillAncestor((UIView *)v);
-        if (!pill || ![gLeadingPills containsObject:pill]) KZInjectInto((UIView *)v, @"trailingView");
-    }
-    return v;
-}
-
 static NSInteger (*origPref)(id, SEL);
 static NSInteger kzPref(id self, SEL _cmd) {
     NSInteger v = 0;
@@ -552,31 +523,12 @@ static NSInteger kzMax(id self, SEL _cmd) {
     NSInteger v = 0;
     @try { v = origMax ? origMax(self, _cmd) : 0; } @catch (...) {}
     if (KZIsRecording(self)) {
-        NSInteger out = MAX(v, 2);
+        NSInteger out = MAX(v, 3);
         KZOnce([NSString stringWithFormat:@"max-%ld", (long)out],
                [NSString stringWithFormat:@"[layout] max %ld -> %ld", (long)v, (long)out]);
         return out;
     }
     return v;
-}
-
-
-static NSDirectionalEdgeInsets (*origOutsets)(id, SEL, NSInteger, NSDirectionalEdgeInsets, NSDirectionalEdgeInsets);
-static NSDirectionalEdgeInsets kzOutsets(id self, SEL _cmd, NSInteger mode, NSDirectionalEdgeInsets sug, NSDirectionalEdgeInsets mx) {
-    NSDirectionalEdgeInsets r = sug;
-    @try { if (origOutsets) r = origOutsets(self, _cmd, mode, sug, mx); } @catch (...) {}
-    if (!KZIsRecording(self)) return r;
-    double extra = KZPrefNum(@"padX", 8.0);
-    if (extra < 0) extra = 0;
-    if (extra > 60) extra = 60;
-    if (extra <= 0) return r;
-    NSDirectionalEdgeInsets w = r;
-    w.leading += extra; w.trailing += extra;
-    if (w.leading > mx.leading) w.leading = mx.leading;
-    if (w.trailing > mx.trailing) w.trailing = mx.trailing;
-    KZOnce([NSString stringWithFormat:@"pad-%.0f", extra],
-           [NSString stringWithFormat:@"[pad] leading %.0f->%.0f (max %.0f)", r.leading, w.leading, mx.leading]);
-    return w;
 }
 
 static BOOL gHooked = NO;
@@ -590,15 +542,13 @@ static void KZInstall(void) {
     SEL s3 = NSSelectorFromString(@"minimalView");
     SEL s4 = NSSelectorFromString(@"preferredLayoutMode");
     SEL s5 = NSSelectorFromString(@"maximumSupportedLayoutMode");
+    SEL s6 = NSSelectorFromString(@"sizeThatFitsSize:forProvidedView:inLayoutMode:");
     if ([c instancesRespondToSelector:s1]) { MSHookMessageEx(c, s1, (IMP)kzLeading, (IMP *)&origLeading); n++; }
     if ([c instancesRespondToSelector:s2]) { MSHookMessageEx(c, s2, (IMP)kzExpLeading, (IMP *)&origExpLeading); n++; }
     if ([c instancesRespondToSelector:s3]) { MSHookMessageEx(c, s3, (IMP)kzMinimal, (IMP *)&origMinimal); n++; }
     if ([c instancesRespondToSelector:s4]) { MSHookMessageEx(c, s4, (IMP)kzPref, (IMP *)&origPref); n++; }
     if ([c instancesRespondToSelector:s5]) { MSHookMessageEx(c, s5, (IMP)kzMax, (IMP *)&origMax); n++; }
-    SEL s6 = NSSelectorFromString(@"preferredEdgeOutsetsForLayoutMode:suggestedOutsets:maximumOutsets:");
-    if ([c instancesRespondToSelector:s6]) { MSHookMessageEx(c, s6, (IMP)kzOutsets, (IMP *)&origOutsets); n++; }
-    SEL s7 = NSSelectorFromString(@"trailingView");
-    if ([c instancesRespondToSelector:s7]) { MSHookMessageEx(c, s7, (IMP)kzTrailing, (IMP *)&origTrailing); n++; }
+    if ([c instancesRespondToSelector:s6]) { MSHookMessageEx(c, s6, (IMP)kzSizeFit, (IMP *)&origSizeFit); n++; }
     if (n) { gHooked = YES; PLog(@"[hook] hook 了 %d 个方法", n); }
 }
 
@@ -616,7 +566,6 @@ static void KZSweepEyes(UIView *v, NSInteger depth) {
         KZSweepEyes(s, depth + 1);
     }
 }
-static void KZHideBackground(BOOL hide);
 static void KZRemoveAllEyes(void) {
     for (UIWindow *w in KZAllWindows()) KZSweepEyes(w, 0);
     [gHosts removeAllObjects];
@@ -686,100 +635,7 @@ static void KZTick(void) {
         for (UIView *h in [[gHosts allObjects] copy]) {
             if (!h.window) continue;
             KZInjectInto(h, @"tick");
-            if (KZPrefBool(@"hideBg", NO)) KZHideBackground(YES);
-            else KZHideBackground(NO);
         }
-    }
-}
-
-
-#pragma mark - 图层诊断 / 隐藏背景
-
-static void KZDumpView(NSMutableString *out, UIView *v, int depth) {
-    if (depth > 9) return;
-    NSString *pad = [@"" stringByPaddingToLength:(NSUInteger)(depth * 2) withString:@" " startingAtIndex:0];
-    CGRect f = v.frame;
-    [out appendFormat:@"%@<%@> %.0f,%.0f %.0fx%.0f a=%.2f h=%d tag=%ld\n",
-     pad, NSStringFromClass([v class]),
-     f.origin.x, f.origin.y, f.size.width, f.size.height,
-     v.alpha, (int)v.hidden, (long)v.tag];
-    for (UIView *sub in v.subviews) KZDumpView(out, sub, depth + 1);
-}
-
-static void KZTreeDump(void) {
-    NSMutableString *out = [NSMutableString string];
-    [out appendFormat:@"KZSA tree dump  ver=" KZ_VER "\n"];
-    UIWindow *keyWin = nil;
-    @try {
-        for (UIScene *sc in [UIApplication sharedApplication].connectedScenes) {
-            if (![sc isKindOfClass:[UIWindowScene class]]) continue;
-            for (UIWindow *w in ((UIWindowScene *)sc).windows) {
-                if (w.isKeyWindow) { keyWin = w; break; }
-            }
-        }
-    } @catch (...) {}
-    if (keyWin) {
-        [out appendString:@"\n=== key window ===\n"];
-        KZDumpView(out, keyWin, 0);
-    }
-    // 只挑 SystemAperture 相关子树，便于阅读
-    [out appendString:@"\n=== SystemAperture views ===\n"];
-    for (UIScene *sc in [UIApplication sharedApplication].connectedScenes) {
-        if (![sc isKindOfClass:[UIWindowScene class]]) continue;
-        for (UIWindow *w in ((UIWindowScene *)sc).windows) {
-            NSMutableArray *stack = [NSMutableArray arrayWithObject:w];
-            int guard = 0;
-            while (stack.count && guard++ < 4000) {
-                UIView *v = stack.lastObject; [stack removeLastObject];
-                NSString *cn = NSStringFromClass([v class]);
-                if ([cn containsString:@"SystemAperture"] || [cn containsString:@"SAUI"]) {
-                    [out appendFormat:@"\n--- %@ %.0fx%.0f ---\n", cn, v.frame.size.width, v.frame.size.height];
-                    KZDumpView(out, v, 0);
-                }
-                for (UIView *sub in v.subviews) [stack addObject:sub];
-            }
-        }
-    }
-    NSString *path = @"/var/mobile/Library/KZSA-tree.txt";
-    NSError *err = nil;
-    BOOL ok = [out writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:&err];
-    PLog(@"[tree] dump %@ (%lu bytes) %@", ok ? @"OK" : @"FAIL", (unsigned long)out.length, err.localizedDescription ?: @"");
-    CFPreferencesSetAppValue(CFSTR("dumpTree"), kCFBooleanFalse, CFSTR(KZ_DOMAIN));
-    CFPreferencesAppSynchronize(CFSTR(KZ_DOMAIN));
-}
-
-static NSMutableArray *gHiddenBg = nil;
-static void KZHideBackground(BOOL hide) {
-    if (hide) {
-        if (gHiddenBg.count) return;
-        gHiddenBg = [NSMutableArray array];
-        for (UIView *h in [[gHosts allObjects] copy]) {
-            UIView *pill = KZPillAncestor(h);
-            if (!pill) continue;
-            for (UIView *sub in [[pill subviews] copy]) {
-                NSString *cn = NSStringFromClass([sub class]);
-                if ([cn containsString:@"Background"] || [cn containsString:@"backdrop"] ||
-                    [cn containsString:@"Backdrop"] || [cn containsString:@"Material"]) {
-                    if (sub.alpha > 0.01) { [gHiddenBg addObject:sub]; sub.alpha = 0.0; }
-                }
-            }
-            if (pill.backgroundColor && pill.backgroundColor != [UIColor clearColor]) {
-                [gHiddenBg addObject:pill];
-                objc_setAssociatedObject(pill, "kzBg", pill.backgroundColor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                pill.backgroundColor = [UIColor clearColor];
-            }
-        }
-        if (gHiddenBg.count) PLog(@"[bg] 隐藏岛背景 %lu 个视图", (unsigned long)gHiddenBg.count);
-    } else {
-        for (UIView *v in gHiddenBg) {
-            if ([v isKindOfClass:[UIView class]]) {
-                UIColor *c = objc_getAssociatedObject(v, "kzBg");
-                if (c) { v.backgroundColor = c; objc_setAssociatedObject(v, "kzBg", nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
-                else v.alpha = 1.0;
-            }
-        }
-        [gHiddenBg removeAllObjects];
-        KZOnce(@"bgrestore", @"[bg] 已还原岛背景");
     }
 }
 
@@ -787,7 +643,6 @@ static void KZHideBackground(BOOL hide) {
 static void KZReapply(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         gSeen = nil;
-        if (KZPrefBool(@"dumpTree", NO)) { KZTreeDump(); }
         if (!KZPrefBool(@"enabled", YES)) {
             KZRemoveAllEyes();
             PLog(@"[switch] 通知：总开关关闭，已移除全部素材");
