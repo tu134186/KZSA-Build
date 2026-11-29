@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.74"
+#define KZ_VER "1.75"
 
 #pragma mark - 日志
 
@@ -466,7 +466,8 @@ static void KZInjectInto(UIView *host, NSString *slot) {
 #define KZ_CANVAS_TAG 0x4B5B
 
 @interface KZCanvasView : UIView
-@property (nonatomic, strong) KZEyeDot *eye;
+@property (nonatomic, strong) KZEyeDot *eyeL;
+@property (nonatomic, strong) KZEyeDot *eyeR;
 @end
 
 @implementation KZCanvasView
@@ -475,38 +476,62 @@ static void KZInjectInto(UIView *host, NSString *slot) {
 static KZCanvasView *gCanvas = nil;
 static CADisplayLink *gLink = nil;
 static id gDriver = nil;
+static __weak UIView *gPill = nil;
 static double gCanvasLastSeen = 0;
 
-// 找当前录屏素材所在的药丸容器（= 岛本体）
+// ---- 配置缓存：tick 里刷新，60fps 里只读变量，不碰 CFPreferences ----
+static BOOL cEnabled = YES, cCanvasOn = NO, cGateOK = NO;
+static double cExtraL = 0, cExtraR = 55, cPad = 38, cOffX = 0, cOffXR = 0, cOffY = 0, cDur = 1.5;
+static double cScale = 1.0, cScaleR = 1.0;
+static NSInteger cPreset = 0;
+
+static double KZClamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+static void KZLoadCfg(void) {
+    cEnabled  = KZPrefBool(@"enabled", YES);
+    cCanvasOn = KZPrefBool(@"canvasOn", NO);
+    cGateOK   = KZEyeAllowed();
+    cExtraL = KZClamp(KZPrefNum(@"extraL", 0.0), 0, 200);
+    cExtraR = KZClamp(KZPrefNum(@"extraW", 55.0), 0, 200);
+    cPad    = KZClamp(KZPrefNum(@"camPad", 38.0), -60, 90);
+    cScale  = KZClamp(KZPrefNum(@"scale", 1.0), 0.2, 3.0);
+    cScaleR = KZClamp(KZPrefNum(@"scaleR", 1.0), 0.2, 3.0);
+    cOffX   = KZClamp(KZPrefNum(@"offX", 0.0), -120, 120);
+    cOffXR  = KZClamp(KZPrefNum(@"offXR", 0.0), -120, 120);
+    cOffY   = KZClamp(KZPrefNum(@"offY", 0.0), -24, 24);
+    cDur    = KZPrefNum(@"duration", 1.5);
+    if (cDur < 0.05) cDur = 1.5;
+    cPreset = KZPreset();
+}
+
+// 找当前录屏素材所在的药丸容器（= 岛本体），找到后缓存住
 static UIView *KZPillOfHosts(void) {
+    if (gPill && gPill.window) return gPill;
     if (!gHosts) return nil;
     for (UIView *h in [gHosts allObjects]) {
         UIView *p = KZPillAncestor(h);
-        if (p && p.window) return p;
+        if (p && p.window) { gPill = p; return p; }
     }
     return nil;
 }
 
 static void KZRemoveCanvas(void) {
     if (!gCanvas) return;
-    gCanvas.eye = nil;
+    gCanvas.eyeL = nil;
+    gCanvas.eyeR = nil;
     [gCanvas removeFromSuperview];
     gCanvas = nil;
 }
 
-static void KZCanvasStop(void);
-
-// 岛是否真的显示在屏幕上（App切换器/退到后台时系统会把岛藏起来，我们也要跟着藏）
+// 岛是否真的显示在屏幕上（App切换器/退后台时系统会把岛藏起来，我们也要跟着藏）
 static BOOL KZShownUpChain(UIView *v) {
     if (!v) return NO;
     if (v.hidden) return NO;
-    if (v.window && v.window.hidden) return NO;
-    if (v.window && v.window.alpha < 0.02) return NO;
+    if (v.window && (v.window.hidden || v.window.alpha < 0.02)) return NO;
     NSInteger hops = 0;
     UIView *cur = v;
     while (cur && hops++ < 20) {
-        if (cur.hidden) return NO;
-        if (cur.alpha < 0.02) return NO;
+        if (cur.hidden || cur.alpha < 0.02) return NO;
         CALayer *pl = (CALayer *)[cur.layer presentationLayer];
         float op = pl ? pl.opacity : cur.layer.opacity;
         if (op < 0.02) return NO;
@@ -515,10 +540,13 @@ static BOOL KZShownUpChain(UIView *v) {
     return YES;
 }
 
+static void KZCanvasStop(void);
+static void KZCanvasStart(void);
+
 // 60fps：读"呈现层"的实时 frame，跟着岛自己的弹簧动画走，不会慢半拍
 static void KZCanvasStep(CADisplayLink *link) {
     (void)link;
-    if (!KZPrefBool(@"enabled", YES) || !KZPrefBool(@"canvasOn", NO)) { KZCanvasStop(); return; }
+    if (!cEnabled || !cCanvasOn || !cGateOK) { KZRemoveCanvas(); return; }
 
     UIView *pill = KZPillOfHosts();
     if (!pill || !pill.window) {
@@ -526,6 +554,7 @@ static void KZCanvasStep(CADisplayLink *link) {
         return;
     }
     gCanvasLastSeen = CACurrentMediaTime();
+    if (!KZShownUpChain(pill)) { KZRemoveCanvas(); return; }
 
     CALayer *pl = (CALayer *)[pill.layer presentationLayer];
     CGRect local = pl ? pl.frame : pill.layer.frame;
@@ -534,22 +563,12 @@ static void KZCanvasStep(CADisplayLink *link) {
     CGFloat h = CGRectGetHeight(r);
     if (h < 10 || h > 200 || CGRectGetWidth(r) < 10) { KZRemoveCanvas(); return; }
 
-    if (!KZShownUpChain(pill)) { KZRemoveCanvas(); return; }
-
-    // 左边界 = 容器左边 + 挖孔遮挡补偿；宽度跟着容器实时变，岛变宽画布也跟着变宽
-    double pad = KZPrefNum(@"camPad", 38.0);
-    if (pad < 0) pad = 0;
-    if (pad > 90) pad = 90;
-    if (pad < -40) pad = -40;
-    CGFloat visLeft = CGRectGetMinX(r) + pad;
-    CGFloat vw = CGRectGetMaxX(r) - visLeft;
-    if (vw < 24) { KZRemoveCanvas(); return; }
-    double extra = KZPrefNum(@"extraW", 55.0);
-    if (extra < 0) extra = 0;
-    if (extra > 160) extra = 160;
-
-    CGFloat x = visLeft;
-    CGRect f = CGRectMake(x, CGRectGetMinY(r), vw + extra, h);
+    // 左边界 = 容器左边 + 遮挡补偿，再往左拉 extraL；右边界往右拉 extraR
+    CGFloat visLeft = CGRectGetMinX(r) + cPad;
+    CGFloat visW = CGRectGetMaxX(r) - visLeft;
+    if (visW < 24) { KZRemoveCanvas(); return; }
+    CGFloat x = visLeft - cExtraL;
+    CGRect f = CGRectMake(x, CGRectGetMinY(r), visW + cExtraL + cExtraR, h);
 
     if (!gCanvas || gCanvas.superview != pill.window) {
         KZRemoveCanvas();
@@ -560,13 +579,13 @@ static void KZCanvasStep(CADisplayLink *link) {
         gCanvas.clipsToBounds = YES;
         gCanvas.layer.cornerCurve = kCACornerCurveCircular;
         [pill.window addSubview:gCanvas];
-        PLog(@"[canvas] 建 %.0fx%.0f @(%.0f,%.0f) 可视=%.0f 加长=%.0f",
-             vw + extra, h, x, CGRectGetMinY(r), vw, extra);
+        PLog(@"[canvas] 建 %.0fx%.0f @(%.0f,%.0f) 可视=%.0f 左加=%.0f 右加=%.0f",
+             CGRectGetWidth(f), h, x, CGRectGetMinY(r), visW, cExtraL, cExtraR);
     }
     gCanvas.frame = f;
     gCanvas.layer.cornerRadius = h / 2.0;
 
-    // 岛变高（展开成大面板）或系统把岛压暗（App切换器、退后台）时淡出，缩回再淡入
+    // 岛变高（展开成大面板）或系统把岛压暗时淡出
     CGFloat eff = 1.0;
     UIView *cur = pill;
     NSInteger hops = 0;
@@ -580,29 +599,43 @@ static void KZCanvasStep(CADisplayLink *link) {
     }
     if (pill.window.subviews.lastObject != (UIView *)gCanvas) [pill.window bringSubviewToFront:gCanvas];
 
-    // 素材：画布左端
-    CGFloat side = KZEyeSide();
-    if (side > h - 2) side = h - 2;
-    KZEyeDot *eye = gCanvas.eye;
-    if (!eye) {
-        eye = KZMakeEye(side);
-        gCanvas.eye = eye;
-        eye.alpha = 0.0;
-        [gCanvas addSubview:eye];
-        [UIView animateWithDuration:0.18 animations:^{ eye.alpha = 1.0; }];
-    }
-    CGFloat inset = 8.0 + (CGFloat)KZPrefNum(@"offX", 0.0);
-    CGFloat ey = (h - side) / 2.0 + (CGFloat)KZPrefNum(@"offY", 0.0);
-    eye.frame = CGRectMake(inset, ey, side, side);
-    eye.layer.cornerRadius = side / 2.0;
-    eye.img.frame = eye.bounds;
+    CGFloat W = CGRectGetWidth(f);
+    CGFloat inset = 8.0;
+    CGFloat sideL = KZClamp(24.0 * cScale, 8, h - 2);
+    CGFloat sideR = KZClamp(24.0 * cScaleR, 8, h - 2);
 
-    NSInteger p = KZPreset();
-    if (p != eye.preset) { eye.preset = p; [eye kzApplyImage]; }
-    double dur = KZPrefNum(@"duration", 1.5);
-    if (dur < 0.05) dur = 1.5;
-    if (fabs(dur - eye.spinDur) > 0.001) { eye.spinDur = dur; [eye kzAnim]; }
-    else if (![eye.img.layer animationForKey:@"kzspin"]) { [eye kzAnim]; }
+    // ---- 左端素材 ----
+    if (!gCanvas.eyeL) {
+        KZEyeDot *e = KZMakeEye(sideL);
+        gCanvas.eyeL = e;
+        e.alpha = 0.0;
+        [gCanvas addSubview:e];
+        [UIView animateWithDuration:0.18 animations:^{ e.alpha = 1.0; }];
+    }
+    KZEyeDot *L = gCanvas.eyeL;
+    L.frame = CGRectMake(inset + cOffX, (h - sideL) / 2.0 + cOffY, sideL, sideL);
+    L.layer.cornerRadius = sideL / 2.0;
+    L.img.frame = L.bounds;
+
+    // ---- 右端素材 ----
+    if (!gCanvas.eyeR) {
+        KZEyeDot *e = KZMakeEye(sideR);
+        gCanvas.eyeR = e;
+        e.alpha = 0.0;
+        [gCanvas addSubview:e];
+        [UIView animateWithDuration:0.18 animations:^{ e.alpha = 1.0; }];
+    }
+    KZEyeDot *R = gCanvas.eyeR;
+    R.frame = CGRectMake(W - inset - sideR + cOffXR, (h - sideR) / 2.0 + cOffY, sideR, sideR);
+    R.layer.cornerRadius = sideR / 2.0;
+    R.img.frame = R.bounds;
+
+    if (L.preset != cPreset) { L.preset = cPreset; [L kzApplyImage]; }
+    if (R.preset != cPreset) { R.preset = cPreset; [R kzApplyImage]; }
+    if (fabs(cDur - L.spinDur) > 0.001) { L.spinDur = cDur; [L kzAnim]; }
+    else if (![L.img.layer animationForKey:@"kzspin"]) { [L kzAnim]; }
+    if (fabs(cDur - R.spinDur) > 0.001) { R.spinDur = cDur; [R kzAnim]; }
+    else if (![R.img.layer animationForKey:@"kzspin"]) { [R kzAnim]; }
 }
 
 @interface KZCanvasDriver : NSObject
@@ -615,6 +648,7 @@ static void KZCanvasStep(CADisplayLink *link) {
 
 static void KZCanvasStart(void) {
     if (gLink) return;
+    KZLoadCfg();
     gDriver = [KZCanvasDriver new];
     gLink = [CADisplayLink displayLinkWithTarget:gDriver selector:@selector(step:)];
     [gLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
@@ -711,6 +745,8 @@ static void KZTick(void) {
 
     BOOL active = KZRecordingActive();
     double now = CACurrentMediaTime();
+    KZLoadCfg();
+    if (active) KZCanvasStart();
 
     if (active) {
         gLastActiveAt = now;
@@ -746,9 +782,7 @@ static void KZTick(void) {
     // 倒计时没走完，什么都不做（但 host 已经在 KZInjectInto 里登记过了）
     if (!KZEyeAllowed()) return;
 
-    // 画布：录屏中且门禁通过才跑（60fps 跟随）
     // 每 tick 主动扫描并注入：不依赖系统再次调用 getter
-    if (KZRecordingActive() && KZEyeAllowed()) KZCanvasStart(); else KZCanvasStop();
 
     KZRescanInject();
     if (gHosts) {
@@ -773,8 +807,8 @@ static void KZReapply(void) {
                 KZInjectInto(h, @"reapply");
             }
         }
-        if (KZRecordingActive() && KZEyeAllowed()) KZCanvasStart();
-        else KZCanvasStop();
+        KZLoadCfg();
+        if (KZRecordingActive()) KZCanvasStart(); else KZCanvasStop();
         static NSString *lastApply = nil;
         NSString *curApply = [NSString stringWithFormat:@"%.2f|%.1f|%.1f|%.2f|%ld",
                               KZPrefNum(@"scale", 1.0), KZPrefNum(@"offX", 0.0), KZPrefNum(@"offY", 0.0),
