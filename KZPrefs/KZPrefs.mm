@@ -739,6 +739,11 @@ static BOOL gPresetEditMode = NO;
 - (void)dumpNow {
     KZPrefSet(@"dumpReq", @([[NSDate date] timeIntervalSince1970]));
     KZPost();
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"已导出图层"
+                                                              message:@"回终端跑日志命令，看 [tree] 那段"
+                                                       preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:ac animated:YES completion:nil];
 }
 
 @end
