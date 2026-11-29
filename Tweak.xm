@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.75"
+#define KZ_VER "1.76"
 
 #pragma mark - 日志
 
@@ -477,6 +477,7 @@ static KZCanvasView *gCanvas = nil;
 static CADisplayLink *gLink = nil;
 static id gDriver = nil;
 static __weak UIView *gPill = nil;
+static double gPillAt = 0;
 static double gCanvasLastSeen = 0;
 
 // ---- 配置缓存：tick 里刷新，60fps 里只读变量，不碰 CFPreferences ----
@@ -506,11 +507,13 @@ static void KZLoadCfg(void) {
 
 // 找当前录屏素材所在的药丸容器（= 岛本体），找到后缓存住
 static UIView *KZPillOfHosts(void) {
-    if (gPill && gPill.window) return gPill;
+    double now = CACurrentMediaTime();
+    // 缓存只留 0.3 秒：音乐一播岛会合并/换容器，长时间缓存会一直用旧的窄岛
+    if (gPill && gPill.window && (now - gPillAt) < 0.30) return gPill;
     if (!gHosts) return nil;
     for (UIView *h in [gHosts allObjects]) {
         UIView *p = KZPillAncestor(h);
-        if (p && p.window) { gPill = p; return p; }
+        if (p && p.window) { gPill = p; gPillAt = now; return p; }
     }
     return nil;
 }
@@ -629,6 +632,8 @@ static void KZCanvasStep(CADisplayLink *link) {
     R.frame = CGRectMake(W - inset - sideR + cOffXR, (h - sideR) / 2.0 + cOffY, sideR, sideR);
     R.layer.cornerRadius = sideR / 2.0;
     R.img.frame = R.bounds;
+    // 画布窄到两个素材会挤在一起时，先只留左边那个
+    R.hidden = (W < sideL + sideR + inset * 3.0);
 
     if (L.preset != cPreset) { L.preset = cPreset; [L kzApplyImage]; }
     if (R.preset != cPreset) { R.preset = cPreset; [R kzApplyImage]; }
