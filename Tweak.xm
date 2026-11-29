@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.84"
+#define KZ_VER "1.85"
 
 #pragma mark - 日志
 
@@ -465,6 +465,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     }
 }
 
+
 #pragma mark - 画布（自绘加长岛）
 
 #define KZ_CANVAS_TAG 0x4B5B
@@ -711,7 +712,53 @@ static void KZCanvasStop(void) {
     KZRemoveCanvas();
 }
 
-#pragma mark - hooks
+#pragma mark - 图层诊断
+
+static NSInteger gTreeLines = 0;
+
+static void KZTreeWalk(UIView *v, NSInteger depth, NSMutableString *out) {
+    if (!v || depth > 14 || gTreeLines > 700) return;
+    gTreeLines++;
+    CGRect f = v.frame;
+    NSString *cn = NSStringFromClass(v.class);
+    if (cn.length > 46) cn = [cn substringToIndex:46];
+    [out appendFormat:@"%*s%@ (%.0f,%.0f %.0fx%.0f) a=%.2f z=%.0f%@%@\n",
+        (int)(depth * 2), "", cn,
+        f.origin.x, f.origin.y, f.size.width, f.size.height,
+        v.alpha, v.layer.zPosition,
+        v.hidden ? @" HIDDEN" : @"",
+        (v.tag == KZ_CANVAS_TAG) ? @" <== CANVAS" : @""];
+    for (UIView *sub in v.subviews) KZTreeWalk(sub, depth + 1, out);
+}
+
+static void KZDumpAll(void) {
+    gTreeLines = 0;
+    NSMutableString *out = [NSMutableString string];
+    UIView *pill = KZPillOfHosts();
+    UIWindow *pw = pill.window;
+    [out appendFormat:@"-- 窗口 --\n"];
+    for (UIWindow *w in KZAllWindows()) {
+        [out appendFormat:@"%@ L=%.0f a=%.2f%s\n", NSStringFromClass(w.class), w.windowLevel, w.alpha,
+            (w == pw) ? " <=岛所在" : ""];
+    }
+    if (pill) {
+        [out appendFormat:@"-- 岛祖先链 --\n"];
+        UIView *cur = pill;
+        NSInteger d = 0;
+        while (cur && d++ < 12) {
+            CGRect fr = cur.frame;
+            [out appendFormat:@"%*s%@ (%.0f,%.0f %.0fx%.0f) a=%.2f z=%.0f\n", (int)(d * 2), "",
+                NSStringFromClass(cur.class), fr.origin.x, fr.origin.y, fr.size.width, fr.size.height,
+                cur.alpha, cur.layer.zPosition];
+            cur = cur.superview;
+        }
+        [out appendFormat:@"-- 岛父视图子树 --\n"];
+        KZTreeWalk(pill.superview ?: pill.window, 1, out);
+    }
+    PLog(@"[tree]\n%@", out);
+    KZFlush();
+}
+\n#pragma mark - hooks
 
 static id (*origLeading)(id, SEL);
 static id kzLeading(id self, SEL _cmd) {
@@ -831,6 +878,14 @@ static void KZTick(void) {
 
     // 倒计时没走完，什么都不做（但 host 已经在 KZInjectInto 里登记过了）
     if (!KZEyeAllowed()) return;
+
+    // 图层诊断：设置页按一下按钮就导一次
+    {
+        static double lastReq = -1;
+        double req = KZPrefNum(@"dumpReq", 0);
+        if (lastReq < 0) lastReq = req;
+        else if (req != lastReq) { lastReq = req; KZDumpAll(); }
+    }
 
     // 每 tick 主动扫描并注入：不依赖系统再次调用 getter
 
