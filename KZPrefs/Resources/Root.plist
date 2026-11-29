@@ -64,7 +64,7 @@
 			<key>max</key>
 			<real>90.0</real>
 			<key>min</key>
-			<real>0.0</real>
+			<real>-40.0</real>
 			<key>step</key>
 			<real>1.0</real>
 		</dict>
