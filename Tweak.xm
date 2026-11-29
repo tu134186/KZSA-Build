@@ -420,7 +420,7 @@ static NSInteger KZScanAccessories(void) {
 
         // 同一个药丸里已经有写轮眼 → 说明这是右半边的槽位，跳过（避免一个岛里两个素材）
         BOOL alreadyHasEye = NO;
-        for (UIView *s in kzTarget.subviews) {
+        for (UIView *s in host.subviews) {
             if (s.tag == KZ_EYE_TAG) { alreadyHasEye = YES; break; }
         }
         BOOL pillTaken = (pill && [gLeadingPills containsObject:pill] && !alreadyHasEye);
@@ -597,8 +597,8 @@ static void KZInstall(void) {
     if ([c instancesRespondToSelector:s5]) { MSHookMessageEx(c, s5, (IMP)kzMax, (IMP *)&origMax); n++; }
     SEL s6 = NSSelectorFromString(@"preferredEdgeOutsetsForLayoutMode:suggestedOutsets:maximumOutsets:");
     if ([c instancesRespondToSelector:s6]) { MSHookMessageEx(c, s6, (IMP)kzOutsets, (IMP *)&origOutsets); n++; }
-    SEL s6 = NSSelectorFromString(@"trailingView");
-    if ([c instancesRespondToSelector:s6]) { MSHookMessageEx(c, s6, (IMP)kzTrailing, (IMP *)&origTrailing); n++; }
+    SEL s7 = NSSelectorFromString(@"trailingView");
+    if ([c instancesRespondToSelector:s7]) { MSHookMessageEx(c, s7, (IMP)kzTrailing, (IMP *)&origTrailing); n++; }
     if (n) { gHooked = YES; PLog(@"[hook] hook 了 %d 个方法", n); }
 }
 
