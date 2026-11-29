@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.76"
+#define KZ_VER "1.77"
 
 #pragma mark - 日志
 
@@ -478,6 +478,7 @@ static CADisplayLink *gLink = nil;
 static id gDriver = nil;
 static __weak UIView *gPill = nil;
 static double gPillAt = 0;
+static __weak UIView *gLastPill = nil;
 static double gCanvasLastSeen = 0;
 
 // ---- 配置缓存：tick 里刷新，60fps 里只读变量，不碰 CFPreferences ----
@@ -565,6 +566,12 @@ static void KZCanvasStep(CADisplayLink *link) {
 
     CGFloat h = CGRectGetHeight(r);
     if (h < 10 || h > 200 || CGRectGetWidth(r) < 10) { KZRemoveCanvas(); return; }
+
+    if (pill != gLastPill) {
+        gLastPill = pill;
+        PLog(@"[canvas] 容器 %@ %.0fx%.0f @(%.0f,%.0f)",
+             NSStringFromClass(pill.class), CGRectGetWidth(r), h, CGRectGetMinX(r), CGRectGetMinY(r));
+    }
 
     // 左边界 = 容器左边 + 遮挡补偿，再往左拉 extraL；右边界往右拉 extraR
     CGFloat visLeft = CGRectGetMinX(r) + cPad;
