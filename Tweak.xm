@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.69"
+#define KZ_VER "1.70"
 
 #pragma mark - 日志
 
@@ -477,7 +477,7 @@ static CGSize kzSizeFit(id self, SEL _cmd, CGSize avail, UIView *pv, long long m
         if (mode == 2 && pv && KZIsRecording(self)) {
             id lv = ((id (*)(id, SEL))objc_msgSend)(self, NSSelectorFromString(@"leadingView"));
             if (lv && pv == lv) {
-                double delta = KZPrefNum(@"padX", 20.0);
+                double delta = 60.0;
                 if (delta < 0) delta = 0;
                 if (delta > 60) delta = 60;
                 double w = r.width + delta;
