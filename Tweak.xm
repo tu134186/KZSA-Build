@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.62"
+#define KZ_VER "1.63"
 
 #pragma mark - 日志
 
@@ -241,16 +241,18 @@ static void KZLayoutEyeS(KZEyeDot *eye, UIView *host, BOOL right) {
     BOOL hasPill = NO;
     if (pillForClamp) { pr = [host convertRect:pillForClamp.bounds fromView:pillForClamp]; hasPill = YES; }
     // 相对倍数：素材 = 槽位尺寸 × 倍数（0.4~1.2），天然不会超出槽位
-    double ratio = KZPrefNum(right ? @"scaleR" : @"scale", right ? 0.95 : 0.85);
-    if (ratio < 0.2) ratio = 0.2;
-    if (ratio > 1.4) ratio = 1.4;
-    CGFloat baseSide = CGRectGetHeight(b);
-    if (baseSide < 6) baseSide = 22.0;
+    // 基准统一取「岛容器高度」：左右自动一样大
+    double ratio = KZPrefNum(@"scale", 1.0);
+    if (ratio < 0.3) ratio = 0.3;
+    if (ratio > 1.0) ratio = 1.0;
+    CGFloat baseSide = hasPill ? CGRectGetHeight(pr) : CGRectGetHeight(b);
+    if (baseSide < 12) baseSide = CGRectGetHeight(b);
+    if (baseSide < 12) baseSide = 37.0;
     CGFloat side = baseSide * ratio;
     if (side < 8) side = 8;
     if (side > 64) side = 64;
-    double offx = KZPrefNum(right ? @"offXR" : @"offX", 0.0);
-    double offy = KZPrefNum(@"offY", 0.0);
+    double offx = right ? 0.0 : KZPrefNum(@"offX", 0.0);
+    double offy = right ? 0.0 : KZPrefNum(@"offY", 0.0);
 
     CGFloat x = (CGRectGetWidth(b) - side) / 2.0 + offx;
     CGFloat y = (CGRectGetHeight(b) - side) / 2.0 + offy;
@@ -450,6 +452,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
     KZTrack(host);
     if (!KZPrefBool(@"enabled", YES)) return;
+    if ([slot isEqualToString:@"trailingView"] && !KZPrefBool(@"showRight", YES)) return;
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
     KZEyeDot *eye = nil;
@@ -524,7 +527,7 @@ static NSInteger kzPref(id self, SEL _cmd) {
     NSInteger v = 0;
     @try { v = origPref ? origPref(self, _cmd) : 0; } @catch (...) {}
     if (KZIsRecording(self)) {
-        NSInteger out = MAX(v, 2);
+        NSInteger out = MAX(v, 3);
         KZOnce([NSString stringWithFormat:@"pref-%ld", (long)out],
                [NSString stringWithFormat:@"[layout] preferred %ld -> %ld", (long)v, (long)out]);
         return out;
