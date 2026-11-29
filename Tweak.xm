@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.77"
+#define KZ_VER "1.78"
 
 #pragma mark - 日志
 
@@ -561,8 +561,9 @@ static void KZCanvasStep(CADisplayLink *link) {
     if (!KZShownUpChain(pill)) { KZRemoveCanvas(); return; }
 
     CALayer *pl = (CALayer *)[pill.layer presentationLayer];
-    CGRect local = pl ? pl.frame : pill.layer.frame;
-    CGRect r = pill.superview ? [pill.superview convertRect:local toView:pill.window] : local;
+    CGRect r = pl ? pl.frame : pill.layer.frame;   // 已经是父视图坐标系
+    UIView *box = pill.superview;
+    if (!box) { KZRemoveCanvas(); return; }
 
     CGFloat h = CGRectGetHeight(r);
     if (h < 10 || h > 200 || CGRectGetWidth(r) < 10) { KZRemoveCanvas(); return; }
@@ -580,7 +581,7 @@ static void KZCanvasStep(CADisplayLink *link) {
     CGFloat x = visLeft - cExtraL;
     CGRect f = CGRectMake(x, CGRectGetMinY(r), visW + cExtraL + cExtraR, h);
 
-    if (!gCanvas || gCanvas.superview != pill.window) {
+    if (!gCanvas || gCanvas.superview != box) {
         KZRemoveCanvas();
         gCanvas = [[KZCanvasView alloc] initWithFrame:f];
         gCanvas.tag = KZ_CANVAS_TAG;
@@ -588,7 +589,7 @@ static void KZCanvasStep(CADisplayLink *link) {
         gCanvas.userInteractionEnabled = NO;
         gCanvas.clipsToBounds = YES;
         gCanvas.layer.cornerCurve = kCACornerCurveCircular;
-        [pill.window addSubview:gCanvas];
+        [box insertSubview:gCanvas aboveSubview:pill];   // 盖在岛（含它自己的内容）上面
         PLog(@"[canvas] 建 %.0fx%.0f @(%.0f,%.0f) 可视=%.0f 左加=%.0f 右加=%.0f",
              CGRectGetWidth(f), h, x, CGRectGetMinY(r), visW, cExtraL, cExtraR);
     }
@@ -607,7 +608,7 @@ static void KZCanvasStep(CADisplayLink *link) {
                             options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
                          animations:^{ gCanvas.alpha = target; } completion:nil];
     }
-    if (pill.window.subviews.lastObject != (UIView *)gCanvas) [pill.window bringSubviewToFront:gCanvas];
+    if (box.subviews.lastObject != (UIView *)gCanvas) [box bringSubviewToFront:gCanvas];
 
     CGFloat W = CGRectGetWidth(f);
     CGFloat inset = 8.0;
