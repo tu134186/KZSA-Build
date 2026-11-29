@@ -409,6 +409,31 @@ static BOOL gPresetEditMode = NO;
     [self applyPreset:i];   // 自定义素材也直接使用，不再二次确认
 }
 
+- (void)kzLongPress:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    CGPoint pt = [g locationInView:self.table];
+    NSIndexPath *ip = [self.table indexPathForRowAtPoint:pt];
+    if (!ip) return;
+    if (ip.row < kKZPresetCount) return;
+    if (ip.row >= kKZPresetCount + (NSInteger)KZCustomList().count) return;
+    _kzEditMode = YES;
+    _specifiers = nil;
+    [self reloadSpecifiers];
+    if (!self.navigationItem.rightBarButtonItem) {
+        self.navigationItem.rightBarButtonItem =
+            [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                                                          target:self
+                                                          action:@selector(kzExitEdit)];
+    }
+}
+
+- (void)kzExitEdit {
+    _kzEditMode = NO;
+    self.navigationItem.rightBarButtonItem = nil;
+    _specifiers = nil;
+    [self reloadSpecifiers];
+}
+
 - (void)tableView:(UITableView *)tv willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)ip {
     if (!_kzEditMode) { cell.accessoryView = nil; return; }
     if (ip.row < kKZPresetCount) { cell.accessoryView = nil; return; }
