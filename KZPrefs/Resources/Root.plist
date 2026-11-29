@@ -15,8 +15,6 @@
 			<string>PSSwitchCell</string>
 			<key>default</key>
 			<true/>
-			<key>defaults</key>
-			<string>com.minis.kzsa</string>
 			<key>key</key>
 			<string>enabled</string>
 			<key>label</key>
@@ -33,8 +31,26 @@
 			<string>PSLinkCell</string>
 			<key>detail</key>
 			<string>KZPresetListController</string>
+			<key>key</key>
+			<string>eyePreset</string>
 			<key>label</key>
-			<string>选择素材</string>
+			<string>当前素材</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>importPhoto</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>导入素材</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>deleteCustom</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>删除素材</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -44,11 +60,9 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSTableCell</string>
+			<string>PSStaticTextCell</string>
 			<key>default</key>
-			<string>1.5</string>
-			<key>height</key>
-			<integer>44</integer>
+			<real>1.5</real>
 			<key>key</key>
 			<string>duration</string>
 			<key>label</key>
@@ -56,17 +70,15 @@
 			<key>max</key>
 			<real>5.0</real>
 			<key>min</key>
-			<real>0.05</real>
+			<real>0.2</real>
 			<key>step</key>
 			<real>0.05</real>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSTableCell</string>
+			<string>PSStaticTextCell</string>
 			<key>default</key>
-			<string>1.0</string>
-			<key>height</key>
-			<integer>44</integer>
+			<real>1.0</real>
 			<key>key</key>
 			<string>scale</string>
 			<key>label</key>
@@ -80,11 +92,9 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSTableCell</string>
+			<string>PSStaticTextCell</string>
 			<key>default</key>
-			<string>0.0</string>
-			<key>height</key>
-			<integer>44</integer>
+			<real>0.0</real>
 			<key>key</key>
 			<string>offX</string>
 			<key>label</key>
@@ -98,11 +108,9 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSTableCell</string>
+			<string>PSStaticTextCell</string>
 			<key>default</key>
-			<string>0.0</string>
-			<key>height</key>
-			<integer>44</integer>
+			<real>0.0</real>
 			<key>key</key>
 			<string>offY</string>
 			<key>label</key>
@@ -117,8 +125,6 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>素材自动裁成正方形；改动立即生效，不需要重启。</string>
 		</dict>
 		<dict>
 			<key>action</key>
@@ -130,6 +136,6 @@
 		</dict>
 	</array>
 	<key>title</key>
-	<string>写轮眼</string>
+	<string>写轮眼灵动岛</string>
 </dict>
 </plist>
