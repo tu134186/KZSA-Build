@@ -711,14 +711,6 @@ static BOOL gPresetEditMode = NO;
 
 #pragma mark 其它
 
-- (void)exportTree {
-    KZPrefSet(@"dumpTree", @(YES));
-    KZPost();
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [self alert:@"已导出到\n/var/mobile/Library/KZSA-tree.txt\n\n用终端执行：\ncp /var/mobile/Library/KZSA-tree.txt /Library/Themes/t.txt && cat /Library/Themes/t.txt"];
-    });
-}
-
 - (void)resetAll {
     KZPrefClear(@"eyeCustoms");
     KZPrefClear(@"scale");
@@ -727,6 +719,9 @@ static BOOL gPresetEditMode = NO;
     KZPrefClear(@"duration");
     KZPrefClear(@"eyePreset");
     KZPrefClear(@"enabled");
+    KZPrefClear(@"canvasOn");
+    KZPrefClear(@"extraW");
+    KZPrefClear(@"visW");
     KZPost();
     KZPresetInvalidateCache();
     [self reloadSpecifiers];
