@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.73"
+#define KZ_VER "1.74"
 
 #pragma mark - 日志
 
@@ -540,6 +540,7 @@ static void KZCanvasStep(CADisplayLink *link) {
     double pad = KZPrefNum(@"camPad", 38.0);
     if (pad < 0) pad = 0;
     if (pad > 90) pad = 90;
+    if (pad < -40) pad = -40;
     CGFloat visLeft = CGRectGetMinX(r) + pad;
     CGFloat vw = CGRectGetMaxX(r) - visLeft;
     if (vw < 24) { KZRemoveCanvas(); return; }
@@ -565,8 +566,13 @@ static void KZCanvasStep(CADisplayLink *link) {
     gCanvas.frame = f;
     gCanvas.layer.cornerRadius = h / 2.0;
 
-    // 岛变高（展开成大面板）时淡出，把系统界面让出来；缩回紧凑态再淡入
-    CGFloat target = (h > 54) ? 0.0 : 1.0;
+    // 岛变高（展开成大面板）或系统把岛压暗（App切换器、退后台）时淡出，缩回再淡入
+    CGFloat eff = 1.0;
+    UIView *cur = pill;
+    NSInteger hops = 0;
+    while (cur && hops++ < 20) { eff *= cur.alpha; cur = cur.superview; }
+    if (pill.window) eff *= pill.window.alpha;
+    CGFloat target = (h > 54 || eff < 0.55) ? 0.0 : 1.0;
     if (fabs(gCanvas.alpha - target) > 0.02) {
         [UIView animateWithDuration:0.14 delay:0
                             options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
