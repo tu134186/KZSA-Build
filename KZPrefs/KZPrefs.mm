@@ -62,6 +62,9 @@ static void KZPost(void) { notify_post(KZ_NOTIFY); }
 
         _name = [[UILabel alloc] init];
         _name.font = [UIFont systemFontOfSize:17];
+        _name.adjustsFontSizeToFitWidth = YES;    // 名字长了自动缩，不裁剪
+        _name.minimumScaleFactor = 0.7;
+        _name.lineBreakMode = NSLineBreakByClipping;
         _name.text = [specifier propertyForKey:@"label"];
 
         _value = [[UILabel alloc] init];
@@ -725,6 +728,7 @@ static BOOL gPresetEditMode = NO;
     KZPrefClear(@"extraL");
     KZPrefClear(@"scaleR");
     KZPrefClear(@"offXR");
+    KZPrefClear(@"offYR");
     KZPost();
     KZPresetInvalidateCache();
     [self reloadSpecifiers];
