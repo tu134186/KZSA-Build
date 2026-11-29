@@ -365,7 +365,7 @@ static BOOL gPresetEditMode = NO;
 
         NSArray *customs = KZCustomList();
         NSInteger total = kKZPresetCount + (NSInteger)customs.count;
-        NSInteger cur = (NSInteger)round(KZPrefNum(@"eyePreset", 0));
+        NSInteger cur = (NSInteger)[KZPrefStr(@"eyePreset") integerValue];
 
         for (NSInteger i = 0; i < total; i++) {
             NSString *name = nil;
@@ -393,7 +393,8 @@ static BOOL gPresetEditMode = NO;
     @try {
         if ([sender respondsToSelector:@selector(propertyForKey:)]) idx = [sender propertyForKey:@"kzIndex"];
         if (!idx && [sender isKindOfClass:[UITableViewCell class]]) {
-            id sp = [(UITableViewCell *)sender specifier];
+            id sp = nil;
+            @try { sp = [(UITableViewCell *)sender valueForKey:@"specifier"]; } @catch (...) {}
             if ([sp respondsToSelector:@selector(propertyForKey:)]) idx = [sp propertyForKey:@"kzIndex"];
         }
     } @catch (...) {}
@@ -433,7 +434,7 @@ static BOOL gPresetEditMode = NO;
     [list removeObjectAtIndex:ci];
     KZPrefSet(@"eyeCustoms", list);
 
-    NSInteger cur = (NSInteger)round(KZPrefNum(@"eyePreset", 0));
+    NSInteger cur = (NSInteger)[KZPrefStr(@"eyePreset") integerValue];
     if (cur == i) KZPrefSet(@"eyePreset", @(0));
     else if (cur > i) KZPrefSet(@"eyePreset", @(cur - 1));
 
