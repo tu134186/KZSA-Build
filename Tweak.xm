@@ -653,11 +653,13 @@ static void KZCanvasStep(CADisplayLink *link) {
     CGFloat visLeft = CGRectGetMinX(r) + cPad;
     CGFloat visW = CGRectGetMaxX(r) - visLeft;
     if (visW < 24) { KZRemoveCanvas(); return; }
-    // 岛分离出独立小岛时，大岛画布恢复原始长度，别跟右边的小岛粘在一起
-    double eL = cSmallPill ? 0.0 : cExtraL;
-    double eR = cSmallPill ? 0.0 : cExtraR;
+    // 只在左边延长：右边完全交给系统，形状/过渡/计时都是原装的
+    double eL = cExtraL;
+    if (eL < 1.0) { KZRemoveCanvas(); return; }
+    CGFloat overlap = 26.0;                       // 右端往岛里多盖一点，接缝藏在黑色里
+    if (overlap > visW * 0.5) overlap = visW * 0.5;
     CGFloat x = visLeft - eL;
-    CGRect f = CGRectMake(x, CGRectGetMinY(r), visW + eL + eR, h);
+    CGRect f = CGRectMake(x, CGRectGetMinY(r), eL + overlap, h);
 
     if (!gCanvas || gCanvas.superview != box) {
         KZRemoveCanvas();
@@ -728,6 +730,7 @@ static void KZCanvasStep(CADisplayLink *link) {
         [UIView animateWithDuration:0.18 animations:^{ e.alpha = 1.0; }];
     }
     KZEyeDot *R = gCanvas.eyeR;
+    R.hidden = YES;
     R.frame = CGRectMake(KZClamp(W - inset - sideR + cOffXR, 0, maxR), ry, sideR, sideR);
     R.layer.cornerRadius = sideR / 2.0;
     R.img.frame = R.bounds;
