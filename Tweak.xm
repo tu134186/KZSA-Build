@@ -435,11 +435,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
     KZTrack(host);
     if (!KZPrefBool(@"enabled", YES)) return;
-    if (KZPrefBool(@"canvasOn", NO)) {
-        // 大岛交给画布；37x37 的独立小岛仍然往里注入素材
-        UIView *p = KZPillAncestor(host);
-        if (!p || CGRectGetWidth(p.bounds) > 70) return;
-    }
+    if (KZPrefBool(@"canvasOn", NO)) return;   // 画布模式：完全不往系统槽位里塞，避免叠成两个
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
     UIView *pillNow = KZPillAncestor(host);
@@ -700,12 +696,9 @@ static void KZCanvasStep(CADisplayLink *link) {
     CGFloat W = CGRectGetWidth(f);
     CGFloat inset = 8.0;
     CGFloat sideL = KZClamp(24.0 * cScale, 8, MAX(h - 2, 8));
-    CGFloat sideR = KZClamp(24.0 * cScaleR, 8, MAX(h - 2, 8));
-    // 素材坐标必须夹在画布里面，否则 offX/offXR 一推就被 clipsToBounds 裁没（这就是右素材"调了没用"的原因）
+    // 素材坐标必须夹在画布里面，否则 offX 一推就被 clipsToBounds 裁没
     CGFloat maxL = MAX(0.0, W - sideL);
-    CGFloat maxR = MAX(0.0, W - sideR);
     CGFloat ly = KZClamp((h - sideL) / 2.0 + cOffY, 0, MAX(0.0, h - sideL));
-    CGFloat ry = KZClamp((h - sideR) / 2.0 + cOffYR, 0, MAX(0.0, h - sideR));
 
     // ---- 左端素材 ----
     if (!gCanvas.eyeL) {
@@ -717,7 +710,7 @@ static void KZCanvasStep(CADisplayLink *link) {
     }
     KZEyeDot *L = gCanvas.eyeL;
     L.frame = CGRectMake(KZClamp(inset + cOffX, 0, maxL), ly, sideL, sideL);
-    L.hidden = cSmallPill;    // 独立小岛出现后，左边不要再挂一个
+    L.hidden = NO;
     L.layer.cornerRadius = sideL / 2.0;
     L.img.frame = L.bounds;
 
