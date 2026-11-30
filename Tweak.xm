@@ -493,6 +493,8 @@ static BOOL cEnabled = YES, cCanvasOn = NO, cGateOK = NO, cSmallPill = NO, cRigh
 static double cExtraL = 0, cExtraR = 55, cPad = 38, cOffX = 0, cOffXR = 0, cOffY = 0, cOffYR = 0, cDur = 1.5;
 static double cScale = 1.0, cScaleR = 1.0;
 static NSInteger cPreset = 0;
+static NSInteger cPresetR = 0;
+static BOOL cRightOn = NO;
 
 static double KZClamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
@@ -513,6 +515,8 @@ static void KZLoadCfg(void) {
     cDur    = KZPrefNum(@"duration", 1.5);
     if (cDur < 0.05) cDur = 1.5;
     cPreset = KZPreset();
+    cPresetR = (NSInteger)llround(KZPrefNum(@"eyePresetR", 0.0));
+    cRightOn = KZPrefBool(@"rightOn", NO);
     cSmallPill = KZHasSmallPill();
 }
 
@@ -715,7 +719,7 @@ static void KZCanvasStep(CADisplayLink *link) {
     R.hidden = (!cRightOn) || (W < sideL + sideR + inset * 2.0);
 
     if (L.preset != cPreset) { L.preset = cPreset; [L kzApplyImage]; }
-    if (R.preset != cPreset) { R.preset = cPreset; [R kzApplyImage]; }
+    if (R.preset != cPresetR) { R.preset = cPresetR; [R kzApplyImage]; }
     if (fabs(cDur - L.spinDur) > 0.001) { L.spinDur = cDur; [L kzAnim]; }
     else if (![L.img.layer animationForKey:@"kzspin"]) { [L kzAnim]; }
     if (fabs(cDur - R.spinDur) > 0.001) { R.spinDur = cDur; [R kzAnim]; }
