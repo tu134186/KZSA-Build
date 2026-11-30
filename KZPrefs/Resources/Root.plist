@@ -108,6 +108,8 @@
 			<key>label</key>
 			<string>右侧素材</string>
 		</dict>
+
+
 		<dict>
 			<key>cell</key>
 			<string>PSSwitchCell</string>
@@ -118,7 +120,16 @@
 			<key>label</key>
 			<string>启用右素材</string>
 		</dict>
-
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>detail</key>
+			<string>KZPresetListController</string>
+			<key>label</key>
+			<string>右素材图</string>
+			<key>presetKey</key>
+			<string>eyePresetR</string>
+		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSStaticTextCell</string>
