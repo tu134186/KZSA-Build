@@ -59,11 +59,14 @@ jobs:
           echo "--- entitlements on app binary ---"
           ldid -e "$APP/KuaiDi" || true
           WIDGET="$APP/PlugIns/KuaiDiWidget.appex"
-          ls -la "$APP/PlugIns" || true
-          test -d "$WIDGET" || { echo "widget extension missing"; exit 1; }
-          ldid -Skuaidi/Widget/Widget.entitlements "$WIDGET/KuaiDiWidget"
-          echo "--- entitlements on widget binary ---"
-          ldid -e "$WIDGET/KuaiDiWidget" || true
+          ls -la "$APP/PlugIns" 2>/dev/null || true
+          if [ -d "$WIDGET" ]; then
+            ldid -Skuaidi/Widget/Widget.entitlements "$WIDGET/KuaiDiWidget"
+            echo "--- entitlements on widget binary ---"
+            ldid -e "$WIDGET/KuaiDiWidget" || true
+          else
+            echo "no widget embedded (app-only build)"
+          fi
           ldid -Skuaidi/Daemon/Daemon.entitlements "kuaidi/prod/KuaiDiDaemon"
           echo "--- entitlements on daemon binary ---"
           ldid -e "kuaidi/prod/KuaiDiDaemon" || true

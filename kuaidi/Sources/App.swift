@@ -8,11 +8,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        crumb("1 didFinishLaunching 开始")
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
         let win = UIWindow(frame: UIScreen.main.bounds)
+        crumb("2 UIWindow 已创建")
         win.rootViewController = UIHostingController(rootView: ContentView())
         win.makeKeyAndVisible()
         window = win
+        crumb("3 窗口已显示，ContentView 已挂载")
         return true
     }
 }
@@ -55,7 +58,7 @@ struct ContentView: View {
             }
             .refreshable { await refresh() }
         }
-        .task { await refresh() }
+        .task { crumb("4 ContentView 已显示"); await refresh() }
         .onChange(of: phase) { p in
             if p == .active { Task { await refresh() } }
         }
