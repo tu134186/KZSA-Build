@@ -70,19 +70,13 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSStaticTextCell</string>
+			<string>PSSwitchCell</string>
 			<key>default</key>
-			<real>38.0</real>
+			<false/>
 			<key>key</key>
-			<string>camPad</string>
+			<string>camPadOn</string>
 			<key>label</key>
 			<string>左遮挡</string>
-			<key>max</key>
-			<real>90.0</real>
-			<key>min</key>
-			<real>-40.0</real>
-			<key>step</key>
-			<real>1.0</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -114,6 +108,17 @@
 			<key>label</key>
 			<string>右侧素材</string>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>rightOn</string>
+			<key>label</key>
+			<string>启用右素材</string>
+		</dict>
+
 		<dict>
 			<key>cell</key>
 			<string>PSStaticTextCell</string>
