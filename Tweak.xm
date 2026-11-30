@@ -854,6 +854,24 @@ static id kzMinimal(id self, SEL _cmd) {
     return v;
 }
 
+
+static CGSize (*origSizeFit)(id, SEL, CGSize, UIView *, long long);
+static CGSize kzSizeFit(id self, SEL _cmd, CGSize avail, UIView *pv, long long mode) {
+    CGSize r = CGSizeZero;
+    @try { r = origSizeFit ? origSizeFit(self, _cmd, avail, pv, mode) : CGSizeZero; } @catch (...) {}
+    @try {
+        if (pv && [pv isKindOfClass:[KZEyeDot class]]) {
+            CGSize s = ((UIView *)pv).bounds.size;
+            if (s.width > 0 && s.height > 0) {
+                if (s.width > r.width) r.width = s.width;
+                if (s.height > r.height) r.height = s.height;
+                PLog(@"[replace] sizeFit %.0fx%.0f -> %.0fx%.0f mode=%lld", s.width, s.height, r.width, r.height, mode);
+            }
+        }
+    } @catch (...) {}
+    return r;
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -863,9 +881,11 @@ static void KZInstall(void) {
     SEL s1 = NSSelectorFromString(@"leadingView");
     SEL s2 = NSSelectorFromString(@"expandedLeadingView");
     SEL s3 = NSSelectorFromString(@"minimalView");
+    SEL s6 = NSSelectorFromString(@"sizeThatFitsSize:forProvidedView:inLayoutMode:");
     if ([c instancesRespondToSelector:s1]) { MSHookMessageEx(c, s1, (IMP)kzLeading, (IMP *)&origLeading); n++; }
     if ([c instancesRespondToSelector:s2]) { MSHookMessageEx(c, s2, (IMP)kzExpLeading, (IMP *)&origExpLeading); n++; }
     if ([c instancesRespondToSelector:s3]) { MSHookMessageEx(c, s3, (IMP)kzMinimal, (IMP *)&origMinimal); n++; }
+    if ([c instancesRespondToSelector:s6]) { MSHookMessageEx(c, s6, (IMP)kzSizeFit, (IMP *)&origSizeFit); n++; }
     if (n) { gHooked = YES; PLog(@"[hook] hook 了 %d 个方法", n); }
 }
 
