@@ -2,7 +2,7 @@
 # 安装后：给二进制权限、启动守护进程
 set -e
 
-BIN=/usr/libexec/kuaidid
+BIN=/usr/libexec/KuaiDiDaemon.app/KuaiDiDaemon
 PLIST=/Library/LaunchDaemons/com.minis.kuaidi.daemon.plist
 
 chmod 755 "$BIN" 2>/dev/null || true

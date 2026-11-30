@@ -78,11 +78,17 @@ if r.added > 0 || r.updated > 0 {
     log("[scan] 短信 \(res.messages.count) 条 → 新增 \(r.added)，更新 \(r.updated)，在库 \(items.count)")
 }
 
-// 4. 刷新小组件
-WidgetCenter.shared.reloadAllTimelines()
+// 4. 刷新小组件（纯守护进程没有 bundle id，WidgetCenter 可能不可用，需保护）
+let hasBundle = Bundle.main.bundleIdentifier != nil
+if hasBundle {
+    WidgetCenter.shared.reloadAllTimelines()
+    log("[widget] 请求刷新")
+} else {
+    log("[widget] 无 bundle id，跳过主动刷新（等系统 timeline 刷新或打开 App）")
+}
 
 // 5. 新件弹通知（没有新件不打扰）
-if !r.newOnes.isEmpty {
+if !r.newOnes.isEmpty && hasBundle {
     let center = UNUserNotificationCenter.current()
     for p in r.newOnes.prefix(3) {
         let c = UNMutableNotificationContent()

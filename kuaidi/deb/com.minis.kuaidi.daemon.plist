@@ -6,7 +6,7 @@
 	<string>com.minis.kuaidi.daemon</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>/usr/libexec/kuaidid</string>
+		<string>/usr/libexec/KuaiDiDaemon.app/KuaiDiDaemon</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>

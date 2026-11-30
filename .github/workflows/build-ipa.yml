@@ -80,16 +80,17 @@ jobs:
           set -euo pipefail
           ROOT=kuaidi/debroot
           rm -rf "$ROOT"
-          mkdir -p "$ROOT/DEBIAN" "$ROOT/usr/libexec" "$ROOT/Library/LaunchDaemons"
+          mkdir -p "$ROOT/DEBIAN" "$ROOT/usr/libexec/KuaiDiDaemon.app" "$ROOT/Library/LaunchDaemons"
           cp kuaidi/deb/control "$ROOT/DEBIAN/control"
           cp kuaidi/deb/postinst "$ROOT/DEBIAN/postinst"
           cp kuaidi/deb/postrm "$ROOT/DEBIAN/postrm"
           chmod 755 "$ROOT/DEBIAN/postinst" "$ROOT/DEBIAN/postrm"
-          cp kuaidi/prod/KuaiDiDaemon "$ROOT/usr/libexec/kuaidid"
-          chmod 755 "$ROOT/usr/libexec/kuaidid"
+          cp kuaidi/prod/KuaiDiDaemon "$ROOT/usr/libexec/KuaiDiDaemon.app/KuaiDiDaemon"
+          chmod 755 "$ROOT/usr/libexec/KuaiDiDaemon.app/KuaiDiDaemon"
+          cp kuaidi/deb/DaemonBundle-Info.plist "$ROOT/usr/libexec/KuaiDiDaemon.app/Info.plist"
           cp kuaidi/deb/com.minis.kuaidi.daemon.plist "$ROOT/Library/LaunchDaemons/"
           dpkg-deb -b "$ROOT" "kuaidi/out/kuaidi-daemon.deb"
-          dpkg-deb -I "kuaidi/out/kuaidi-daemon.deb"
+          dpkg-deb -c "kuaidi/out/kuaidi-daemon.deb"
           ls -lh kuaidi/out/
 
       - uses: actions/upload-artifact@v4

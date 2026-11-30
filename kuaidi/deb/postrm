@@ -2,5 +2,5 @@
 set -e
 launchctl unload /Library/LaunchDaemons/com.minis.kuaidi.daemon.plist 2>/dev/null || true
 rm -f /Library/LaunchDaemons/com.minis.kuaidi.daemon.plist
-rm -f /usr/libexec/kuaidid
+rm -rf /usr/libexec/KuaiDiDaemon.app
 exit 0
