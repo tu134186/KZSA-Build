@@ -744,9 +744,12 @@ static void KZDumpAll(void) {
     UIView *pill = KZPillOfHosts();
     UIWindow *pw = pill.window;
     [out appendFormat:@"-- 窗口 --\n"];
+    NSInteger wcount = 0;
     for (UIWindow *w in KZAllWindows()) {
-        [out appendFormat:@"%@ L=%.0f a=%.2f%s\n", NSStringFromClass(w.class), w.windowLevel, w.alpha,
-            (w == pw) ? " <=岛所在" : ""];
+        NSString *cn = NSStringFromClass(w.class);
+        if (cn.length > 34) continue;            // 跳过一堆超长内部窗口名，太占篇幅
+        if (wcount++ > 14) { [out appendFormat:@"...(窗口太多，省略)\n"]; break; }
+        [out appendFormat:@"%@ L=%.0f%s\n", cn, w.windowLevel, (w == pw) ? " <=岛所在" : ""];
     }
     if (pill) {
         [out appendFormat:@"-- 岛祖先链 --\n"];
