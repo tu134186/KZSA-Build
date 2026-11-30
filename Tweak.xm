@@ -576,6 +576,32 @@ static BOOL KZShownUpChain(UIView *v) {
     return YES;
 }
 
+
+#pragma mark - 系统录屏指示器（红点在它自己的窗口里）
+
+static NSHashTable *gIndHidden = nil;
+
+static void KZHideIndicator(BOOL hide) {
+    if (!gIndHidden) gIndHidden = [NSHashTable weakObjectsHashTable];
+    if (!hide) {
+        for (UIView *v in [gIndHidden allObjects]) v.hidden = NO;
+        [gIndHidden removeAllObjects];
+        return;
+    }
+    for (UIWindow *w in KZAllWindows()) {
+        NSString *cn = NSStringFromClass(w.class);
+        if ([cn rangeOfString:@"RecordingIndicator" options:NSCaseInsensitiveSearch].location == NSNotFound) continue;
+        for (UIView *v in w.subviews) {
+            if (v.hidden || v.tag == KZ_CANVAS_TAG) continue;
+            v.hidden = YES;
+            [gIndHidden addObject:v];
+            if (gIndHidden.count < 12)
+                PLog(@"[ind] 隐藏 %@ (%.0fx%.0f)", NSStringFromClass(v.class),
+                     CGRectGetWidth(v.bounds), CGRectGetHeight(v.bounds));
+        }
+    }
+}
+
 static void KZCanvasStop(void);
 static void KZCanvasStart(void);
 
@@ -864,6 +890,7 @@ static void KZTick(void) {
     double now = CACurrentMediaTime();
     KZLoadCfg();
     if (active) KZCanvasStart();
+    KZHideIndicator(active);
 
     if (active) {
         gLastActiveAt = now;
@@ -890,6 +917,7 @@ static void KZTick(void) {
             KZOnce(@"clean", @"[inject] 录屏结束，已移除素材");
         }
         KZCanvasStop();
+        KZHideIndicator(NO);
         PLog(@"[state] captured=0");
         return;
     }
