@@ -50,7 +50,7 @@
 			<key>min</key>
 			<real>0.0</real>
 			<key>step</key>
-			<real>5.0</real>
+			<real>1.0</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -62,11 +62,11 @@
 			<key>label</key>
 			<string>左加长</string>
 			<key>max</key>
-			<real>200.0</real>
+			<real>120.0</real>
 			<key>min</key>
 			<real>0.0</real>
 			<key>step</key>
-			<real>5.0</real>
+			<real>1.0</real>
 		</dict>
 		<dict>
 			<key>cell</key>
