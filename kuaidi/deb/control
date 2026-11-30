@@ -1,0 +1,10 @@
+Package: com.minis.kuaidi.daemon
+Name: 取件守护
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Maintainer: minis
+Author: minis
+Section: Tweaks
+Depends: firmware (>= 15.0), mobilesubstrate
+Description: 后台轮询短信库，收到取件短信就解析并刷新「取件」App 的小组件，无需打开 App。
+Homepage: https://github.com/tu134186/KZSA-Build

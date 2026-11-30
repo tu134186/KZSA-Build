@@ -24,6 +24,25 @@ targets:
         ENABLE_BITCODE: NO
         SKIP_INSTALL: YES
         SWIFT_OPTIMIZATION_LEVEL: "-O"
+  KuaiDiDaemon:
+    type: tool
+    platform: iOS
+    sources:
+      - path: Shared
+      - path: Sources/Parser.swift
+      - path: Sources/SMSReader.swift
+      - path: Daemon
+    settings:
+      base:
+        PRODUCT_NAME: KuaiDiDaemon
+        PRODUCT_BUNDLE_IDENTIFIER: com.minis.kuaidi.daemon
+        ENABLE_BITCODE: NO
+        SWIFT_OPTIMIZATION_LEVEL: "-O"
+        SUPPORTED_PLATFORMS: iphoneos
+    dependencies:
+      - sdk: libsqlite3.tbd
+      - sdk: UserNotifications.framework
+      - sdk: WidgetKit.framework
   KuaiDi:
     type: application
     platform: iOS

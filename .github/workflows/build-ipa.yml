@@ -14,12 +14,12 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
       - name: Install build tools
-        run: brew install xcodegen ldid
+        run: brew install xcodegen ldid dpkg
 
       - name: Generate Xcode project
         run: |
@@ -27,7 +27,7 @@ jobs:
           xcodegen generate --spec project.yml
           ls -la KuaiDi.xcodeproj
 
-      - name: Build unsigned app
+      - name: Build unsigned app + widget
         run: |
           set -o pipefail
           cd kuaidi
@@ -37,6 +37,18 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
             build 2>&1 | tee build.log
+
+      - name: Build daemon
+        run: |
+          set -o pipefail
+          cd kuaidi
+          xcodebuild -project KuaiDi.xcodeproj -target KuaiDiDaemon \
+            -configuration Release -sdk iphoneos \
+            CONFIGURATION_BUILD_DIR="$PWD/prod" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
+            build 2>&1 | tee -a build.log
+          ls -la prod/
 
       - name: Sign with entitlements and package IPA
         run: |
@@ -52,6 +64,9 @@ jobs:
           ldid -Skuaidi/Widget/Widget.entitlements "$WIDGET/KuaiDiWidget"
           echo "--- entitlements on widget binary ---"
           ldid -e "$WIDGET/KuaiDiWidget" || true
+          ldid -Skuaidi/Daemon/Daemon.entitlements "kuaidi/prod/KuaiDiDaemon"
+          echo "--- entitlements on daemon binary ---"
+          ldid -e "kuaidi/prod/KuaiDiDaemon" || true
           rm -rf kuaidi/out
           mkdir -p kuaidi/out/Payload
           cp -R "$APP" kuaidi/out/Payload/
@@ -60,11 +75,30 @@ jobs:
           ls -lh KuaiDi.ipa
           unzip -l KuaiDi.ipa | head -20
 
+      - name: Package daemon DEB
+        run: |
+          set -euo pipefail
+          ROOT=kuaidi/debroot
+          rm -rf "$ROOT"
+          mkdir -p "$ROOT/DEBIAN" "$ROOT/usr/libexec" "$ROOT/Library/LaunchDaemons"
+          cp kuaidi/deb/control "$ROOT/DEBIAN/control"
+          cp kuaidi/deb/postinst "$ROOT/DEBIAN/postinst"
+          cp kuaidi/deb/postrm "$ROOT/DEBIAN/postrm"
+          chmod 755 "$ROOT/DEBIAN/postinst" "$ROOT/DEBIAN/postrm"
+          cp kuaidi/prod/KuaiDiDaemon "$ROOT/usr/libexec/kuaidid"
+          chmod 755 "$ROOT/usr/libexec/kuaidid"
+          cp kuaidi/deb/com.minis.kuaidi.daemon.plist "$ROOT/Library/LaunchDaemons/"
+          dpkg-deb -b "$ROOT" "kuaidi/out/kuaidi-daemon.deb"
+          dpkg-deb -I "kuaidi/out/kuaidi-daemon.deb"
+          ls -lh kuaidi/out/
+
       - uses: actions/upload-artifact@v4
         if: success()
         with:
           name: KuaiDi-ipa
-          path: kuaidi/out/KuaiDi.ipa
+          path: |
+            kuaidi/out/KuaiDi.ipa
+            kuaidi/out/kuaidi-daemon.deb
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.minis.kuaidi.daemon</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/libexec/kuaidid</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StartInterval</key>
+	<integer>8</integer>
+	<key>Nice</key>
+	<integer>10</integer>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>ThrottleInterval</key>
+	<integer>5</integer>
+	<key>StandardErrorPath</key>
+	<string>/var/mobile/Library/KuaiDi/daemon.err</string>
+	<key>StandardOutPath</key>
+	<string>/var/mobile/Library/KuaiDi/daemon.err</string>
+</dict>
+</plist>

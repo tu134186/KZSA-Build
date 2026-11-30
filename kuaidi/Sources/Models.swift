@@ -33,28 +33,9 @@ final class Store: ObservableObject {
 
     @discardableResult
     func merge(_ incoming: [Package]) -> (added: Int, updated: Int) {
-        var added = 0, updated = 0
-        for p in incoming {
-            if let idx = items.firstIndex(where: { $0.id == p.id }) {
-                let old = items[idx]
-                if old.done || old.ignored {
-                    items[idx].site = p.site.isEmpty ? old.site : p.site
-                    if !p.raw.isEmpty { items[idx].raw = p.raw }
-                } else {
-                    items[idx].code = p.code
-                    items[idx].carrier = p.carrier.isEmpty ? old.carrier : p.carrier
-                    items[idx].site = p.site.isEmpty ? old.site : p.site
-                    items[idx].arrivedAt = min(old.arrivedAt, p.arrivedAt)
-                    if !p.raw.isEmpty { items[idx].raw = p.raw }
-                }
-                updated += 1
-            } else {
-                items.append(p)
-                added += 1
-            }
-        }
-        if added > 0 || updated > 0 { save() }
-        return (added, updated)
+        let r = mergePackages(into: &items, from: incoming)
+        if r.added > 0 || r.updated > 0 { save() }
+        return (r.added, r.updated)
     }
 
     func markDone(_ p: Package, _ value: Bool = true) {

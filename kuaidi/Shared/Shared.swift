@@ -95,3 +95,32 @@ enum SharedStore {
         return lines.joined(separator: "\n")
     }
 }
+
+/// App 与守护进程共用的合并逻辑。返回新增条数、更新条数与新增列表。
+@discardableResult
+func mergePackages(into items: inout [Package], from incoming: [Package])
+    -> (added: Int, updated: Int, newOnes: [Package]) {
+    var added = 0, updated = 0
+    var fresh: [Package] = []
+    for p in incoming {
+        if let idx = items.firstIndex(where: { $0.id == p.id }) {
+            let old = items[idx]
+            if old.done || old.ignored {
+                items[idx].site = p.site.isEmpty ? old.site : p.site
+                if !p.raw.isEmpty { items[idx].raw = p.raw }
+            } else {
+                items[idx].code = p.code
+                items[idx].carrier = p.carrier.isEmpty ? old.carrier : p.carrier
+                items[idx].site = p.site.isEmpty ? old.site : p.site
+                items[idx].arrivedAt = min(old.arrivedAt, p.arrivedAt)
+                if !p.raw.isEmpty { items[idx].raw = p.raw }
+            }
+            updated += 1
+        } else {
+            items.append(p)
+            fresh.append(p)
+            added += 1
+        }
+    }
+    return (added, updated, fresh)
+}
