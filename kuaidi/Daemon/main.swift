@@ -14,20 +14,23 @@ func log(_ s: String) {
     df.dateFormat = "MM-dd HH:mm:ss"
     let line = df.string(from: Date()) + " " + s + "\n"
     let fm = FileManager.default
+    let data = line.data(using: .utf8)!
+
     if !fm.fileExists(atPath: logPath) {
-        try? line.write(toFile: logPath, atomically: true, encoding: .utf8)
-        try? fm.setAttributes([.posixPermissions: 0o666], ofItemAtPath: logPath)
-        return
+        fm.createFile(atPath: logPath, contents: data,
+                      attributes: [.posixPermissions: 0o666])
+    } else {
+        if let attrs = try? fm.attributesOfItem(atPath: logPath),
+           let size = attrs[.size] as? NSNumber, size.intValue > 200_000 {
+            try? "".write(toFile: logPath, atomically: true, encoding: .utf8)
+        }
+        if let h = FileHandle(forWritingAtPath: logPath) {
+            h.seekToEndOfFile()
+            h.write(data)
+            h.closeFile()
+        }
     }
-    if let size = (try? fm.attributesOfItem(atPath: logPath))?[.size] as? NSNumber,
-       size.intValue > 200_000 {
-        try? "".write(toFile: logPath, atomically: true, encoding: .utf8)
-    }
-    if let h = FileHandle(forWritingAtPath: logPath) {
-        h.seekToEndOfFile()
-        h.write(line.data(using: .utf8)!)
-        h.closeFile()
-    }
+    try? fm.setAttributes([.posixPermissions: 0o666], ofItemAtPath: logPath)
 }
 
 func signature() -> String {
@@ -48,7 +51,7 @@ let sig = signature()
 if !force, let prev = try? String(contentsOfFile: statPath, encoding: .utf8), prev == sig {
     exit(0)
 }
-if force { log("[force] 强制扫描") }
+log("[scan] 开始 force=\(force)")
 
 // 2. 扫描 + 解析
 let res = SMSReader.read(days: 30)

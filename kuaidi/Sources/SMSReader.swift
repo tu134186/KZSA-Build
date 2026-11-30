@@ -32,11 +32,16 @@ enum SMSReader {
         try? fm.removeItem(atPath: workDir)
         if (try? fm.createDirectory(atPath: workDir, withIntermediateDirectories: true,
                                     attributes: [.posixPermissions: 0o777])) == nil {
-            workDir = NSTemporaryDirectory() + "/work"
+            workDir = "/var/tmp/kuaidi_work"
             try? fm.removeItem(atPath: workDir)
-            if (try? fm.createDirectory(atPath: workDir, withIntermediateDirectories: true)) == nil {
-                return SMSReadResult(messages: [], dbFound: true,
-                                     error: "创建临时目录失败：\(workDir)")
+            if (try? fm.createDirectory(atPath: workDir, withIntermediateDirectories: true,
+                                        attributes: [.posixPermissions: 0o777])) == nil {
+                workDir = NSTemporaryDirectory() + "/work"
+                try? fm.removeItem(atPath: workDir)
+                if (try? fm.createDirectory(atPath: workDir, withIntermediateDirectories: true)) == nil {
+                    return SMSReadResult(messages: [], dbFound: true,
+                                         error: "创建临时目录失败：\(workDir)")
+                }
             }
         }
 

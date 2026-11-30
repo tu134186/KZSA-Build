@@ -9,10 +9,12 @@ struct Entry: TimelineEntry {
 struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry {
         Entry(date: Date(), items: [
-            Package(code: "5-2-3021", carrier: "菜鸟驿站", site: "菜鸟驿站(XX路店)",
+            Package(code: "5-2-3021", carrier: "中通", site: "西乡菜鸟驿站",
                     arrivedAt: Date().addingTimeInterval(-3600)),
-            Package(code: "JD4471", carrier: "京东", site: "京东快递柜",
-                    arrivedAt: Date().addingTimeInterval(-7200))
+            Package(code: "3-6-8800", carrier: "圆通", site: "西乡菜鸟驿站",
+                    arrivedAt: Date().addingTimeInterval(-7200)),
+            Package(code: "JD4471", carrier: "京东", site: "丰巢快递柜",
+                    arrivedAt: Date().addingTimeInterval(-9000))
         ])
     }
 
@@ -22,7 +24,6 @@ struct Provider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         let e = Entry(date: Date(), items: load())
-        // 尽量勤刷新；守护进程写入时 App 也会 reloadAllTimelines()
         let next = Calendar.current.date(byAdding: .minute, value: 2, to: Date()) ?? Date().addingTimeInterval(120)
         completion(Timeline(entries: [e], policy: .after(next)))
     }
@@ -47,130 +48,156 @@ struct KuaiDiWidget: Widget {
     }
 }
 
+// MARK: - 视图
+
 struct WidgetView: View {
     @Environment(\.widgetFamily) var family
+    @Environment(\.colorScheme) var scheme
     let entry: Entry
 
+    private var accent: Color { Color(red: 0.30, green: 0.60, blue: 1.0) }
+    private var staleCount: Int { entry.items.filter { $0.isStale }.count }
+
     var body: some View {
-        switch family {
-        case .systemSmall: small
-        case .systemMedium: medium
-        default: large
+        Group {
+            switch family {
+            case .systemSmall: small
+            case .systemMedium: listWidget(maxRows: 3)
+            default: listWidget(maxRows: 6)
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(family == .systemSmall ? 12 : 14)
+        .widgetBackground(bg)
     }
 
-    private var accent: Color { entry.items.isEmpty ? .secondary : .blue }
+    private var bg: some View {
+        LinearGradient(
+            colors: scheme == .dark
+                ? [Color(red: 0.10, green: 0.12, blue: 0.17), Color(red: 0.05, green: 0.06, blue: 0.09)]
+                : [Color(red: 0.95, green: 0.97, blue: 1.0), Color(red: 0.86, green: 0.91, blue: 0.99)],
+            startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    // MARK: 小号
 
     private var small: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 4) {
-                Image(systemName: "shippingbox.fill").font(.system(size: 12))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 5) {
+                Image(systemName: "shippingbox.fill")
+                    .font(.system(size: 11)).foregroundColor(accent)
                 Text("待取").font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.secondary)
                 Spacer()
             }
-            .foregroundColor(.secondary)
 
             if entry.items.isEmpty {
                 Spacer()
-                Image(systemName: "checkmark.circle").font(.system(size: 26)).foregroundColor(.green)
-                Text("都取完了").font(.system(size: 13, weight: .medium)).foregroundColor(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 30)).foregroundColor(.green)
+                    Text("全部取完").font(.system(size: 16, weight: .bold))
+                    Text("暂无取件码").font(.system(size: 11)).foregroundColor(.secondary)
+                }
                 Spacer()
             } else {
                 Text("\(entry.items.count)")
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .font(.system(size: 44, weight: .bold, design: .rounded))
                     .foregroundColor(accent)
+                    .padding(.top, 2)
+                Text("件待取").font(.system(size: 11)).foregroundColor(.secondary)
+                Spacer(minLength: 0)
                 if let first = entry.items.first {
-                    Text(first.code)
-                        .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                    Text(first.site)
-                        .font(.system(size: 11)).foregroundColor(.secondary)
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(first.code)
+                            .font(.system(size: 17, weight: .bold, design: .rounded).monospacedDigit())
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                        Text(first.site)
+                            .font(.system(size: 10)).foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: 中 / 大号
+
+    private func listWidget(maxRows: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("待取快递").font(.system(size: 13, weight: .semibold))
+                Text("\(entry.items.count)")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(Capsule().fill(accent))
+                if staleCount > 0 {
+                    Text("滞留 \(staleCount)")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(.orange)
+                }
+                Spacer()
+                Text(timeText()).font(.system(size: 10)).foregroundColor(.secondary)
+            }
+            .padding(.bottom, 8)
+
+            if entry.items.isEmpty {
+                Spacer()
+                VStack(spacing: 8) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 30)).foregroundColor(.green.opacity(0.9))
+                    Text("没有待取件").font(.system(size: 13, weight: .medium))
+                    Text("收到取件短信会自动出现在这里")
+                        .font(.system(size: 10)).foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                Spacer()
+            } else {
+                VStack(spacing: 6) {
+                    ForEach(Array(entry.items.prefix(maxRows).enumerated()), id: \.element.id) { _, p in
+                        row(p)
+                    }
+                }
+                if entry.items.count > maxRows {
+                    Text("另有 \(entry.items.count - maxRows) 件")
+                        .font(.system(size: 10)).foregroundColor(.secondary)
+                        .padding(.top, 4)
                 }
                 Spacer(minLength: 0)
             }
         }
-        .padding(2)
-    }
-
-    private var medium: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header("待取 \(entry.items.count) 件", stale: entry.items.filter { $0.isStale }.count)
-            if entry.items.isEmpty { emptyBody }
-            else {
-                ForEach(entry.items.prefix(3)) { p in
-                    row(p)
-                    if p.id != entry.items.prefix(3).last?.id { Divider().opacity(0.4) }
-                }
-            }
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var large: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header("待取 \(entry.items.count) 件", stale: entry.items.filter { $0.isStale }.count)
-            if entry.items.isEmpty { emptyBody }
-            else {
-                ForEach(entry.items.prefix(6)) { p in
-                    row(p)
-                    if p.id != entry.items.prefix(6).last?.id { Divider().opacity(0.4) }
-                }
-                if entry.items.count > 6 {
-                    Text("另有 \(entry.items.count - 6) 件")
-                        .font(.system(size: 11)).foregroundColor(.secondary)
-                        .padding(.top, 4)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-    }
-
-    private func header(_ title: String, stale: Int) -> some View {
-        HStack {
-            Text(title).font(.system(size: 13, weight: .semibold))
-            if stale > 0 {
-                Text("滞留 \(stale)").font(.system(size: 10, weight: .medium))
-                    .foregroundColor(.orange)
-            }
-            Spacer()
-            Text(nowText()).font(.system(size: 10)).foregroundColor(.secondary)
-        }
-        .padding(.bottom, 6)
-    }
-
-    private func nowText() -> String {
-        let df = DateFormatter()
-        df.dateFormat = "HH:mm"
-        return df.string(from: entry.date)
-    }
-
-    private var emptyBody: some View {
-        VStack(spacing: 4) {
-            Spacer()
-            Image(systemName: "checkmark.circle").font(.system(size: 22)).foregroundColor(.green)
-            Text("没有待取件").font(.system(size: 12)).foregroundColor(.secondary)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity)
     }
 
     private func row(_ p: Package) -> some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(p.isStale ? Color.orange : accent)
+                .frame(width: 3, height: 26)
+            VStack(alignment: .leading, spacing: 1) {
                 Text(p.code)
-                    .font(.system(size: 17, weight: .bold, design: .rounded).monospacedDigit())
-                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 Text("\(p.carrier) · \(p.site)")
-                    .font(.system(size: 10)).foregroundColor(.secondary)
+                    .font(.system(size: 9.5)).foregroundColor(.secondary)
                     .lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 4)
             Text(age(p.arrivedAt))
-                .font(.system(size: 10))
+                .font(.system(size: 9))
                 .foregroundColor(p.isStale ? .orange : .secondary)
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, 4).padding(.horizontal, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.primary.opacity(scheme == .dark ? 0.07 : 0.05))
+        )
+    }
+
+    private func timeText() -> String {
+        let df = DateFormatter()
+        df.dateFormat = "HH:mm"
+        return "更新 " + df.string(from: entry.date)
     }
 
     private func age(_ d: Date) -> String {
@@ -178,6 +205,17 @@ struct WidgetView: View {
         if s < 3600 { return "\(max(1, Int(s / 60)))分" }
         if s < 86400 { return "\(Int(s / 3600))时" }
         return "\(Int(s / 86400))天"
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func widgetBackground<V: View>(_ v: V) -> some View {
+        if #available(iOS 17.0, *) {
+            containerBackground(for: .widget) { v }
+        } else {
+            background(v)
+        }
     }
 }
 
