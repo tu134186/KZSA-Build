@@ -194,6 +194,17 @@ static BOOL KZEyeAllowed(void) {
 @end
 
 // 尺寸：不再受宿主高度限制（1.42 实测证明祖先不裁剪），允许溢出到岛外
+static CGFloat KZEyeSideS(void) {
+    double sc = KZPrefNum(@"scaleS", 0.0);
+    if (sc < 0.05) sc = KZPrefNum(@"scale", 1.0);   // 没单独设就沿用左素材
+    if (sc < 0.05) sc = 1.0;
+    if (sc > 3.0) sc = 3.0;
+    CGFloat side = 24.0 * sc;
+    if (side < 8) side = 8;
+    if (side > 46) side = 46;
+    return side;
+}
+
 static CGFloat KZEyeSide(void) {
     double sc = KZPrefNum(@"scale", 1.0);
     if (sc < 0.05) sc = 1.0;
@@ -231,12 +242,12 @@ static KZEyeDot *KZMakeEye(CGFloat side) {
 }
 
 // 只动眼睛，不动宿主、不改系统子视图
-static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
+static void KZLayoutEye(KZEyeDot *eye, UIView *host, BOOL small) {
     if (!eye || !host) return;
     CGRect b = host.bounds;
-    CGFloat side = KZEyeSide();
-    double offx = KZPrefNum(@"offX", 0.0);
-    double offy = KZPrefNum(@"offY", 0.0);
+    CGFloat side = small ? KZEyeSideS() : KZEyeSide();
+    double offx = small ? KZPrefNum(@"offXS", 0.0) : KZPrefNum(@"offX", 0.0);
+    double offy = small ? KZPrefNum(@"offYS", 0.0) : KZPrefNum(@"offY", 0.0);
 
     eye.frame = CGRectMake((CGRectGetWidth(b) - side) / 2.0 + offx,
                            (CGRectGetHeight(b) - side) / 2.0 + offy, side, side);
@@ -431,12 +442,15 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     }
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
+    UIView *pillNow = KZPillAncestor(host);
+    BOOL smallHost = (pillNow && CGRectGetWidth(pillNow.bounds) < 70);
+
     KZEyeDot *eye = nil;
     for (UIView *s in host.subviews) {
         if (s.tag == KZ_EYE_TAG && [s isKindOfClass:[KZEyeDot class]]) { eye = (KZEyeDot *)s; break; }
     }
     if (!eye) {
-        eye = KZMakeEye(KZEyeSide());
+        eye = KZMakeEye(smallHost ? KZEyeSideS() : KZEyeSide());
         [host addSubview:eye];
         // 淡入 + 轻微放大，避免「蹦」出来
         eye.alpha = 0.0;
@@ -456,7 +470,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     }
     [host bringSubviewToFront:eye];
     eye.hidden = NO;
-    KZLayoutEye(eye, host);
+    KZLayoutEye(eye, host, smallHost);
 
     UIView *pill = KZPillAncestor(host);
     if (pill) {
@@ -639,8 +653,11 @@ static void KZCanvasStep(CADisplayLink *link) {
     CGFloat visLeft = CGRectGetMinX(r) + cPad;
     CGFloat visW = CGRectGetMaxX(r) - visLeft;
     if (visW < 24) { KZRemoveCanvas(); return; }
-    CGFloat x = visLeft - cExtraL;
-    CGRect f = CGRectMake(x, CGRectGetMinY(r), visW + cExtraL + cExtraR, h);
+    // 岛分离出独立小岛时，大岛画布恢复原始长度，别跟右边的小岛粘在一起
+    double eL = cSmallPill ? 0.0 : cExtraL;
+    double eR = cSmallPill ? 0.0 : cExtraR;
+    CGFloat x = visLeft - eL;
+    CGRect f = CGRectMake(x, CGRectGetMinY(r), visW + eL + eR, h);
 
     if (!gCanvas || gCanvas.superview != box) {
         KZRemoveCanvas();
@@ -653,7 +670,7 @@ static void KZCanvasStep(CADisplayLink *link) {
         gCanvas.alpha = 0.0;      // 从 0 淡入，避免倒计时一结束"蹦"出来
         [box insertSubview:gCanvas aboveSubview:pill];   // 盖在岛（含它自己的内容）上面
         PLog(@"[canvas] 建 %.0fx%.0f @(%.0f,%.0f) 可视=%.0f 左加=%.0f 右加=%.0f",
-             CGRectGetWidth(f), h, x, CGRectGetMinY(r), visW, cExtraL, cExtraR);
+             CGRectGetWidth(f), h, x, CGRectGetMinY(r), visW, eL, eR);
     }
     gCanvas.frame = f;
     gCanvas.layer.cornerRadius = h / 2.0;
