@@ -25,23 +25,31 @@ enum SMSReader {
                                  error: "读不到 \(sourcePath)\n权限可能没生效（no-sandbox）")
         }
 
-        let dir = NSTemporaryDirectory() + "/smsdb"
-        try? fm.removeItem(atPath: dir)
-        do { try fm.createDirectory(atPath: dir, withIntermediateDirectories: true) }
-        catch { return SMSReadResult(messages: [], dbFound: true,
-                                     error: "创建临时目录失败：\(error.localizedDescription)") }
+        // 不用 NSTemporaryDirectory（带 platform-application 后会指向系统 /tmp，无写权限）
+        // 优先用 no-sandbox 可写的共享目录，失败再退回临时目录
+        var workDir = SharedStore.dirPath + "/work"
+        try? fm.removeItem(atPath: workDir)
+        if (try? fm.createDirectory(atPath: workDir, withIntermediateDirectories: true,
+                                    attributes: [.posixPermissions: 0o777])) == nil {
+            workDir = NSTemporaryDirectory() + "/work"
+            try? fm.removeItem(atPath: workDir)
+            if (try? fm.createDirectory(atPath: workDir, withIntermediateDirectories: true)) == nil {
+                return SMSReadResult(messages: [], dbFound: true,
+                                     error: "创建临时目录失败：\(workDir)")
+            }
+        }
 
         for suffix in ["", "-wal", "-shm"] {
             let src = sourcePath + suffix
             if fm.fileExists(atPath: src) {
-                do { try fm.copyItem(atPath: src, toPath: dir + "/sms.db" + suffix) }
+                do { try fm.copyItem(atPath: src, toPath: workDir + "/sms.db" + suffix) }
                 catch { return SMSReadResult(messages: [], dbFound: true,
                                              error: "复制 sms.db\(suffix) 失败：\(error.localizedDescription)") }
             }
         }
 
         var db: OpaquePointer?
-        guard sqlite3_open_v2(dir + "/sms.db", &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, db != nil else {
+        guard sqlite3_open_v2(workDir + "/sms.db", &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, db != nil else {
             let m = db.map { String(cString: sqlite3_errmsg($0)) } ?? "unknown"
             sqlite3_close(db)
             return SMSReadResult(messages: [], dbFound: true, error: "打开数据库失败：\(m)")
