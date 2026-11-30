@@ -1,12 +1,19 @@
 import SwiftUI
+import UIKit
 import UserNotifications
 
 @main
-struct KuaiDiApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-        }
+class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        let win = UIWindow(frame: UIScreen.main.bounds)
+        win.rootViewController = UIHostingController(rootView: ContentView())
+        win.makeKeyAndVisible()
+        window = win
+        return true
     }
 }
 
@@ -48,10 +55,7 @@ struct ContentView: View {
             }
             .refreshable { await refresh() }
         }
-        .task {
-            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
-            await refresh()
-        }
+        .task { await refresh() }
         .onChange(of: phase) { p in
             if p == .active { Task { await refresh() } }
         }
