@@ -10,8 +10,8 @@ struct SMSMessage {
 
 struct SMSReadResult {
     let messages: [SMSMessage]
-    let error: String?
     let dbFound: Bool
+    let error: String?
 }
 
 enum SMSReader {
