@@ -83,15 +83,15 @@ jobs:
           set -euo pipefail
           ROOT=kuaidi/debroot
           rm -rf "$ROOT"
-          mkdir -p "$ROOT/DEBIAN" "$ROOT/usr/libexec/KuaiDiDaemon.app" "$ROOT/Library/LaunchDaemons"
+          mkdir -p "$ROOT/DEBIAN" "$ROOT/var/jb/usr/libexec/KuaiDiDaemon.app" "$ROOT/var/jb/Library/LaunchDaemons"
           cp kuaidi/deb/control "$ROOT/DEBIAN/control"
           cp kuaidi/deb/postinst "$ROOT/DEBIAN/postinst"
           cp kuaidi/deb/postrm "$ROOT/DEBIAN/postrm"
           chmod 755 "$ROOT/DEBIAN/postinst" "$ROOT/DEBIAN/postrm"
-          cp kuaidi/prod/KuaiDiDaemon "$ROOT/usr/libexec/KuaiDiDaemon.app/KuaiDiDaemon"
-          chmod 755 "$ROOT/usr/libexec/KuaiDiDaemon.app/KuaiDiDaemon"
-          cp kuaidi/deb/DaemonBundle-Info.plist "$ROOT/usr/libexec/KuaiDiDaemon.app/Info.plist"
-          cp kuaidi/deb/com.minis.kuaidi.daemon.plist "$ROOT/Library/LaunchDaemons/"
+          cp kuaidi/prod/KuaiDiDaemon "$ROOT/var/jb/usr/libexec/KuaiDiDaemon.app/KuaiDiDaemon"
+          chmod 755 "$ROOT/var/jb/usr/libexec/KuaiDiDaemon.app/KuaiDiDaemon"
+          cp kuaidi/deb/DaemonBundle-Info.plist "$ROOT/var/jb/usr/libexec/KuaiDiDaemon.app/Info.plist"
+          cp kuaidi/deb/com.minis.kuaidi.daemon.plist "$ROOT/var/jb/Library/LaunchDaemons/"
           dpkg-deb -b "$ROOT" "kuaidi/out/kuaidi-daemon.deb"
           dpkg-deb -c "kuaidi/out/kuaidi-daemon.deb"
           ls -lh kuaidi/out/

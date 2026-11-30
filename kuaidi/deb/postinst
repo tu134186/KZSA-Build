@@ -1,9 +1,12 @@
 #!/bin/sh
-# 安装后：给二进制权限、启动守护进程
+# roothide/rootless：所有文件在 /var/jb 下
 set -e
 
-BIN=/usr/libexec/KuaiDiDaemon.app/KuaiDiDaemon
-PLIST=/Library/LaunchDaemons/com.minis.kuaidi.daemon.plist
+JB=""
+[ -d /var/jb ] && JB="/var/jb"
+
+BIN="$JB/usr/libexec/KuaiDiDaemon.app/KuaiDiDaemon"
+PLIST="$JB/Library/LaunchDaemons/com.minis.kuaidi.daemon.plist"
 
 chmod 755 "$BIN" 2>/dev/null || true
 chown root:wheel "$BIN" 2>/dev/null || true
@@ -12,7 +15,6 @@ mkdir -p /var/mobile/Library/KuaiDi
 chown mobile:mobile /var/mobile/Library/KuaiDi 2>/dev/null || true
 chmod 777 /var/mobile/Library/KuaiDi 2>/dev/null || true
 
-# 首次安装时先把 App 已有的数据搬过来/生成空文件
 if [ ! -f /var/mobile/Library/KuaiDi/packages.json ]; then
   printf '[]' > /var/mobile/Library/KuaiDi/packages.json
 fi
@@ -22,7 +24,6 @@ chmod 666 /var/mobile/Library/KuaiDi/packages.json 2>/dev/null || true
 launchctl unload "$PLIST" 2>/dev/null || true
 launchctl load -w "$PLIST" 2>/dev/null || true
 
-# 立刻跑一次，把已有短信先扫进来
 "$BIN" --force >/dev/null 2>&1 || true
 
 echo "取件守护已启动。日志：cat /var/mobile/Library/KuaiDi/daemon.log"

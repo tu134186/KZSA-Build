@@ -6,6 +6,7 @@ struct SMSMessage {
     let date: Date
     let sender: String
     let text: String
+    let fromBody: Bool
 }
 
 struct SMSReadResult {
@@ -96,46 +97,79 @@ enum SMSReader {
             let sender = sqlite3_column_text(stmt, 4).map { String(cString: $0) } ?? ""
 
             var body = text
+            var fromBody = false
             if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let n = sqlite3_column_bytes(stmt, 3)
                 if let p = sqlite3_column_blob(stmt, 3), n > 0 {
                     body = textFromBlob(Data(bytes: p, count: Int(n)))
+                    fromBody = true
                 }
             }
             guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
 
             let secs = raw > 1_000_000_000_000 ? Double(raw) / 1_000_000_000 : Double(raw)
             let date = Date(timeIntervalSince1970: secs + appleEpoch)
-            out.append(SMSMessage(rowid: rowid, date: date, sender: sender, text: body))
+            out.append(SMSMessage(rowid: rowid, date: date, sender: sender, text: body, fromBody: fromBody))
         }
 
         return SMSReadResult(messages: out, dbFound: true, error: nil)
     }
 
-    /// 从 attributedBody（typedstream）里抠出可读文本
+    /// 从 attributedBody（typedstream）里提取可读文本。
+    /// iOS 16+ 短信正文多数存在这里。思路：扫出所有连续的“有效文本片段”，取最长的几段拼起来。
     static func textFromBlob(_ data: Data) -> String {
         let bytes = [UInt8](data)
-        var out: [UInt8] = []
+        var runs: [String] = []
+        var current: [UInt8] = []
+
+        func flush() {
+            if current.isEmpty { return }
+            if let s = String(bytes: current, encoding: .utf8) {
+                let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                if t.count >= 2 { runs.append(t) }
+            }
+            current.removeAll()
+        }
+
         var i = 0
         while i < bytes.count {
             let b = bytes[i]
-            if b >= 0x20 && b < 0x7F { out.append(b); i += 1; continue }
+            if b == 0x0A || b == 0x0D {
+                current.append(0x20); i += 1; continue
+            }
+            if b >= 0x20 && b < 0x7F {
+                current.append(b); i += 1; continue
+            }
             let len = utf8Len(b)
             if len > 1 && i + len <= bytes.count {
                 let sub = Array(bytes[i ..< i + len])
-                if let s = String(bytes: sub, encoding: .utf8), s.unicodeScalars.allSatisfy({ $0.value >= 0x80 }) {
-                    out.append(contentsOf: sub)
+                if let s = String(bytes: sub, encoding: .utf8),
+                   s.unicodeScalars.allSatisfy({ $0.value >= 0x80 }) {
+                    current.append(contentsOf: sub)
                     i += len
                     continue
                 }
             }
-            out.append(0x20)
+            flush()
             i += 1
         }
-        var s = String(bytes: out, encoding: .utf8) ?? ""
-        s = s.replacingOccurrences(of: "\u{FFFC}", with: "")
-        while s.contains("  ") { s = s.replacingOccurrences(of: "  ", with: " ") }
-        return s.trimmingCharacters(in: .whitespacesAndNewlines)
+        flush()
+
+        // 过滤掉 typedstream 里的类名等噪音
+        let noise = ["NSMutableAttributedString", "NSAttributedString", "NSString",
+                     "NSDictionary", "NSNumber", "NSFont", "__kIMMessagePartAttributeName"]
+        var cleaned = runs.filter { r in !noise.contains(where: { r == $0 || (r.hasSuffix($0) && r.count < $0.count + 4) }) }
+
+        // 优先：包含快递/取件等关键词的片段（直接就是要找的）
+        let kw = ["快递", "包裹", "取件", "快件", "代收", "驿站", "取货", "提货", "签收"]
+        if let hit = cleaned.first(where: { r in kw.contains(where: { r.contains($0) }) }) {
+            return hit
+        }
+        // 否则取最长的一段（最可能是正文）
+        if let longest = cleaned.max(by: { $0.count < $1.count }) {
+            return longest
+        }
+        return cleaned.joined(separator: " ")
     }
 
     private static func utf8Len(_ b: UInt8) -> Int {
