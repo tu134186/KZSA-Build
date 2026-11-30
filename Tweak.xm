@@ -171,6 +171,8 @@ static BOOL KZEyeAllowed(void) {
 @end
 
 @implementation KZEyeDot
+- (CGSize)intrinsicContentSize { return CGSizeMake(self.side, self.side); }
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(self.side, self.side); }
 - (void)layoutSubviews {
     [super layoutSubviews];
     self.img.frame = self.bounds;
