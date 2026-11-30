@@ -1,51 +1,14 @@
 import Foundation
 import Combine
-
-struct Package: Codable, Identifiable, Equatable {
-    var id: String
-    var code: String
-    var carrier: String
-    var site: String
-    var location: String
-    var arrivedAt: Date
-    var done: Bool
-    var doneAt: Date?
-    var ignored: Bool
-    var source: String
-    var raw: String
-
-    init(code: String, carrier: String, site: String, location: String = "",
-         arrivedAt: Date = Date(), source: String = "sms", raw: String = "") {
-        self.code = code
-        self.carrier = carrier
-        self.site = site
-        self.location = location
-        self.arrivedAt = arrivedAt
-        self.done = false
-        self.doneAt = nil
-        self.ignored = false
-        self.source = source
-        self.raw = raw
-        self.id = Package.makeID(code: code, site: site)
-    }
-
-    static func makeID(code: String, site: String) -> String {
-        let a = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        let b = site.trimmingCharacters(in: .whitespacesAndNewlines)
-        return a + "|" + b
-    }
-
-    var ageHours: Double { Date().timeIntervalSince(arrivedAt) / 3600 }
-    var isStale: Bool { !done && ageHours > 48 }
-}
+import WidgetKit
 
 final class Store: ObservableObject {
     static let shared = Store()
 
     @Published var items: [Package] = []
-    private let key = "kuaidi.items.v1"
+    private var lastArrival: Date?
 
-    private init() { load() }
+    private init() { reload() }
 
     var active: [Package] {
         items.filter { !$0.done && !$0.ignored }
@@ -57,19 +20,15 @@ final class Store: ObservableObject {
              .sorted { ($0.doneAt ?? $0.arrivedAt) > ($1.doneAt ?? $1.arrivedAt) }
     }
 
-    func load() {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let list = try? JSONDecoder().decode([Package].self, from: data) else {
-            items = []
-            return
-        }
-        items = list
+    /// 从共享文件重新读取（守护进程可能刚写过）
+    func reload() {
+        items = SharedStore.read()
+        lastArrival = active.first?.arrivedAt
     }
 
     func save() {
-        if let data = try? JSONEncoder().encode(items) {
-            UserDefaults.standard.set(data, forKey: key)
-        }
+        SharedStore.write(items)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     @discardableResult
@@ -77,7 +36,6 @@ final class Store: ObservableObject {
         var added = 0, updated = 0
         for p in incoming {
             if let idx = items.firstIndex(where: { $0.id == p.id }) {
-                // 保留用户已经标记的已取/忽略状态，只刷新描述信息
                 let old = items[idx]
                 if old.done || old.ignored {
                     items[idx].site = p.site.isEmpty ? old.site : p.site
@@ -132,7 +90,6 @@ final class Store: ObservableObject {
         return true
     }
 
-    /// 已取超过 7 天、且到达超过 30 天的记录清理掉
     func prune() {
         let now = Date()
         items.removeAll { p in

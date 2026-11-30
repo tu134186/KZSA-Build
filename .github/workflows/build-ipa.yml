@@ -44,8 +44,14 @@ jobs:
           APP="kuaidi/prod/KuaiDi.app"
           test -d "$APP" || { echo "app not found"; exit 1; }
           ldid -Skuaidi/KuaiDi.entitlements "$APP/KuaiDi"
-          echo "--- entitlements on binary ---"
+          echo "--- entitlements on app binary ---"
           ldid -e "$APP/KuaiDi" || true
+          WIDGET="$APP/PlugIns/KuaiDiWidget.appex"
+          ls -la "$APP/PlugIns" || true
+          test -d "$WIDGET" || { echo "widget extension missing"; exit 1; }
+          ldid -Skuaidi/Widget/Widget.entitlements "$WIDGET/KuaiDiWidget"
+          echo "--- entitlements on widget binary ---"
+          ldid -e "$WIDGET/KuaiDiWidget" || true
           rm -rf kuaidi/out
           mkdir -p kuaidi/out/Payload
           cp -R "$APP" kuaidi/out/Payload/

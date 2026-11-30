@@ -9,11 +9,27 @@ settings:
     SWIFT_VERSION: "5.0"
     ALWAYS_SEARCH_USER_PATHS: NO
 targets:
+  KuaiDiWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.minis.kuaidi.widget
+        PRODUCT_NAME: KuaiDiWidget
+        INFOPLIST_FILE: Widget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Widget/Widget.entitlements
+        ENABLE_BITCODE: NO
+        SKIP_INSTALL: YES
+        SWIFT_OPTIMIZATION_LEVEL: "-O"
   KuaiDi:
     type: application
     platform: iOS
     sources:
       - path: Sources
+      - path: Shared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.minis.kuaidi
@@ -25,4 +41,7 @@ targets:
         ENABLE_BITCODE: NO
         SWIFT_OPTIMIZATION_LEVEL: "-O"
     dependencies:
+      - target: KuaiDiWidget
+        embed: true
       - sdk: libsqlite3.tbd
+      - sdk: WidgetKit.framework
