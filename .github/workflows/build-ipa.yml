@@ -1,0 +1,69 @@
+name: Build KuaiDi IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths:
+      - 'kuaidi/**'
+      - '.github/workflows/build-ipa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: brew install xcodegen ldid
+
+      - name: Generate Xcode project
+        run: |
+          cd kuaidi
+          xcodegen generate --spec project.yml
+          ls -la KuaiDi.xcodeproj
+
+      - name: Build unsigned app
+        run: |
+          set -o pipefail
+          cd kuaidi
+          xcodebuild -project KuaiDi.xcodeproj -target KuaiDi \
+            -configuration Release -sdk iphoneos \
+            CONFIGURATION_BUILD_DIR="$PWD/prod" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
+            build 2>&1 | tee build.log
+
+      - name: Sign with entitlements and package IPA
+        run: |
+          set -euo pipefail
+          APP="kuaidi/prod/KuaiDi.app"
+          test -d "$APP" || { echo "app not found"; exit 1; }
+          ldid -Skuaidi/KuaiDi.entitlements "$APP/KuaiDi"
+          echo "--- entitlements on binary ---"
+          ldid -e "$APP/KuaiDi" || true
+          rm -rf kuaidi/out
+          mkdir -p kuaidi/out/Payload
+          cp -R "$APP" kuaidi/out/Payload/
+          cd kuaidi/out
+          zip -qry KuaiDi.ipa Payload
+          ls -lh KuaiDi.ipa
+          unzip -l KuaiDi.ipa | head -20
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: KuaiDi-ipa
+          path: kuaidi/out/KuaiDi.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: KuaiDi-build-logs
+          path: kuaidi/build.log
+          if-no-files-found: warn
