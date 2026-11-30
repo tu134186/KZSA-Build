@@ -182,6 +182,60 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>独立岛素材（分离出来的小圆）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>key</key>
+			<string>scaleS</string>
+			<key>label</key>
+			<string>小岛大小</string>
+			<key>max</key>
+			<real>3.0</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>step</key>
+			<real>0.05</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>key</key>
+			<string>offXS</string>
+			<key>label</key>
+			<string>小岛左右</string>
+			<key>max</key>
+			<real>24.0</real>
+			<key>min</key>
+			<real>-24.0</real>
+			<key>step</key>
+			<real>0.5</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>key</key>
+			<string>offYS</string>
+			<key>label</key>
+			<string>小岛上下</string>
+			<key>max</key>
+			<real>12.0</real>
+			<key>min</key>
+			<real>-12.0</real>
+			<key>step</key>
+			<real>0.5</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>动画与尺寸</string>
 		</dict>
 		<dict>
