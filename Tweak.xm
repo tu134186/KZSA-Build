@@ -721,28 +721,6 @@ static void KZCanvasStep(CADisplayLink *link) {
     L.layer.cornerRadius = sideL / 2.0;
     L.img.frame = L.bounds;
 
-    // ---- 右端素材 ----
-    if (!gCanvas.eyeR) {
-        KZEyeDot *e = KZMakeEye(sideR);
-        gCanvas.eyeR = e;
-        e.alpha = 0.0;
-        [gCanvas addSubview:e];
-        [UIView animateWithDuration:0.18 animations:^{ e.alpha = 1.0; }];
-    }
-    KZEyeDot *R = gCanvas.eyeR;
-    R.hidden = YES;
-    R.frame = CGRectMake(KZClamp(W - inset - sideR + cOffXR, 0, maxR), ry, sideR, sideR);
-    R.layer.cornerRadius = sideR / 2.0;
-    R.img.frame = R.bounds;
-    // 画布窄到两个素材会挤在一起时，先只留左边那个
-    R.hidden = (!cRightOn) || (W < sideL + sideR + inset * 2.0);
-
-    if (L.preset != cPreset) { L.preset = cPreset; [L kzApplyImage]; }
-    if (R.preset != cPresetR) { R.preset = cPresetR; [R kzApplyImage]; }
-    if (fabs(cDur - L.spinDur) > 0.001) { L.spinDur = cDur; [L kzAnim]; }
-    else if (![L.img.layer animationForKey:@"kzspin"]) { [L kzAnim]; }
-    if (fabs(cDur - R.spinDur) > 0.001) { R.spinDur = cDur; [R kzAnim]; }
-    else if (![R.img.layer animationForKey:@"kzspin"]) { [R kzAnim]; }
 }
 
 @interface KZCanvasDriver : NSObject
