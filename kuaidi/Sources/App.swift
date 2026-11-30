@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct KuaiDiApp: App {
@@ -47,7 +48,10 @@ struct ContentView: View {
             }
             .refreshable { await refresh() }
         }
-        .task { await refresh() }
+        .task {
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+            await refresh()
+        }
         .onChange(of: phase) { p in
             if p == .active { Task { await refresh() } }
         }
