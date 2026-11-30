@@ -672,7 +672,7 @@ static void KZCanvasStep(CADisplayLink *link) {
         gCanvas.alpha = 0.0;      // 从 0 淡入，避免倒计时一结束"蹦"出来
         [box insertSubview:gCanvas aboveSubview:pill];   // 盖在岛（含它自己的内容）上面
         PLog(@"[canvas] 建 %.0fx%.0f @(%.0f,%.0f) 可视=%.0f 左加=%.0f 右加=%.0f",
-             CGRectGetWidth(f), h, x, CGRectGetMinY(r), visW, eL, eR);
+             CGRectGetWidth(f), h, x, CGRectGetMinY(r), visW, eL, 0.0);
     }
     gCanvas.frame = f;
     gCanvas.layer.cornerRadius = h / 2.0;
