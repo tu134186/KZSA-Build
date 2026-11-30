@@ -211,7 +211,7 @@ static CGFloat KZEyeSide(void) {
     if (sc > 3.0) sc = 3.0;
     CGFloat side = 24.0 * sc;
     if (side < 8) side = 8;
-    if (side > 46) side = 46;      // 展开态岛高约 44，再大就超出硬件合理范围
+    if (side > 60) side = 60;
     return side;
 }
 
@@ -265,6 +265,32 @@ static void KZLayoutEye(KZEyeDot *eye, UIView *host, BOOL small) {
     } else if (![eye.img.layer animationForKey:@"kzspin"]) {
         [eye kzAnim];
     }
+}
+
+#pragma mark - 替换模式：直接把素材当 leadingView 交给系统
+
+static char kzEyeKey;
+
+static KZEyeDot *KZEyeFor(id elem) {
+    if (!elem) return nil;
+    KZEyeDot *e = objc_getAssociatedObject(elem, &kzEyeKey);
+    CGFloat side = KZEyeSide();
+    if (!e) {
+        e = KZMakeEye(side);
+        objc_setAssociatedObject(elem, &kzEyeKey, e, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        PLog(@"[replace] 新建素材 %.0fx%.0f", side, side);
+    } else if (fabs(CGRectGetWidth(e.frame) - side) > 0.5) {
+        e.frame = CGRectMake(0, 0, side, side);
+        e.img.frame = e.bounds;
+        e.layer.cornerRadius = side / 2.0;
+    }
+    NSInteger p = KZPreset();
+    if (e.preset != p) { e.preset = p; [e kzApplyImage]; }
+    double dur = KZPrefNum(@"duration", 1.5);
+    if (dur < 0.05) dur = 1.5;
+    if (fabs(dur - e.spinDur) > 0.001) { e.spinDur = dur; [e kzAnim]; }
+    else if (![e.img.layer animationForKey:@"kzspin"]) { [e kzAnim]; }
+    return e;
 }
 
 #pragma mark - element 判定
@@ -621,7 +647,7 @@ static void KZCanvasStart(void);
 // 60fps：读"呈现层"的实时 frame，跟着岛自己的弹簧动画走，不会慢半拍
 static void KZCanvasStep(CADisplayLink *link) {
     (void)link;
-    if (!cEnabled || !cCanvasOn || !cGateOK) { KZRemoveCanvas(); return; }
+    if (!cEnabled || !cCanvasOn || !cGateOK || KZPrefBool(@"replaceMode", YES)) { KZRemoveCanvas(); return; }
 
     UIView *pill = KZPillOfHosts();
     if (!pill || !pill.window) {
@@ -796,7 +822,13 @@ static id (*origLeading)(id, SEL);
 static id kzLeading(id self, SEL _cmd) {
     id v = nil;
     @try { v = origLeading ? origLeading(self, _cmd) : nil; } @catch (...) {}
-    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"leadingView");
+    if (KZIsRecording(self)) {
+        if (KZPrefBool(@"replaceMode", YES)) {
+            if (KZEyeAllowed()) { KZEyeDot *e = KZEyeFor(self); if (e) return e; }
+        } else if ([v isKindOfClass:[UIView class]]) {
+            KZInjectInto((UIView *)v, @"leadingView");
+        }
+    }
     return v;
 }
 static id (*origExpLeading)(id, SEL);
@@ -810,7 +842,13 @@ static id (*origMinimal)(id, SEL);
 static id kzMinimal(id self, SEL _cmd) {
     id v = nil;
     @try { v = origMinimal ? origMinimal(self, _cmd) : nil; } @catch (...) {}
-    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"minimalView");
+    if (KZIsRecording(self)) {
+        if (KZPrefBool(@"replaceMode", YES)) {
+            if (KZEyeAllowed()) { KZEyeDot *e = KZEyeFor(self); if (e) return e; }
+        } else if ([v isKindOfClass:[UIView class]]) {
+            KZInjectInto((UIView *)v, @"minimalView");
+        }
+    }
     return v;
 }
 
