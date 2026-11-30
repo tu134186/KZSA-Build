@@ -503,7 +503,7 @@ static void KZLoadCfg(void) {
     cGateOK   = KZEyeAllowed();
     cExtraL = KZClamp(KZPrefNum(@"extraL", 0.0), 0, 200);
     cExtraR = KZClamp(KZPrefNum(@"extraW", 55.0), 0, 200);
-    cPad    = KZClamp(KZPrefNum(@"camPad", 0.0), -60, 90);
+    cPad    = KZPrefBool(@"camPadOn", NO) ? 90.0 : 0.0;   // 开关：开=让出 90pt 挖孔区，关=从容器最左边画
     cScale  = KZClamp(KZPrefNum(@"scale", 1.0), 0.2, 3.0);
     cScaleR = KZClamp(KZPrefNum(@"scaleR", 1.0), 0.2, 3.0);
     cOffX   = KZClamp(KZPrefNum(@"offX", 0.0), -120, 120);
