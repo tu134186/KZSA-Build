@@ -102,22 +102,63 @@ struct ContentView: View {
 
     // MARK: 视图
 
+    private var staleCount: Int { store.active.filter { $0.isStale }.count }
+
     private var header: some View {
         Section {
-            HStack(spacing: 16) {
-                Text("\(store.active.count)")
-                    .font(.system(size: 46, weight: .bold, design: .rounded))
-                    .foregroundColor(store.active.isEmpty ? .secondary : .accentColor)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(store.active.isEmpty ? "没有待取" : "件待取 · \(groups.count) 个站点")
-                        .font(.headline)
-                    Text(status).font(.footnote).foregroundColor(.secondary).lineLimit(2)
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(LinearGradient(
+                        colors: [Color(red: 0.24, green: 0.56, blue: 1.0),
+                                 Color(red: 0.10, green: 0.38, blue: 0.92)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing))
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Image(systemName: "shippingbox.fill")
+                            .foregroundColor(.white.opacity(0.9))
+                        Text("待取快递")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.95))
+                        Spacer()
+                        if refreshing {
+                            ProgressView().progressViewStyle(CircularProgressViewStyle(tint: .white))
+                        }
+                    }
+
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(store.active.count)")
+                            .font(.system(size: 54, weight: .bold, design: .rounded))
+                            .foregroundColor(.white)
+                        Text("件")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.85))
+                        Spacer()
+                    }
+
+                    HStack(spacing: 18) {
+                        miniStat("站点", "\(groups.count)")
+                        miniStat("滞留", "\(staleCount)")
+                        Spacer()
+                    }
+
+                    Text(status)
+                        .font(.system(size: 11))
+                        .foregroundColor(.white.opacity(0.72))
+                        .lineLimit(1)
                 }
-                Spacer()
-                if refreshing { ProgressView() }
+                .padding(16)
             }
-            .padding(.vertical, 6)
-        } .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    private func miniStat(_ k: String, _ v: String) -> some View {
+        HStack(spacing: 4) {
+            Text(k).font(.system(size: 11)).foregroundColor(.white.opacity(0.7))
+            Text(v).font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
+        }
     }
 
     private var empty: some View {
@@ -139,6 +180,12 @@ struct ContentView: View {
             ForEach(group.items) { p in
                 Button { selected = p } label: { PackageRow(p: p) }
                     .buttonStyle(.plain)
+                    .swipeActions(edge: .leading) {
+                        Button {
+                            UIPasteboard.general.string = p.code
+                        } label: { Label("复制", systemImage: "doc.on.doc") }
+                        .tint(.blue)
+                    }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
                             withAnimation { store.ignore(p) }
@@ -150,9 +197,16 @@ struct ContentView: View {
                     }
             }
         } header: {
-            HStack {
-                Text(group.site)
-                Text("\(group.items.count)").foregroundColor(.secondary)
+            HStack(spacing: 6) {
+                Image(systemName: "mappin.circle.fill")
+                    .font(.system(size: 12))
+                    .foregroundColor(.blue)
+                Text(group.site).font(.system(size: 13, weight: .semibold))
+                Text("\(group.items.count)")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(Capsule().fill(Color.gray.opacity(0.55)))
                 Spacer()
                 if group.items.count > 1 {
                     Button {

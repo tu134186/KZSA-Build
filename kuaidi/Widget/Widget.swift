@@ -144,6 +144,11 @@ struct WidgetView: View {
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.orange)
                 }
+                if !entry.items.isEmpty {
+                    Text("\(Set(entry.items.map { $0.site }).count)站")
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                }
                 Spacer()
                 Text(timeText()).font(.system(size: 10)).foregroundColor(.secondary)
             }
@@ -171,6 +176,13 @@ struct WidgetView: View {
                     Text("另有 \(entry.items.count - maxRows) 件")
                         .font(.system(size: 10)).foregroundColor(.secondary)
                         .padding(.top, 4)
+                }
+                if maxRows >= 6 {
+                    Spacer(minLength: 0)
+                    HStack {
+                        Spacer()
+                        Text("打开 App 查看全部").font(.system(size: 9)).foregroundColor(.secondary)
+                    }
                 }
                 Spacer(minLength: 0)
             }
