@@ -256,8 +256,21 @@ struct ContentView: View {
             seen.insert(pkg.id)
             parsed.append(pkg)
         }
+        let beforeIDs = Set(Store.shared.items.map { $0.id })
         let added = Store.shared.merge(parsed)
         Store.shared.prune()
+
+        // 只有真正新到（15 分钟内）的才弹通知，避免首次导入历史短信刷屏
+        let now = Date()
+        for p in Store.shared.items where !beforeIDs.contains(p.id) && !p.done && !p.ignored {
+            if now.timeIntervalSince(p.arrivedAt) < 900 {
+                Notifier.newPackage(p)
+            }
+        }
+        // 滞留递进提醒（24/36/48/72），只对 7 天内的件
+        for (p, stage) in Store.shared.runReminders() where p.ageHours < 168 {
+            Notifier.reminder(p, stage: stage)
+        }
 
         let df = DateFormatter()
         df.dateFormat = "HH:mm:ss"

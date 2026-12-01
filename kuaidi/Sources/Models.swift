@@ -43,8 +43,14 @@ final class Store: ObservableObject {
         return (r.added, r.updated)
     }
 
-    func markDone(_ p: Package, _ value: Bool = true) {
-        guard let idx = items.firstIndex(where: { $0.id == p.id }) else { return }
+    /// 计算并标记本轮应提醒的滞留档位
+    func runReminders() -> [(Package, Int)] {
+        let due = collectDueReminders(&items)
+        if !due.isEmpty { save() }
+        return due
+    }
+
+    func markDone(_ p: Package, _ value: Bool = true) {        guard let idx = items.firstIndex(where: { $0.id == p.id }) else { return }
         items[idx].done = value
         items[idx].doneAt = value ? Date() : nil
         save()

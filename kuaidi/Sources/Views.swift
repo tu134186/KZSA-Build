@@ -5,7 +5,7 @@ struct PackageRow: View {
     let p: Package
 
     private var accent: Color {
-        if p.isStale { return .orange }
+        if p.ageHours >= 24 { return .orange }
         switch p.carrier {
         case "顺丰": return Color(red: 0.85, green: 0.15, blue: 0.15)
         case "京东": return Color(red: 0.90, green: 0.20, blue: 0.20)
@@ -78,7 +78,7 @@ struct PackageDetailView: View {
     @State private var copied = false
 
     private var accent: Color {
-        if package.isStale { return .orange }
+        if package.ageHours >= 24 { return .orange }
         switch package.carrier {
         case "顺丰": return Color(red: 0.85, green: 0.15, blue: 0.15)
         case "京东": return Color(red: 0.90, green: 0.20, blue: 0.20)

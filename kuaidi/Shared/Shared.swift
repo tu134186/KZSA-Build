@@ -12,6 +12,8 @@ struct Package: Codable, Identifiable, Equatable {
     var ignored: Bool
     var source: String
     var raw: String
+    /// 已经提醒过的滞留档位（24/36/48/72 小时），避免重复打扰
+    var reminded: [Int]?
 
     init(code: String, carrier: String, site: String,
          arrivedAt: Date = Date(), source: String = "sms", raw: String = "") {
@@ -24,6 +26,7 @@ struct Package: Codable, Identifiable, Equatable {
         self.ignored = false
         self.source = source
         self.raw = raw
+        self.reminded = nil
         self.id = Package.makeID(code: code, site: site)
     }
 
@@ -172,4 +175,41 @@ func mergePackages(into items: inout [Package], from incoming: [Package])
         }
     }
     return (added, updated, fresh)
+}
+
+// MARK: - 滞留提醒（App 与守护进程共用）
+
+let reminderStages = [24, 36, 48, 72]
+
+func reminderTitle(_ p: Package) -> String {
+    return "取件码 \(p.code)"
+}
+
+func reminderBody(_ p: Package, _ stage: Int) -> String {
+    switch stage {
+    case 24: return "已存放 24 小时，记得去取 · \(p.site)"
+    case 36: return "已存放 36 小时，还没取 · \(p.site)"
+    case 48: return "已 48 小时！快去取，可能要退回了 · \(p.site)"
+    default: return "已存放 \(stage) 小时，还没取 · \(p.site)"
+    }
+}
+
+/// 计算本轮需要提醒的（包裹，档位）。每个档位只提醒一次；离线跨档时只补最高档。
+@discardableResult
+func collectDueReminders(_ items: inout [Package]) -> [(Package, Int)] {
+    var out: [(Package, Int)] = []
+    for idx in items.indices {
+        var p = items[idx]
+        guard !p.done, !p.ignored else { continue }
+        let age = p.ageHours
+        let sent = Set(p.reminded ?? [])
+        let applicable = reminderStages.filter { age >= Double($0) }
+        guard let top = applicable.max(), !sent.contains(top) else { continue }
+        var newSent = sent
+        for s in applicable where s <= top { newSent.insert(s) }
+        p.reminded = Array(newSent).sorted()
+        items[idx] = p
+        out.append((p, top))
+    }
+    return out
 }

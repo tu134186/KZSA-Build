@@ -10,9 +10,9 @@ struct Entry: TimelineEntry {
 struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry {
         Entry(date: Date(), items: [
-            Package(code: "5-2-3021", carrier: "中通", site: "西乡菜鸟驿站",
+            Package(code: "5-2-3021", carrier: "中通", site: "菜鸟驿站(示例店)",
                     arrivedAt: Date().addingTimeInterval(-3600)),
-            Package(code: "3-6-8800", carrier: "圆通", site: "西乡菜鸟驿站",
+            Package(code: "3-6-8800", carrier: "圆通", site: "菜鸟驿站(示例店)",
                     arrivedAt: Date().addingTimeInterval(-7200)),
             Package(code: "JD4471", carrier: "京东", site: "丰巢快递柜",
                     arrivedAt: Date().addingTimeInterval(-9000))
