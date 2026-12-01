@@ -59,11 +59,31 @@ enum SharedStore {
         return docs + "/packages.json"
     }
 
+    /// 小件扩展（Widget）自己的容器：/var/mobile/Containers/Data/PluginKitPlugin/.../Documents/packages.json
+    /// 插件的沙盒一定能读自己的容器，所以 App/守护进程主动往里写最可靠。
+    static func widgetContainerPaths() -> [String] {
+        let base = "/var/mobile/Containers/Data/PluginKitPlugin"
+        guard let dirs = try? FileManager.default.contentsOfDirectory(atPath: base) else { return [] }
+        var out: [String] = []
+        for d in dirs {
+            let root = base + "/" + d
+            let meta = root + "/.com.apple.mobile_container_manager.metadata.plist"
+            guard let data = FileManager.default.contents(atPath: meta),
+                  let any = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+                  let dict = any as? [String: Any] else { continue }
+            let id = (dict["MCMMetadataIdentifier"] as? String) ?? ""
+            if id == "com.minis.kuaidi.widget" {
+                out.append(root + "/Documents/packages.json")
+            }
+        }
+        return out
+    }
+
     static func readPaths() -> [String] {
-        var p: [String] = []
+        // 注意顺序：自己容器（App=App容器，Widget=Widget容器）优先，其次共享目录
+        var p: [String] = [fallbackPath, filePath]
+        p.append(contentsOf: widgetContainerPaths())
         if let g = groupPath { p.append(g) }
-        p.append(filePath)
-        p.append(fallbackPath)
         return p
     }
 
@@ -87,15 +107,16 @@ enum SharedStore {
         return fallbackPath
     }
 
-    /// 写入所有可写位置：App Group + 主路径 + 兜底，确保 App/Widget/守护进程都能读到
+    /// 写入所有位置：主路径 + 自容器 + 小组件容器 + App Group，保证三方都能读到
     static func write(_ items: [Package]) {
         guard let data = try? JSONEncoder().encode(items) else { return }
         var targets: [String] = []
-        if let g = groupPath { targets.append(g) }
         targets.append(usablePath())
         targets.append(fallbackPath)
+        targets.append(contentsOf: widgetContainerPaths())
+        if let g = groupPath { targets.append(g) }
 
-        for path in targets {
+        for path in Set(targets) {
             let dir = (path as NSString).deletingLastPathComponent
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
@@ -107,7 +128,7 @@ enum SharedStore {
     static func debugInfo() -> String {
         let fm = FileManager.default
         var lines: [String] = []
-        for p in [filePath, fallbackPath] {
+        for p in [filePath, fallbackPath] + widgetContainerPaths() {
             if let attrs = try? fm.attributesOfItem(atPath: p) {
                 let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
                 let perm = (attrs[.posixPermissions] as? NSNumber)?.intValue ?? 0

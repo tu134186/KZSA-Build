@@ -12,7 +12,9 @@ chmod 755 "$BIN" 2>/dev/null || true
 chown root:wheel "$BIN" 2>/dev/null || true
 
 mkdir -p /var/mobile/Library/KuaiDi
-chown mobile:mobile /var/mobile/Library/KuaiDi 2>/dev/null || true
+# 旧版以 root 跑留下的日志/数据会挡住 mobile 写入，这里统一清理归属
+rm -f /var/mobile/Library/KuaiDi/daemon.log /var/mobile/Library/KuaiDi/daemon.err
+chown -R mobile:mobile /var/mobile/Library/KuaiDi 2>/dev/null || true
 chmod 777 /var/mobile/Library/KuaiDi 2>/dev/null || true
 
 if [ ! -f /var/mobile/Library/KuaiDi/packages.json ]; then

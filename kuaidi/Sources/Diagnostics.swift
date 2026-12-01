@@ -28,6 +28,12 @@ struct DiagnosticsView: View {
                     kv("可执行文件", (Bundle.main.executablePath ?? "-"))
                 }
 
+                Section("共享文件（自查同步用）") {
+                    Text(SharedStore.debugInfo())
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+
                 Section {
                     kv("读到短信", "\(total) 条（近 365 天）")
                     kv("其中来自 attributedBody", "\(fromBodyCount) 条")
