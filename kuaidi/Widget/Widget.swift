@@ -4,6 +4,7 @@ import SwiftUI
 struct Entry: TimelineEntry {
     let date: Date
     let items: [Package]
+    var hasDataFile: Bool = true
 }
 
 struct Provider: TimelineProvider {
@@ -19,13 +20,17 @@ struct Provider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-        completion(Entry(date: Date(), items: load()))
+        completion(Entry(date: Date(), items: load(), hasDataFile: readable()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        let e = Entry(date: Date(), items: load())
+        let e = Entry(date: Date(), items: load(), hasDataFile: readable())
         let next = Calendar.current.date(byAdding: .minute, value: 2, to: Date()) ?? Date().addingTimeInterval(120)
         completion(Timeline(entries: [e], policy: .after(next)))
+    }
+
+    private func readable() -> Bool {
+        SharedStore.readPaths().contains { FileManager.default.isReadableFile(atPath: $0) }
     }
 
     private func load() -> [Package] {
@@ -66,8 +71,8 @@ struct WidgetView: View {
             default: listWidget(maxRows: 6)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(family == .systemSmall ? 12 : 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .widgetBackground(bg)
     }
 
@@ -96,8 +101,10 @@ struct WidgetView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.system(size: 30)).foregroundColor(.green)
-                    Text("全部取完").font(.system(size: 16, weight: .bold))
-                    Text("暂无取件码").font(.system(size: 11)).foregroundColor(.secondary)
+                    Text(entry.hasDataFile ? "全部取完" : "未同步")
+                        .font(.system(size: 16, weight: .bold))
+                    Text(entry.hasDataFile ? "暂无取件码" : "打开 App 同步一次")
+                        .font(.system(size: 11)).foregroundColor(.secondary)
                 }
                 Spacer()
             } else {
@@ -147,8 +154,9 @@ struct WidgetView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.system(size: 30)).foregroundColor(.green.opacity(0.9))
-                    Text("没有待取件").font(.system(size: 13, weight: .medium))
-                    Text("收到取件短信会自动出现在这里")
+                    Text(entry.hasDataFile ? "没有待取件" : "小组件未同步")
+                        .font(.system(size: 13, weight: .medium))
+                    Text(entry.hasDataFile ? "收到取件短信会自动出现" : "打开 App 刷新一次")
                         .font(.system(size: 10)).foregroundColor(.secondary)
                 }
                 .frame(maxWidth: .infinity)

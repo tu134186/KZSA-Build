@@ -41,7 +41,16 @@ struct Package: Codable, Identifiable, Equatable {
 /// App、Widget 扩展、守护进程三方都读写这一个文件，靠 no-sandbox 权限跨沙盒。
 enum SharedStore {
     static let dirPath = "/var/mobile/Library/KuaiDi"
+    static let groupID = "group.com.minis.kuaidi"
+
     static var filePath: String { dirPath + "/packages.json" }
+
+    /// App Group 共享容器（TrollStore/越狱下两端都能访问）
+    static var groupPath: String? {
+        guard let url = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: groupID) else { return nil }
+        return url.appendingPathComponent("packages.json").path
+    }
 
     /// 找不到主路径时的兜底（App 容器内）
     static var fallbackPath: String {
@@ -50,8 +59,16 @@ enum SharedStore {
         return docs + "/packages.json"
     }
 
+    static func readPaths() -> [String] {
+        var p: [String] = []
+        if let g = groupPath { p.append(g) }
+        p.append(filePath)
+        p.append(fallbackPath)
+        return p
+    }
+
     static func read() -> [Package] {
-        for path in [filePath, fallbackPath] {
+        for path in readPaths() {
             if let data = FileManager.default.contents(atPath: path),
                let list = try? JSONDecoder().decode([Package].self, from: data) {
                 return list
@@ -70,11 +87,18 @@ enum SharedStore {
         return fallbackPath
     }
 
+    /// 写入所有可写位置：App Group + 主路径 + 兜底，确保 App/Widget/守护进程都能读到
     static func write(_ items: [Package]) {
-        let path = usablePath()
         guard let data = try? JSONEncoder().encode(items) else { return }
-        try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
-        if path == filePath {
+        var targets: [String] = []
+        if let g = groupPath { targets.append(g) }
+        targets.append(usablePath())
+        targets.append(fallbackPath)
+
+        for path in targets {
+            let dir = (path as NSString).deletingLastPathComponent
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
             try? FileManager.default.setAttributes([.posixPermissions: 0o666],
                                                    ofItemAtPath: path)
         }

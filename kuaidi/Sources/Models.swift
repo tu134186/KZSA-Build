@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import WidgetKit
+import UIKit
 
 final class Store: ObservableObject {
     static let shared = Store()
@@ -29,6 +30,10 @@ final class Store: ObservableObject {
     func save() {
         SharedStore.write(items)
         WidgetCenter.shared.reloadAllTimelines()
+        let n = items.filter { !$0.done && !$0.ignored }.count
+        DispatchQueue.main.async {
+            UIApplication.shared.applicationIconBadgeNumber = n
+        }
     }
 
     @discardableResult
