@@ -80,10 +80,12 @@ enum SharedStore {
     }
 
     static func readPaths() -> [String] {
-        // 注意顺序：自己容器（App=App容器，Widget=Widget容器）优先，其次共享目录
-        var p: [String] = [fallbackPath, filePath]
-        p.append(contentsOf: widgetContainerPaths())
+        // App Group 容器最优先（App 与 Widget 都能读），其次自容器、共享目录
+        var p: [String] = []
         if let g = groupPath { p.append(g) }
+        p.append(fallbackPath)
+        p.append(filePath)
+        p.append(contentsOf: widgetContainerPaths())
         return p
     }
 
@@ -111,10 +113,10 @@ enum SharedStore {
     static func write(_ items: [Package]) {
         guard let data = try? JSONEncoder().encode(items) else { return }
         var targets: [String] = []
+        if let g = groupPath { targets.append(g) }
         targets.append(usablePath())
         targets.append(fallbackPath)
         targets.append(contentsOf: widgetContainerPaths())
-        if let g = groupPath { targets.append(g) }
 
         for path in Set(targets) {
             let dir = (path as NSString).deletingLastPathComponent
@@ -128,7 +130,9 @@ enum SharedStore {
     static func debugInfo() -> String {
         let fm = FileManager.default
         var lines: [String] = []
-        for p in [filePath, fallbackPath] + widgetContainerPaths() {
+        var all = [filePath, fallbackPath] + widgetContainerPaths()
+        if let g = groupPath { all.insert(g, at: 0) }
+        for p in all {
             if let attrs = try? fm.attributesOfItem(atPath: p) {
                 let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
                 let perm = (attrs[.posixPermissions] as? NSNumber)?.intValue ?? 0
