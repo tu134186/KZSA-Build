@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.71"
+#define KZ_VER "1.72"
 
 #pragma mark - 日志
 
@@ -594,6 +594,8 @@ static void KZInjectInto(UIView *host, NSString *slot, BOOL right) {
     if (pill) {
         if (!gLeadingPills) gLeadingPills = [NSHashTable weakObjectsHashTable];
         [gLeadingPills addObject:pill];
+        KZOnce([NSString stringWithFormat:@"pillw-%.0f", CGRectGetWidth(pill.bounds)],
+               [NSString stringWithFormat:@"[pill] 胶囊宽 %.1f", CGRectGetWidth(pill.bounds)]);
     }
 }
 
@@ -665,12 +667,13 @@ static CGSize kzSizeFit(id self, SEL _cmd, CGSize avail, UIView *pv, long long m
         if (KZIsRecording(self)) {
             CGFloat sL = KZEyeSide(), sR = KZEyeSideR();
             double extra = KZPrefNum(@"extraW", 0.0);
-            CGFloat want = sL + sR + 36.0 + extra;
+            // 系统 avail 基本是无限大，直接按「两个素材 + 边距 + 额外」要足
+            CGFloat want = MAX(sL + sR + 80.0, 240.0) + extra;
             CGFloat capped = MIN(want, avail.width);
             CGFloat beforeW = r.width;
             if (capped > r.width) r.width = capped;
-            KZOnce([NSString stringWithFormat:@"size-%lld", mode],
-                   [NSString stringWithFormat:@"[size] mode=%lld avail=%.1fx%.1f orig=%.1fx%.1f want=%.1f -> %.1fx%.1f",
+            KZOnce([NSString stringWithFormat:@"size-%lld-%.0f", mode, capped],
+                   [NSString stringWithFormat:@"[size] mode=%lld avail=%.0fx%.1f orig=%.1fx%.1f want=%.1f -> %.1fx%.1f",
                     mode, avail.width, avail.height, beforeW, r.height, want, r.width, r.height]);
         }
     } @catch (...) {}
