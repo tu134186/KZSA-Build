@@ -171,6 +171,7 @@ static BOOL KZEyeAllowed(void) {
 // 呼吸闪烁
 @property (nonatomic) BOOL breatheOn;
 @property (nonatomic) BOOL breatheWhole;   // YES=整个素材呼吸；NO=只有图案呼吸（黑底不透明）
+@property (nonatomic) BOOL dotHidden;      // 系统红点确实被藏掉了才敢整体透明
 @property (nonatomic) double breatheDur;   // 单程时长（秒）
 @property (nonatomic) double breatheMin;   // 最暗透明度 0.02~1.0
 @end
@@ -202,7 +203,7 @@ static BOOL KZEyeAllowed(void) {
 // 否则底下系统的红点会透上来，出现「两种颜色」。
 - (void)kzBreatheSync {
     BOOL on = KZPrefBool(@"breathe", YES);
-    BOOL whole = KZPrefBool(@"hideDot", YES);
+    BOOL whole = KZPrefBool(@"hideDot", YES) && self.dotHidden;
     double dur = KZPrefNum(@"breatheDur", 0.6);
     if (dur < 0.10) dur = 0.10;
     if (dur > 3.00) dur = 3.00;
@@ -263,21 +264,24 @@ static BOOL KZHasLabelInside(UIView *v, NSInteger depth) {
 
 // 把宿主里除素材以外的原生内容隐藏（保留文字层）。
 // 素材整体呼吸时要靠这层保证底下不会透出系统红点。
-static void KZHideSystemContent(UIView *host, UIView *eye) {
-    if (!host) return;
+static NSInteger KZHideSystemContent(UIView *host, UIView *eye) {
+    if (!host) return 0;
     if (!gHiddenByUs) gHiddenByUs = [NSHashTable weakObjectsHashTable];
     BOOL want = KZPrefBool(@"hideDot", YES);
+    NSInteger n = 0;
     for (UIView *s in [host.subviews copy]) {
         if (s == eye || s.tag == KZ_EYE_TAG) continue;
         if (KZHasLabelInside(s, 0)) continue;      // 计时文字留着
         if (want) {
             if (!s.hidden) s.hidden = YES;
             [gHiddenByUs addObject:s];
+            n++;
         } else if ([gHiddenByUs containsObject:s]) {
             s.hidden = NO;
             [gHiddenByUs removeObject:s];
         }
     }
+    return n;
 }
 
 static void KZRestoreHiddenContent(void) {
@@ -549,7 +553,11 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     [host bringSubviewToFront:eye];
     eye.hidden = NO;
     KZLayoutEye(eye, host);
-    KZHideSystemContent(host, eye);
+    NSInteger hiddenN = KZHideSystemContent(host, eye);
+    if (!KZPrefBool(@"hideDot", YES)) eye.dotHidden = NO;
+    else if (hiddenN > 0) eye.dotHidden = YES;
+    // 藏不到红点就自动退回「只闪图案」，保证永远不会串色
+    [eye kzBreatheSync];
 
     UIView *pill = KZPillAncestor(host);
     if (pill) {
