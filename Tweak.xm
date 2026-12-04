@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.79"
+#define KZ_VER "1.80"
 
 #pragma mark - 日志
 
@@ -801,6 +801,38 @@ static void KZDumpLayoutAPI(void) {
     for (NSString *n in names) KZDumpClassSizes(n);
 }
 
+// 布局核心：控制器给每个容器算 frame 时，把含素材的容器加宽
+static CGRect (*origFrameForCV)(id, SEL, UIView *);
+static CGRect kzFrameForCV(id self, SEL _cmd, UIView *cv) {
+    CGRect r = CGRectZero;
+    @try { r = origFrameForCV ? origFrameForCV(self, _cmd, cv) : CGRectZero; } @catch (...) {}
+    @try {
+        if (cv && r.size.width > 1.0 && KZOnlyRecordingElement()) {
+            BOOL hasEye = NO;
+            for (UIView *s1 in cv.subviews) {
+                if (s1.tag == KZ_EYE_TAG) { hasEye = YES; break; }
+                for (UIView *s2 in s1.subviews) {
+                    if (s2.tag == KZ_EYE_TAG) { hasEye = YES; break; }
+                }
+                if (hasEye) break;
+            }
+            if (hasEye) {
+                CGFloat want = MAX(KZEyeSide() + KZEyeSideR() + 142.0, 200.0);
+                if (fabs(r.size.width - want) > 1.5) {
+                    CGRect out = r;
+                    CGFloat cx = CGRectGetMidX(r);
+                    out.size.width = want;
+                    out.origin.x = cx - want / 2.0;
+                    KZOnce([NSString stringWithFormat:@"cvf-%.0f", want],
+                           [NSString stringWithFormat:@"[frame] 容器宽 %.1f -> %.1f", r.size.width, want]);
+                    return out;
+                }
+            }
+        }
+    } @catch (...) {}
+    return r;
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -823,6 +855,12 @@ static void KZInstall(void) {
     else { PLog(@"[hook] 系统没有 trailingView，右槽不可用"); }
     if ([c instancesRespondToSelector:s7]) { MSHookMessageEx(c, s7, (IMP)kzSizeFit, (IMP *)&origSizeFit); n++; PLog(@"[hook] sizeThatFits 已接"); }
     else { PLog(@"[hook] 系统没有 sizeThatFits"); }
+    Class vc = NSClassFromString(@"SBSystemApertureViewController");
+    if (vc) {
+        SEL ff = NSSelectorFromString(@"_frameForContainerView:");
+        if ([vc instancesRespondToSelector:ff]) { MSHookMessageEx(vc, ff, (IMP)kzFrameForCV, (IMP *)&origFrameForCV); n++; PLog(@"[hook] _frameForContainerView 已接"); }
+        else { PLog(@"[hook] 控制器没有 _frameForContainerView"); }
+    } else { PLog(@"[hook] 找不到 SBSystemApertureViewController"); }
 
     if (n) { gHooked = YES; PLog(@"[hook] hook 了 %d 个方法", n); }
 }
