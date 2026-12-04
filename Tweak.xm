@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.60"
+#define KZ_VER "1.61"
 
 #pragma mark - 日志
 
@@ -170,6 +170,7 @@ static BOOL KZEyeAllowed(void) {
 @property (nonatomic) NSInteger preset;
 // 呼吸闪烁
 @property (nonatomic) BOOL breatheOn;
+@property (nonatomic) BOOL breatheWhole;   // YES=整个素材呼吸；NO=只有图案呼吸（黑底不透明）
 @property (nonatomic) double breatheDur;   // 单程时长（秒）
 @property (nonatomic) double breatheMin;   // 最暗透明度 0.02~1.0
 @end
@@ -196,9 +197,12 @@ static BOOL KZEyeAllowed(void) {
     [self.img.layer addAnimation:spin forKey:@"kzspin"];
 }
 
-// 呼吸：整个素材（黑底圆 + 图案）一起透明度脉动，模仿系统录屏红点
+// 呼吸：默认整个素材一起透明度脉动，模仿系统录屏红点。
+// 如果原生红点没被藏掉（hideDot=NO），就只能让图案呼吸、黑底保持不透明，
+// 否则底下系统的红点会透上来，出现「两种颜色」。
 - (void)kzBreatheSync {
     BOOL on = KZPrefBool(@"breathe", YES);
+    BOOL whole = KZPrefBool(@"hideDot", YES);
     double dur = KZPrefNum(@"breatheDur", 0.6);
     if (dur < 0.10) dur = 0.10;
     if (dur > 3.00) dur = 3.00;
@@ -206,20 +210,26 @@ static BOOL KZEyeAllowed(void) {
     if (minA < 0.02) minA = 0.02;
     if (minA > 1.00) minA = 1.00;
 
+    CALayer *target = whole ? self.layer : self.img.layer;
     BOOL changed = (on != self.breatheOn)
+                || (whole != self.breatheWhole)
                 || fabs(dur - self.breatheDur) > 0.001
                 || fabs(minA - self.breatheMin) > 0.001;
     if (!changed) {
         if (!on) return;
-        if ([self.layer animationForKey:@"kzbreathe"]) return;
+        if ([target animationForKey:@"kzbreathe"]) return;
     }
     self.breatheOn = on;
+    self.breatheWhole = whole;
     self.breatheDur = dur;
     self.breatheMin = minA;
 
     [self.layer removeAnimationForKey:@"kzbreathe"];
+    [self.img.layer removeAnimationForKey:@"kzbreathe"];
+
     if (!on) {
         self.layer.opacity = 1.0;
+        self.img.layer.opacity = 1.0;
         return;
     }
     CABasicAnimation *b = [CABasicAnimation animationWithKeyPath:@"opacity"];
@@ -233,9 +243,50 @@ static BOOL KZEyeAllowed(void) {
     b.fillMode = kCAFillModeForwards;
     // 新建素材时先让 0.18s 淡入走完，两个 opacity 动画不打架
     b.beginTime = CACurrentMediaTime() + 0.20;
-    [self.layer addAnimation:b forKey:@"kzbreathe"];
+    [target addAnimation:b forKey:@"kzbreathe"];
 }
 @end
+
+#pragma mark - 隐藏系统原红点
+
+static NSHashTable *gHiddenByUs = nil;
+
+// 判断这一支子树里有没有文字（计时器是 UILabel，不能连它一起藏）
+static BOOL KZHasLabelInside(UIView *v, NSInteger depth) {
+    if (!v || depth > 5) return NO;
+    if ([v isKindOfClass:[UILabel class]]) return YES;
+    for (UIView *s in v.subviews) {
+        if (KZHasLabelInside(s, depth + 1)) return YES;
+    }
+    return NO;
+}
+
+// 把宿主里除素材以外的原生内容隐藏（保留文字层）。
+// 素材整体呼吸时要靠这层保证底下不会透出系统红点。
+static void KZHideSystemContent(UIView *host, UIView *eye) {
+    if (!host) return;
+    if (!gHiddenByUs) gHiddenByUs = [NSHashTable weakObjectsHashTable];
+    BOOL want = KZPrefBool(@"hideDot", YES);
+    for (UIView *s in [host.subviews copy]) {
+        if (s == eye || s.tag == KZ_EYE_TAG) continue;
+        if (KZHasLabelInside(s, 0)) continue;      // 计时文字留着
+        if (want) {
+            if (!s.hidden) s.hidden = YES;
+            [gHiddenByUs addObject:s];
+        } else if ([gHiddenByUs containsObject:s]) {
+            s.hidden = NO;
+            [gHiddenByUs removeObject:s];
+        }
+    }
+}
+
+static void KZRestoreHiddenContent(void) {
+    if (!gHiddenByUs) return;
+    for (UIView *v in [gHiddenByUs allObjects]) {
+        @try { v.hidden = NO; } @catch (...) {}
+    }
+    [gHiddenByUs removeAllObjects];
+}
 
 // 尺寸：不再受宿主高度限制（1.42 实测证明祖先不裁剪），允许溢出到岛外
 static CGFloat KZEyeSide(void) {
@@ -498,6 +549,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     [host bringSubviewToFront:eye];
     eye.hidden = NO;
     KZLayoutEye(eye, host);
+    KZHideSystemContent(host, eye);
 
     UIView *pill = KZPillAncestor(host);
     if (pill) {
@@ -591,6 +643,7 @@ static void KZSweepEyes(UIView *v, NSInteger depth) {
 }
 static void KZRemoveAllEyes(void) {
     for (UIWindow *w in KZAllWindows()) KZSweepEyes(w, 0);
+    KZRestoreHiddenContent();
     [gHosts removeAllObjects];
     if (gLeadingPills) [gLeadingPills removeAllObjects];
 }
@@ -640,6 +693,7 @@ static void KZTick(void) {
                 }
             }
             [gHosts removeAllObjects];
+            KZRestoreHiddenContent();
             if (gLeadingPills) [gLeadingPills removeAllObjects];
             KZOnce(@"clean", @"[inject] 录屏结束，已移除素材");
         }
