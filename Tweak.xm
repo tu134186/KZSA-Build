@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.72"
+#define KZ_VER "1.73"
 
 #pragma mark - 日志
 
@@ -680,6 +680,32 @@ static CGSize kzSizeFit(id self, SEL _cmd, CGSize avail, UIView *pv, long long m
     return r;
 }
 
+// 系统接受了 sizeThatFits 的请求，但容器仍按自己的宽度布局 —— 直接改容器 frame
+static void (*origSetFrame)(id, SEL, CGRect);
+static void kzSetFrame(id self, SEL _cmd, CGRect f) {
+    @try {
+        if (f.size.width > 1.0 && f.size.width < 260.0) {
+            BOOL hasEye = NO;
+            UIView *v = (UIView *)self;
+            for (UIView *s1 in v.subviews) {
+                if (s1.tag == KZ_EYE_TAG) { hasEye = YES; break; }
+                for (UIView *s2 in s1.subviews) {
+                    if (s2.tag == KZ_EYE_TAG) { hasEye = YES; break; }
+                }
+                if (hasEye) break;
+            }
+            if (hasEye) {
+                CGFloat want = 260.0;
+                CGFloat cx = CGRectGetMidX(f);
+                f.origin.x = round(cx - want / 2.0);
+                f.size.width = want;
+                KZOnce(@"pillforce", @"[pill] 强制容器宽度 260");
+            }
+        }
+    } @catch (...) {}
+    origSetFrame(self, _cmd, f);
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -702,6 +728,11 @@ static void KZInstall(void) {
     else { PLog(@"[hook] 系统没有 trailingView，右槽不可用"); }
     if ([c instancesRespondToSelector:s7]) { MSHookMessageEx(c, s7, (IMP)kzSizeFit, (IMP *)&origSizeFit); n++; PLog(@"[hook] sizeThatFits 已接"); }
     else { PLog(@"[hook] 系统没有 sizeThatFits"); }
+    Class pc = NSClassFromString(@"SBSystemApertureContainerView");
+    if (pc) {
+        SEL sf = NSSelectorFromString(@"setFrame:");
+        if ([pc instancesRespondToSelector:sf]) { MSHookMessageEx(pc, sf, (IMP)kzSetFrame, (IMP *)&origSetFrame); n++; PLog(@"[hook] 容器 setFrame 已接"); }
+    } else { PLog(@"[hook] 找不到容器类"); }
     if (n) { gHooked = YES; PLog(@"[hook] hook 了 %d 个方法", n); }
 }
 
