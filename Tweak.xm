@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.82"
+#define KZ_VER "1.83"
 
 #pragma mark - 日志
 
@@ -904,8 +904,12 @@ static void (*origViewDidLayout)(id, SEL);
 static void kzViewDidLayout(id self, SEL _cmd) {
     @try { if (origViewDidLayout) origViewDidLayout(self, _cmd); } @catch (...) {}
     @try {
-        if (KZOnlyRecordingElement() && [self isKindOfClass:[UIViewController class]]) {
-            KZWalkAndWiden(((UIViewController *)self).view, 0);
+        BOOL only = KZOnlyRecordingElement();
+        KZOnce([NSString stringWithFormat:@"only-%d", (int)only],
+               [NSString stringWithFormat:@"[only] 岛上只有录屏=%d", (int)only]);
+        if (only) {
+            // 从所有窗口找，不只这个控制器的 view
+            for (UIWindow *w in KZAllWindows()) KZWalkAndWiden(w, 0);
         }
     } @catch (...) {}
 }
