@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.77"
+#define KZ_VER "1.78"
 
 #pragma mark - 日志
 
@@ -577,6 +577,13 @@ static BOOL KZOnlyRecordingElement(void) {
 
 static void KZInjectInto(UIView *host, NSString *slot, BOOL right) {
     if (!host) return;
+    // 有音乐等其它元素时，右槽一注入就会把岛拆成左右两个独立胶囊，所以先撤掉
+    if (right && !KZOnlyRecordingElement()) {
+        for (UIView *s in [host.subviews copy]) {
+            if (s.tag == KZ_EYE_TAG) [s removeFromSuperview];
+        }
+        return;
+    }
     objc_setAssociatedObject(host, kKZHostRight, @(right), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     KZTrack(host);
     if (!KZPrefBool(@"enabled", YES)) return;
