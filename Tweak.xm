@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.78"
+#define KZ_VER "1.79"
 
 #pragma mark - 日志
 
@@ -734,6 +734,73 @@ static CGSize kzSizeFit(id self, SEL _cmd, CGSize avail, UIView *pv, long long m
     return r;
 }
 
+#pragma mark - 体检：列出系统里跟 Aperture 相关的类和尺寸方法
+
+static void KZDumpAllApertureClasses(void) {
+    @try {
+        int count = objc_getClassList(NULL, 0);
+        if (count <= 0) return;
+        Class *classes = (Class *)malloc(sizeof(Class) * count);
+        if (!classes) return;
+        objc_getClassList(classes, count);
+        NSMutableString *out = [NSMutableString string];
+        for (int i = 0; i < count; i++) {
+            NSString *n = NSStringFromClass(classes[i]);
+            if ([n rangeOfString:@"Aperture"].location != NSNotFound) {
+                [out appendFormat:@"\n%@", n];
+            }
+        }
+        free(classes);
+        PLog(@"[dump] 所有 Aperture 类（%lu 个）:%@", (unsigned long)[out componentsSeparatedByString:@"\n"].count - 1, out);
+    } @catch (...) {}
+}
+
+static void KZDumpClassSizes(NSString *name) {
+    @try {
+        Class c = NSClassFromString(name);
+        if (!c) { PLog(@"[dump] %@ 不存在", name); return; }
+        NSMutableString *out = [NSMutableString string];
+        Class cur = c;
+        int depth = 0;
+        while (cur && cur != [NSObject class] && depth++ < 4) {
+            unsigned int n = 0;
+            Method *ms = class_copyMethodList(cur, &n);
+            for (unsigned int i = 0; i < n; i++) {
+                NSString *sel = NSStringFromSelector(method_getName(ms[i]));
+                if ([sel rangeOfString:@"size"].location != NSNotFound ||
+                    [sel rangeOfString:@"width"].location != NSNotFound ||
+                    [sel rangeOfString:@"frame"].location != NSNotFound ||
+                    [sel rangeOfString:@"layout"].location != NSNotFound ||
+                    [sel rangeOfString:@"bounds"].location != NSNotFound ||
+                    [sel rangeOfString:@"inset"].location != NSNotFound ||
+                    [sel rangeOfString:@"margin"].location != NSNotFound ||
+                    [sel rangeOfString:@"padding"].location != NSNotFound ||
+                    [sel rangeOfString:@"compact"].location != NSNotFound) {
+                    [out appendFormat:@"\n  %@ %@", NSStringFromClass(cur), sel];
+                }
+            }
+            free(ms);
+            cur = class_getSuperclass(cur);
+        }
+        PLog(@"[dump] %@ 尺寸相关:%@", name, out.length ? out : @" (无)");
+    } @catch (...) {}
+}
+
+static void KZDumpLayoutAPI(void) {
+    KZDumpAllApertureClasses();
+    NSArray *names = @[
+        @"SBSystemApertureContainerView",
+        @"SBSystemApertureSceneElement",
+        @"SBSystemApertureRootViewController",
+        @"SBSystemApertureViewController",
+        @"SAUISystemApertureManager",
+        @"SAUISystemApertureElementViewController",
+        @"SBSystemApertureSceneElementAccessoryView",
+        @"SAUIElementView",
+    ];
+    for (NSString *n in names) KZDumpClassSizes(n);
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -887,6 +954,9 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
     }
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, KZNotifyCB,
                                     CFSTR(KZ_NOTIFY), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        KZDumpLayoutAPI();
+    });
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         KZInstall();
         if (!gTimer || !gTimer.valid) {
