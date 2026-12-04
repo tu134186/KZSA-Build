@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.62"
+#define KZ_VER "1.70"
 
 #pragma mark - 日志
 
@@ -126,6 +126,14 @@ static NSInteger KZPreset(void) {
     return v;
 }
 
+static NSInteger KZPresetR(void) {
+    double p = KZPrefNum(@"eyePresetR", 0);
+    NSInteger v = (NSInteger)round(p);
+    NSInteger max = kKZPresetCount + (NSInteger)KZCustomList().count;
+    if (v < 0 || v >= max) v = 0;
+    return v;
+}
+
 #pragma mark - 录屏状态
 
 static BOOL KZCaptured(void) {
@@ -168,6 +176,7 @@ static BOOL KZEyeAllowed(void) {
 @property (nonatomic) CGFloat side;
 @property (nonatomic) double spinDur;
 @property (nonatomic) NSInteger preset;
+@property (nonatomic) BOOL isRight;        // 右岛素材
 // 呼吸闪烁
 @property (nonatomic) BOOL breatheOn;
 @property (nonatomic) BOOL breatheWhole;   // YES=整个素材呼吸；NO=只有图案呼吸（黑底不透明）
@@ -303,11 +312,22 @@ static CGFloat KZEyeSide(void) {
     return side;
 }
 
-static KZEyeDot *KZMakeEye(CGFloat side) {
+static CGFloat KZEyeSideR(void) {
+    double sc = KZPrefNum(@"scaleR", 1.0);
+    if (sc < 0.05) sc = 1.0;
+    if (sc > 3.0) sc = 3.0;
+    CGFloat side = 24.0 * sc;
+    if (side < 8) side = 8;
+    if (side > 46) side = 46;
+    return side;
+}
+
+static KZEyeDot *KZMakeEye(CGFloat side, BOOL right) {
     KZEyeDot *v = [[KZEyeDot alloc] initWithFrame:CGRectMake(0, 0, side, side)];
     v.tag = KZ_EYE_TAG;
     v.side = side;
-    v.preset = KZPreset();
+    v.isRight = right;
+    v.preset = right ? KZPresetR() : KZPreset();
     v.backgroundColor = [UIColor blackColor];
     v.layer.cornerRadius = side / 2.0;
     v.layer.masksToBounds = YES;
@@ -332,17 +352,18 @@ static KZEyeDot *KZMakeEye(CGFloat side) {
 // 只动眼睛，不动宿主、不改系统子视图
 static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
     if (!eye || !host) return;
+    BOOL right = eye.isRight;
     CGRect b = host.bounds;
-    CGFloat side = KZEyeSide();
-    double offx = KZPrefNum(@"offX", 0.0);
-    double offy = KZPrefNum(@"offY", 0.0);
+    CGFloat side = right ? KZEyeSideR() : KZEyeSide();
+    double offx = KZPrefNum(right ? @"offXR" : @"offX", 0.0);
+    double offy = KZPrefNum(right ? @"offYR" : @"offY", 0.0);
 
     eye.frame = CGRectMake((CGRectGetWidth(b) - side) / 2.0 + offx,
                            (CGRectGetHeight(b) - side) / 2.0 + offy, side, side);
     eye.layer.cornerRadius = side / 2.0;
     eye.img.frame = eye.bounds;
 
-    NSInteger p = KZPreset();
+    NSInteger p = right ? KZPresetR() : KZPreset();
     if (p != eye.preset) { eye.preset = p; [eye kzApplyImage]; }
 
     double dur = KZPrefNum(@"duration", 1.5);
@@ -374,7 +395,7 @@ static BOOL KZIsRecording(id elem) {
 
 #pragma mark - 主动扫描：不依赖系统再次调用 getter
 
-static void KZInjectInto(UIView *host, NSString *slot);
+static void KZInjectInto(UIView *host, NSString *slot, BOOL right);
 static UIView *KZPillAncestor(UIView *v);
 static NSHashTable *gLeadingPills;
 
@@ -457,7 +478,7 @@ static NSInteger KZScanAccessories(void) {
     // 首选：直接问 manager 要录屏 element，再主动调它的三个 getter
     id rec = KZFindRecordingElementViaManager();
     if (rec) {
-        NSArray *sels = @[ @"leadingView", @"expandedLeadingView", @"minimalView" ];
+        NSArray *sels = @[ @"leadingView", @"expandedLeadingView", @"minimalView", @"trailingView" ];
         for (NSString *name in sels) {
             SEL sel = NSSelectorFromString(name);
             if ([rec respondsToSelector:sel]) {
@@ -494,6 +515,13 @@ static NSInteger KZScanAccessories(void) {
         for (UIView *s in host.subviews) {
             if (s.tag == KZ_EYE_TAG) { alreadyHasEye = YES; break; }
         }
+        // 判断这个槽位是不是药丸的右半边；右边的素材由 trailingView hook 负责
+        BOOL hostIsRight = NO;
+        if (pill) {
+            CGRect rr = [host convertRect:host.bounds toView:pill];
+            hostIsRight = CGRectGetMidX(rr) > CGRectGetWidth(pill.bounds) / 2.0;
+        }
+        if (hostIsRight) continue;
         BOOL pillTaken = (pill && [gLeadingPills containsObject:pill] && !alreadyHasEye);
         if (pillTaken) {
             // 把之前误注入的素材摘掉
@@ -502,7 +530,7 @@ static NSInteger KZScanAccessories(void) {
             }
             continue;
         }
-        KZInjectInto(host, @"scan");
+        KZInjectInto(host, @"scan", NO);
         if (pill && !alreadyHasEye) [gLeadingPills addObject:pill];
         found++;
     }
@@ -521,8 +549,11 @@ static void KZTrack(UIView *v) {
     [gHosts addObject:v];
 }
 
-static void KZInjectInto(UIView *host, NSString *slot) {
+static const void *kKZHostRight = &kKZHostRight;
+
+static void KZInjectInto(UIView *host, NSString *slot, BOOL right) {
     if (!host) return;
+    objc_setAssociatedObject(host, kKZHostRight, @(right), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     KZTrack(host);
     if (!KZPrefBool(@"enabled", YES)) return;
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
@@ -532,7 +563,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
         if (s.tag == KZ_EYE_TAG && [s isKindOfClass:[KZEyeDot class]]) { eye = (KZEyeDot *)s; break; }
     }
     if (!eye) {
-        eye = KZMakeEye(KZEyeSide());
+        eye = KZMakeEye(right ? KZEyeSideR() : KZEyeSide(), right);
         [host addSubview:eye];
         // 淡入 + 轻微放大，避免「蹦」出来
         eye.alpha = 0.0;
@@ -572,21 +603,30 @@ static id (*origLeading)(id, SEL);
 static id kzLeading(id self, SEL _cmd) {
     id v = nil;
     @try { v = origLeading ? origLeading(self, _cmd) : nil; } @catch (...) {}
-    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"leadingView");
+    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"leadingView", NO);
     return v;
 }
 static id (*origExpLeading)(id, SEL);
 static id kzExpLeading(id self, SEL _cmd) {
     id v = nil;
     @try { v = origExpLeading ? origExpLeading(self, _cmd) : nil; } @catch (...) {}
-    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"expandedLeadingView");
+    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"expandedLeadingView", NO);
+    return v;
+}
+
+// 右槽：系统问「右边显示什么」时注入右岛素材，系统会自己把胶囊撑宽
+static id (*origTrailing)(id, SEL);
+static id kzTrailing(id self, SEL _cmd) {
+    id v = nil;
+    @try { v = origTrailing ? origTrailing(self, _cmd) : nil; } @catch (...) {}
+    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"trailingView", YES);
     return v;
 }
 static id (*origMinimal)(id, SEL);
 static id kzMinimal(id self, SEL _cmd) {
     id v = nil;
     @try { v = origMinimal ? origMinimal(self, _cmd) : nil; } @catch (...) {}
-    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"minimalView");
+    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"minimalView", NO);
     return v;
 }
 
@@ -627,11 +667,14 @@ static void KZInstall(void) {
     SEL s3 = NSSelectorFromString(@"minimalView");
     SEL s4 = NSSelectorFromString(@"preferredLayoutMode");
     SEL s5 = NSSelectorFromString(@"maximumSupportedLayoutMode");
+    SEL s6 = NSSelectorFromString(@"trailingView");
     if ([c instancesRespondToSelector:s1]) { MSHookMessageEx(c, s1, (IMP)kzLeading, (IMP *)&origLeading); n++; }
     if ([c instancesRespondToSelector:s2]) { MSHookMessageEx(c, s2, (IMP)kzExpLeading, (IMP *)&origExpLeading); n++; }
     if ([c instancesRespondToSelector:s3]) { MSHookMessageEx(c, s3, (IMP)kzMinimal, (IMP *)&origMinimal); n++; }
     if ([c instancesRespondToSelector:s4]) { MSHookMessageEx(c, s4, (IMP)kzPref, (IMP *)&origPref); n++; }
     if ([c instancesRespondToSelector:s5]) { MSHookMessageEx(c, s5, (IMP)kzMax, (IMP *)&origMax); n++; }
+    if ([c instancesRespondToSelector:s6]) { MSHookMessageEx(c, s6, (IMP)kzTrailing, (IMP *)&origTrailing); n++; PLog(@"[hook] trailingView 已接"); }
+    else { PLog(@"[hook] 系统没有 trailingView，右槽不可用"); }
     if (n) { gHooked = YES; PLog(@"[hook] hook 了 %d 个方法", n); }
 }
 
@@ -719,7 +762,7 @@ static void KZTick(void) {
     if (gHosts) {
         for (UIView *h in [[gHosts allObjects] copy]) {
             if (!h.window) continue;
-            KZInjectInto(h, @"tick");
+            KZInjectInto(h, @"tick", [objc_getAssociatedObject(h, kKZHostRight) boolValue]);
         }
     }
 }
@@ -735,7 +778,7 @@ static void KZReapply(void) {
         }
         if (gHosts && KZEyeAllowed()) {
             for (UIView *h in [[gHosts allObjects] copy]) {
-                KZInjectInto(h, @"reapply");
+                KZInjectInto(h, @"reapply", [objc_getAssociatedObject(h, kKZHostRight) boolValue]);
             }
         }
         static NSString *lastApply = nil;

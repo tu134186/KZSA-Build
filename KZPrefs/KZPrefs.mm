@@ -371,6 +371,12 @@ static BOOL gPresetEditMode = NO;
 
 @implementation KZPresetListController
 
+- (NSString *)kzPrefKey {
+    NSString *k = nil;
+    @try { k = [self.specifier propertyForKey:@"presetKey"]; } @catch (...) {}
+    return k.length ? k : @"eyePreset";
+}
+
 - (id)specifiers {
     if (_specifiers == nil) {
         NSMutableArray *arr = [NSMutableArray array];
@@ -378,7 +384,7 @@ static BOOL gPresetEditMode = NO;
 
         NSArray *customs = KZCustomList();
         NSInteger total = kKZPresetCount + (NSInteger)customs.count;
-        NSInteger cur = (NSInteger)[KZPrefStr(@"eyePreset") integerValue];
+        NSInteger cur = (NSInteger)[KZPrefStr([self kzPrefKey]) integerValue];
 
         for (NSInteger i = 0; i < total; i++) {
             NSString *name = nil;
@@ -472,7 +478,7 @@ static BOOL gPresetEditMode = NO;
 }
 
 - (void)applyPreset:(NSInteger)i {
-    KZPrefSet(@"eyePreset", @(i));
+    KZPrefSet([self kzPrefKey], @(i));
     KZPost();
     KZPresetInvalidateCache();
     _specifiers = nil;
@@ -486,9 +492,9 @@ static BOOL gPresetEditMode = NO;
     [list removeObjectAtIndex:ci];
     KZPrefSet(@"eyeCustoms", list);
 
-    NSInteger cur = (NSInteger)[KZPrefStr(@"eyePreset") integerValue];
-    if (cur == i) KZPrefSet(@"eyePreset", @(0));
-    else if (cur > i) KZPrefSet(@"eyePreset", @(cur - 1));
+    NSInteger cur = (NSInteger)[KZPrefStr([self kzPrefKey]) integerValue];
+    if (cur == i) KZPrefSet([self kzPrefKey], @(0));
+    else if (cur > i) KZPrefSet([self kzPrefKey], @(cur - 1));
 
     KZPost();
     KZPresetInvalidateCache();
