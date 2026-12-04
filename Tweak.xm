@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.76"
+#define KZ_VER "1.77"
 
 #pragma mark - 日志
 
@@ -551,6 +551,30 @@ static void KZTrack(UIView *v) {
 
 static const void *kKZHostRight = &kKZHostRight;
 
+// 当前灵动岛里是否只有录屏这一个元素（有音乐等其它元素时不能动容器宽度）
+static BOOL KZOnlyRecordingElement(void) {
+    @try {
+        id app = [UIApplication sharedApplication];
+        SEL cs = NSSelectorFromString(@"systemApertureControllerForMainDisplay");
+        if (![app respondsToSelector:cs]) return NO;
+        id vc = ((id (*)(id, SEL))objc_msgSend)(app, cs);
+        if (!vc) return NO;
+        Ivar iv = class_getInstanceVariable([vc class], "_systemApertureManager");
+        id mgr = iv ? object_getIvar(vc, iv) : nil;
+        if (!mgr) return NO;
+        SEL rg = NSSelectorFromString(@"registeredElements");
+        if (![mgr respondsToSelector:rg]) return NO;
+        NSArray *els = ((id (*)(id, SEL))objc_msgSend)(mgr, rg);
+        if (![els isKindOfClass:[NSArray class]]) return NO;
+        NSInteger rec = 0, other = 0;
+        for (id e in els) {
+            if (KZIsRecording(e)) rec++; else other++;
+        }
+        return (rec > 0 && other == 0);
+    } @catch (...) {}
+    return NO;
+}
+
 static void KZInjectInto(UIView *host, NSString *slot, BOOL right) {
     if (!host) return;
     objc_setAssociatedObject(host, kKZHostRight, @(right), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -599,6 +623,26 @@ static void KZInjectInto(UIView *host, NSString *slot, BOOL right) {
         CGFloat bw = CGRectGetWidth(pill.bounds);
         KZOnce([NSString stringWithFormat:@"pillw-%.0f", bw],
                [NSString stringWithFormat:@"[pill] 胶囊宽 %.1f", bw]);
+        // 只有岛上只剩录屏时才敢改宽度；有音乐等其它元素一律不碰
+        if (KZOnlyRecordingElement()) {
+            CGFloat sL2 = KZEyeSide(), sR2 = KZEyeSideR();
+            CGFloat want = MAX(sL2 + sR2 + 126.0 + 16.0, 190.0);
+            if (bw > 1.0 && fabs(bw - want) > 2.0) {
+                CGRect pf = pill.frame;
+                CGFloat before = pf.size.width;
+                CGFloat cx = CGRectGetMidX(pf);
+                pf.origin.x = round(cx - want / 2.0);
+                pf.size.width = want;
+                [CATransaction begin];
+                [CATransaction setDisableActions:YES];
+                pill.frame = pf;
+                [CATransaction commit];
+                KZOnce([NSString stringWithFormat:@"pillset-%.0f", want],
+                       [NSString stringWithFormat:@"[pill] 改宽 %.1f -> %.1f（实际 %.1f）t=%.2f",
+                        before, want, CGRectGetWidth(pill.bounds),
+                        gActiveSince > 0 ? (CACurrentMediaTime() - gActiveSince) : -1.0]);
+            }
+        }
     }
 }
 
