@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.80"
+#define KZ_VER "1.81"
 
 #pragma mark - 日志
 
@@ -833,6 +833,37 @@ static CGRect kzFrameForCV(id self, SEL _cmd, UIView *cv) {
     return r;
 }
 
+// 真正的宽度分配器：给第 rank 个容器算 frame（带挖孔区域和容器数量）
+typedef CGRect (*KZAdjunctFunc)(id, SEL, long long, long long, CGRect, CGRect, long long, UIEdgeInsets, long long, long long);
+static KZAdjunctFunc origAdjunct;
+static CGRect kzAdjunct(id self, SEL _cmd, long long rank, long long count, CGRect bounds, CGRect sensor,
+                        long long mode, UIEdgeInsets outsets, long long orient, long long dir) {
+    CGRect r = CGRectZero;
+    @try {
+        r = origAdjunct ? origAdjunct(self, _cmd, rank, count, bounds, sensor, mode, outsets, orient, dir) : CGRectZero;
+    } @catch (...) {}
+    @try {
+        BOOL only = KZOnlyRecordingElement();
+        KZOnce([NSString stringWithFormat:@"adj-%lld-%lld-%.0f", rank, count, r.size.width],
+               [NSString stringWithFormat:@"[adj] rank=%lld count=%lld mode=%lld bounds=%.0fx%.0f sensor=%.0fx%.0f -> %.1fx%.1f",
+                rank, count, mode, bounds.size.width, bounds.size.height,
+                sensor.size.width, sensor.size.height, r.size.width, r.size.height]);
+        if (only && count == 1 && r.size.width > 1.0) {
+            CGFloat want = MAX(KZEyeSide() + KZEyeSideR() + 142.0, 200.0);
+            if (fabs(r.size.width - want) > 1.5) {
+                CGRect out = r;
+                CGFloat cx = CGRectGetMidX(r);
+                out.size.width = want;
+                out.origin.x = cx - want / 2.0;
+                KZOnce([NSString stringWithFormat:@"adjw-%.0f", want],
+                       [NSString stringWithFormat:@"[adj] 加宽 %.1f -> %.1f", r.size.width, want]);
+                return out;
+            }
+        }
+    } @catch (...) {}
+    return r;
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -860,6 +891,9 @@ static void KZInstall(void) {
         SEL ff = NSSelectorFromString(@"_frameForContainerView:");
         if ([vc instancesRespondToSelector:ff]) { MSHookMessageEx(vc, ff, (IMP)kzFrameForCV, (IMP *)&origFrameForCV); n++; PLog(@"[hook] _frameForContainerView 已接"); }
         else { PLog(@"[hook] 控制器没有 _frameForContainerView"); }
+        SEL af = NSSelectorFromString(@"_adjunctContainerViewFrameForContainerWithRank:containerCount:bounds:sensorContainerViewFrame:layoutMode:preferredEdgeOutsets:interfaceOrientation:layoutDirection:");
+        if ([vc instancesRespondToSelector:af]) { MSHookMessageEx(vc, af, (IMP)kzAdjunct, (IMP *)&origAdjunct); n++; PLog(@"[hook] _adjunctContainerViewFrame 已接"); }
+        else { PLog(@"[hook] 控制器没有 _adjunctContainerViewFrame"); }
     } else { PLog(@"[hook] 找不到 SBSystemApertureViewController"); }
 
     if (n) { gHooked = YES; PLog(@"[hook] hook 了 %d 个方法", n); }
