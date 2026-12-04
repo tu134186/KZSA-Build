@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.73"
+#define KZ_VER "1.74"
 
 #pragma mark - 日志
 
@@ -594,8 +594,23 @@ static void KZInjectInto(UIView *host, NSString *slot, BOOL right) {
     if (pill) {
         if (!gLeadingPills) gLeadingPills = [NSHashTable weakObjectsHashTable];
         [gLeadingPills addObject:pill];
-        KZOnce([NSString stringWithFormat:@"pillw-%.0f", CGRectGetWidth(pill.bounds)],
-               [NSString stringWithFormat:@"[pill] 胶囊宽 %.1f", CGRectGetWidth(pill.bounds)]);
+        KZOnce([NSString stringWithFormat:@"pillcls-%@", NSStringFromClass([pill class])],
+               [NSString stringWithFormat:@"[pill] 类名 %@", NSStringFromClass([pill class])]);
+        CGFloat bw = CGRectGetWidth(pill.bounds);
+        KZOnce([NSString stringWithFormat:@"pillw-%.0f", bw],
+               [NSString stringWithFormat:@"[pill] 胶囊宽 %.1f", bw]);
+        // 直接改 frame 试拉宽
+        CGFloat want = 260.0;
+        if (bw > 1.0 && bw < want - 1.0) {
+            CGRect pf = pill.frame;
+            CGRect before = pf;
+            CGFloat cx = CGRectGetMidX(pf);
+            pf.origin.x = round(cx - want / 2.0);
+            pf.size.width = want;
+            pill.frame = pf;
+            KZOnce(@"pillset", [NSString stringWithFormat:@"[pill] 改宽 %.1f -> %.1f（实际 %.1f）",
+                               before.size.width, want, CGRectGetWidth(pill.bounds)]);
+        }
     }
 }
 
