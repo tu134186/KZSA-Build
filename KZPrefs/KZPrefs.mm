@@ -62,6 +62,8 @@ static void KZPost(void) { notify_post(KZ_NOTIFY); }
 
         _name = [[UILabel alloc] init];
         _name.font = [UIFont systemFontOfSize:17];
+        _name.adjustsFontSizeToFitWidth = YES;
+        _name.minimumScaleFactor = 0.85;
         _name.text = [specifier propertyForKey:@"label"];
 
         _value = [[UILabel alloc] init];
@@ -90,7 +92,7 @@ static void KZPost(void) { notify_post(KZ_NOTIFY); }
     [b setTitle:t forState:UIControlStateNormal];
     b.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightMedium];
     b.backgroundColor = [UIColor secondarySystemBackgroundColor];
-    b.layer.cornerRadius = 13;
+    b.layer.cornerRadius = 11;
     b.layer.cornerCurve = kCACornerCurveContinuous;
     return b;
 }
@@ -126,9 +128,7 @@ static void KZPost(void) { notify_post(KZ_NOTIFY); }
 - (void)stepDown { [self write:[self cur] - _step]; }
 - (void)stepUp   { [self write:[self cur] + _step]; }
 
-// 两行式：第一行名称 + 数值，第二行 − 滑杆 +
-- (CGFloat)preferredHeightForWidth:(CGFloat)width { return 76.0; }
-
+// 一行式：名称 − 滑杆 + 数值（沿用 1.59 风格，只把名称和按钮的间距修开）
 - (void)layoutSubviews {
     [super layoutSubviews];
     self.titleLabel.hidden = YES;
@@ -138,20 +138,21 @@ static void KZPost(void) { notify_post(KZ_NOTIFY); }
     self.detailTextLabel.text = nil;
     CGRect b = self.contentView.bounds;
     CGFloat w = b.size.width, h = b.size.height;
-    CGFloat pad = 16, btn = 26, gap = 12;
+    CGFloat pad = 16, btn = 22;
 
-    // 第一行：名称左、数值右
-    CGFloat valueW = 84;
-    _name.frame = CGRectMake(pad, 11, MAX(w - pad * 2 - valueW - 12, 60), 22);
-    _value.frame = CGRectMake(w - pad - valueW, 11, valueW, 20);
+    CGFloat minusX = 94;
+    CGFloat plusX = w - 104;
+    CGFloat valueW = 56;
 
-    // 第二行：− 滑杆 +
-    CGFloat row2Y = h - btn - 12;
-    _minus.frame = CGRectMake(pad, row2Y, btn, btn);
-    _plus.frame = CGRectMake(w - pad - btn, row2Y, btn, btn);
-    CGFloat sx = pad + btn + gap;
-    CGFloat sw = (w - pad - btn - gap) - sx;
-    _slider.frame = CGRectMake(sx, row2Y + (btn - 30) / 2.0, MAX(sw, 40), 30);
+    _name.frame = CGRectMake(pad, (h - 21) / 2.0, minusX - pad - 8, 21);
+    _minus.frame = CGRectMake(minusX, (h - btn) / 2.0, btn, btn);
+
+    CGFloat sx = minusX + btn + 8;
+    CGFloat sw = (plusX - 8) - sx;
+    _slider.frame = CGRectMake(sx, (h - 30) / 2.0, MAX(sw, 40), 30);
+
+    _plus.frame = CGRectMake(plusX, (h - btn) / 2.0, btn, btn);
+    _value.frame = CGRectMake(w - pad - valueW, (h - 20) / 2.0, valueW, 20);
 }
 
 @end
@@ -565,8 +566,7 @@ static BOOL gPresetEditMode = NO;
             if ([s propertyForKey:@"step"] && stepper) {
                 [s setProperty:stepper forKey:@"cellClass"];
                 if ([s respondsToSelector:@selector(setCellClass:)]) [s setCellClass:stepper];
-                [s setProperty:@(76) forKey:@"height"];
-                [s setProperty:@(76) forKey:@"cellHeight"];
+
             }
             if ([s propertyForKey:@"presetPicker"] && preset) {
                 [s setProperty:preset forKey:@"cellClass"];

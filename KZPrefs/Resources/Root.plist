@@ -7,8 +7,6 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>基本设置</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -22,9 +20,27 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSGroupCell</string>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>key</key>
+			<string>hideDot</string>
 			<key>label</key>
-			<string>素材</string>
+			<string>隐藏红点</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>key</key>
+			<string>breathe</string>
+			<key>label</key>
+			<string>呼吸闪烁</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -42,13 +58,11 @@
 			<key>cell</key>
 			<string>PSButtonCell</string>
 			<key>label</key>
-			<string>导入素材</string>
+			<string>替换素材</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>动画与尺寸</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -64,7 +78,7 @@
 			<key>min</key>
 			<real>0.2</real>
 			<key>step</key>
-			<real>0.05</real>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -80,7 +94,7 @@
 			<key>min</key>
 			<real>0.3</real>
 			<key>step</key>
-			<real>0.05</real>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -96,7 +110,7 @@
 			<key>min</key>
 			<real>-24.0</real>
 			<key>step</key>
-			<real>0.5</real>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -112,31 +126,13 @@
 			<key>min</key>
 			<real>-12.0</real>
 			<key>step</key>
-			<real>0.5</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>呼吸</string>
-			<key>footerText</key>
-			<string>像系统红点一样一明一暗。关闭「隐藏系统红点」时只会闪图案，避免底下红点透色。</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>key</key>
-			<string>breathe</string>
-			<key>label</key>
-			<string>呼吸闪烁</string>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSStaticTextCell</string>
 			<key>default</key>
-			<real>0.6</real>
+			<real>0.5</real>
 			<key>key</key>
 			<string>breatheDur</string>
 			<key>label</key>
@@ -144,9 +140,9 @@
 			<key>max</key>
 			<real>1.5</real>
 			<key>min</key>
-			<real>0.15</real>
+			<real>0.2</real>
 			<key>step</key>
-			<real>0.05</real>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -160,19 +156,9 @@
 			<key>max</key>
 			<real>1.0</real>
 			<key>min</key>
-			<real>0.05</real>
+			<real>0.1</real>
 			<key>step</key>
-			<real>0.05</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>key</key>
-			<string>hideDot</string>
-			<key>label</key>
-			<string>隐藏系统红点</string>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>

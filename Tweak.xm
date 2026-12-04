@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.61"
+#define KZ_VER "1.62"
 
 #pragma mark - 日志
 
@@ -204,7 +204,7 @@ static BOOL KZEyeAllowed(void) {
 - (void)kzBreatheSync {
     BOOL on = KZPrefBool(@"breathe", YES);
     BOOL whole = KZPrefBool(@"hideDot", YES) && self.dotHidden;
-    double dur = KZPrefNum(@"breatheDur", 0.6);
+    double dur = KZPrefNum(@"breatheDur", 0.5);
     if (dur < 0.10) dur = 0.10;
     if (dur > 3.00) dur = 3.00;
     double minA = KZPrefNum(@"breatheMin", 0.30);
