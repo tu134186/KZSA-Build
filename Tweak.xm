@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.70"
+#define KZ_VER "1.71"
 
 #pragma mark - 日志
 
@@ -656,6 +656,27 @@ static NSInteger kzMax(id self, SEL _cmd) {
     return v;
 }
 
+// 尺寸探测：记录系统给录屏 element 的可用宽度，并尝试要得更宽
+static CGSize (*origSizeFit)(id, SEL, CGSize, UIView *, long long);
+static CGSize kzSizeFit(id self, SEL _cmd, CGSize avail, UIView *pv, long long mode) {
+    CGSize r = CGSizeZero;
+    @try { r = origSizeFit ? origSizeFit(self, _cmd, avail, pv, mode) : CGSizeZero; } @catch (...) {}
+    @try {
+        if (KZIsRecording(self)) {
+            CGFloat sL = KZEyeSide(), sR = KZEyeSideR();
+            double extra = KZPrefNum(@"extraW", 0.0);
+            CGFloat want = sL + sR + 36.0 + extra;
+            CGFloat capped = MIN(want, avail.width);
+            CGFloat beforeW = r.width;
+            if (capped > r.width) r.width = capped;
+            KZOnce([NSString stringWithFormat:@"size-%lld", mode],
+                   [NSString stringWithFormat:@"[size] mode=%lld avail=%.1fx%.1f orig=%.1fx%.1f want=%.1f -> %.1fx%.1f",
+                    mode, avail.width, avail.height, beforeW, r.height, want, r.width, r.height]);
+        }
+    } @catch (...) {}
+    return r;
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -673,8 +694,11 @@ static void KZInstall(void) {
     if ([c instancesRespondToSelector:s3]) { MSHookMessageEx(c, s3, (IMP)kzMinimal, (IMP *)&origMinimal); n++; }
     if ([c instancesRespondToSelector:s4]) { MSHookMessageEx(c, s4, (IMP)kzPref, (IMP *)&origPref); n++; }
     if ([c instancesRespondToSelector:s5]) { MSHookMessageEx(c, s5, (IMP)kzMax, (IMP *)&origMax); n++; }
+    SEL s7 = NSSelectorFromString(@"sizeThatFitsSize:forProvidedView:inLayoutMode:");
     if ([c instancesRespondToSelector:s6]) { MSHookMessageEx(c, s6, (IMP)kzTrailing, (IMP *)&origTrailing); n++; PLog(@"[hook] trailingView 已接"); }
     else { PLog(@"[hook] 系统没有 trailingView，右槽不可用"); }
+    if ([c instancesRespondToSelector:s7]) { MSHookMessageEx(c, s7, (IMP)kzSizeFit, (IMP *)&origSizeFit); n++; PLog(@"[hook] sizeThatFits 已接"); }
+    else { PLog(@"[hook] 系统没有 sizeThatFits"); }
     if (n) { gHooked = YES; PLog(@"[hook] hook 了 %d 个方法", n); }
 }
 
