@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.74"
+#define KZ_VER "1.75"
 
 #pragma mark - 日志
 
@@ -597,19 +597,23 @@ static void KZInjectInto(UIView *host, NSString *slot, BOOL right) {
         KZOnce([NSString stringWithFormat:@"pillcls-%@", NSStringFromClass([pill class])],
                [NSString stringWithFormat:@"[pill] 类名 %@", NSStringFromClass([pill class])]);
         CGFloat bw = CGRectGetWidth(pill.bounds);
-        KZOnce([NSString stringWithFormat:@"pillw-%.0f", bw],
-               [NSString stringWithFormat:@"[pill] 胶囊宽 %.1f", bw]);
-        // 直接改 frame 试拉宽
-        CGFloat want = 260.0;
-        if (bw > 1.0 && bw < want - 1.0) {
+        // 目标宽度：两个素材 + 挖孔 126 + 余量 16，不给中间留太多空白
+        CGFloat sL2 = KZEyeSide(), sR2 = KZEyeSideR();
+        CGFloat want = MAX(sL2 + sR2 + 126.0 + 16.0, 190.0);
+        if (bw > 1.0 && fabs(bw - want) > 1.5) {
             CGRect pf = pill.frame;
-            CGRect before = pf;
+            CGFloat before = pf.size.width;
             CGFloat cx = CGRectGetMidX(pf);
             pf.origin.x = round(cx - want / 2.0);
             pf.size.width = want;
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
             pill.frame = pf;
-            KZOnce(@"pillset", [NSString stringWithFormat:@"[pill] 改宽 %.1f -> %.1f（实际 %.1f）",
-                               before.size.width, want, CGRectGetWidth(pill.bounds)]);
+            [CATransaction commit];
+            KZOnce([NSString stringWithFormat:@"pillset-%.0f", want],
+                   [NSString stringWithFormat:@"[pill] 改宽 %.1f -> %.1f（实际 %.1f）t=%.2f",
+                    before, want, CGRectGetWidth(pill.bounds),
+                    gActiveSince > 0 ? (CACurrentMediaTime() - gActiveSince) : -1.0]);
         }
     }
 }
