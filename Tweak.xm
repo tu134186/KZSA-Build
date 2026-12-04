@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.81"
+#define KZ_VER "1.82"
 
 #pragma mark - 日志
 
@@ -864,6 +864,52 @@ static CGRect kzAdjunct(id self, SEL _cmd, long long rank, long long count, CGRe
     return r;
 }
 
+// 布局结束后，直接遍历找含素材的胶囊容器，改宽度
+static void KZWalkAndWiden(UIView *v, NSInteger depth) {
+    if (!v || depth > 20) return;
+    @try {
+        NSString *cn = NSStringFromClass([v class]);
+        if ([cn rangeOfString:@"SBSystemApertureContainerView"].location != NSNotFound &&
+            [cn rangeOfString:@"ContentView"].location == NSNotFound) {
+            BOOL hasEye = NO;
+            for (UIView *s1 in v.subviews) {
+                if (s1.tag == KZ_EYE_TAG) { hasEye = YES; break; }
+                for (UIView *s2 in s1.subviews) {
+                    if (s2.tag == KZ_EYE_TAG) { hasEye = YES; break; }
+                }
+                if (hasEye) break;
+            }
+            if (hasEye) {
+                CGFloat want = MAX(KZEyeSide() + KZEyeSideR() + 142.0, 200.0);
+                CGRect f = v.frame;
+                if (f.size.width > 1.0 && fabs(f.size.width - want) > 1.5) {
+                    CGFloat before = f.size.width;
+                    CGFloat cx = CGRectGetMidX(f);
+                    f.origin.x = cx - want / 2.0;
+                    f.size.width = want;
+                    [CATransaction begin];
+                    [CATransaction setDisableActions:YES];
+                    v.frame = f;
+                    [CATransaction commit];
+                    KZOnce([NSString stringWithFormat:@"walk-%.0f", want],
+                           [NSString stringWithFormat:@"[walk] 容器 %.1f -> %.1f 类=%@", before, want, cn]);
+                }
+            }
+        }
+    } @catch (...) {}
+    for (UIView *s in [v.subviews copy]) KZWalkAndWiden(s, depth + 1);
+}
+
+static void (*origViewDidLayout)(id, SEL);
+static void kzViewDidLayout(id self, SEL _cmd) {
+    @try { if (origViewDidLayout) origViewDidLayout(self, _cmd); } @catch (...) {}
+    @try {
+        if (KZOnlyRecordingElement() && [self isKindOfClass:[UIViewController class]]) {
+            KZWalkAndWiden(((UIViewController *)self).view, 0);
+        }
+    } @catch (...) {}
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -891,6 +937,8 @@ static void KZInstall(void) {
         SEL ff = NSSelectorFromString(@"_frameForContainerView:");
         if ([vc instancesRespondToSelector:ff]) { MSHookMessageEx(vc, ff, (IMP)kzFrameForCV, (IMP *)&origFrameForCV); n++; PLog(@"[hook] _frameForContainerView 已接"); }
         else { PLog(@"[hook] 控制器没有 _frameForContainerView"); }
+        SEL vdl = NSSelectorFromString(@"viewDidLayoutSubviews");
+        if ([vc instancesRespondToSelector:vdl]) { MSHookMessageEx(vc, vdl, (IMP)kzViewDidLayout, (IMP *)&origViewDidLayout); n++; PLog(@"[hook] viewDidLayoutSubviews 已接"); }
         SEL af = NSSelectorFromString(@"_adjunctContainerViewFrameForContainerWithRank:containerCount:bounds:sensorContainerViewFrame:layoutMode:preferredEdgeOutsets:interfaceOrientation:layoutDirection:");
         if ([vc instancesRespondToSelector:af]) { MSHookMessageEx(vc, af, (IMP)kzAdjunct, (IMP *)&origAdjunct); n++; PLog(@"[hook] _adjunctContainerViewFrame 已接"); }
         else { PLog(@"[hook] 控制器没有 _adjunctContainerViewFrame"); }
