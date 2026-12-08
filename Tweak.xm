@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.00"
+#define KZ_VER "2.01"
 
 #pragma mark - 日志
 
@@ -377,12 +377,12 @@ static id gElementAssertion = nil;
 
 - (UIView *)leadingView {
     KZOnce(@"prov-lead", @"[prov] 系统来要 leadingView");
-    if (!self.leadEye) self.leadEye = KZMakeEye(KZEyeSide(), NO);
+    if (!self.leadEye) self.leadEye = KZMakeEye(KZEyeSide());
     return self.leadEye;
 }
 - (UIView *)trailingView {
     KZOnce(@"prov-trail", @"[prov] 系统来要 trailingView");
-    if (!self.trailEye) self.trailEye = KZMakeEye(KZEyeSideR(), YES);
+    if (!self.trailEye) self.trailEye = KZMakeEye(KZEyeSide());
     return self.trailEye;
 }
 - (UIView *)minimalView {
@@ -412,7 +412,9 @@ static void KZElementModeTick(BOOL active) {
         if (gElementAssertion) return;
         KZElementProvider *p = [[KZElementProvider alloc] init];
         @try {
-            id a = [gApertureVC registerElement:p];
+            SEL regSel = NSSelectorFromString(@"registerElement:");
+            id (*regFn)(id, SEL, id) = (id (*)(id, SEL, id))objc_msgSend;
+            id a = regFn(gApertureVC, regSel, p);
             gElementAssertion = a;
             PLog(@"[el] registerElement -> %@", a ? NSStringFromClass([a class]) : @"nil");
         } @catch (NSException *e) {
