@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.02"
+#define KZ_VER "2.03"
 
 #pragma mark - 日志
 
@@ -401,19 +401,36 @@ static id gElementAssertion = nil;
 - (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector {
     return [NSMethodSignature signatureWithObjCTypes:"v@:"];
 }
-- (void)forwardInvocation:(NSInvocation *)inv { }
+- (void)forwardInvocation:(NSInvocation *)inv {
+    KZOnce([@"fwd-" stringByAppendingString:NSStringFromSelector(inv.selector)],
+           [NSString stringWithFormat:@"[fwd] 系统调用 %@", NSStringFromSelector(inv.selector)]);
+}
 @end
+
+static id KZApertureController(void) {
+    @try {
+        id app = [UIApplication sharedApplication];
+        SEL cs = NSSelectorFromString(@"systemApertureControllerForMainDisplay");
+        if ([app respondsToSelector:cs]) {
+            id (*fn)(id, SEL) = (id (*)(id, SEL))objc_msgSend;
+            return fn(app, cs);
+        }
+    } @catch (...) {}
+    return nil;
+}
 
 static void KZElementModeTick(BOOL active) {
     if (active && !gElementAssertion) {
         if (!gApertureVC) { KZOnce(@"novc", @"[el] 还没拿到 controller，跳过"); return; }
         KZElementProvider *p = [[KZElementProvider alloc] init];
+        id target = KZApertureController() ?: gApertureVC;
         @try {
             SEL regSel = NSSelectorFromString(@"registerElement:");
             id (*regFn)(id, SEL, id) = (id (*)(id, SEL, id))objc_msgSend;
-            id a = regFn(gApertureVC, regSel, p);
+            id a = regFn(target, regSel, p);
             gElementAssertion = a;
-            PLog(@"[el] registerElement -> %@", a ? NSStringFromClass([a class]) : @"nil");
+            PLog(@"[el] registerElement on %@ -> %@", NSStringFromClass([target class]),
+                 a ? NSStringFromClass([a class]) : @"nil");
         } @catch (NSException *e) {
             PLog(@"[el] 注册异常: %@", e.reason);
         }
