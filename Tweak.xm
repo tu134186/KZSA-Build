@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.08"
+#define KZ_VER "3.00"
 
 #pragma mark - 日志
 
@@ -429,6 +429,12 @@ static KZElementProvider *gElementProvider = nil;   // 强引用：系统会一�
 - (void)forwardInvocation:(NSInvocation *)inv {
     KZOnce([@"vp-fwd-" stringByAppendingString:NSStringFromSelector(inv.selector)],
            [NSString stringWithFormat:@"[vp-fwd] %@", NSStringFromSelector(inv.selector)]);
+    NSUInteger len = inv.methodSignature.methodReturnLength;
+    if (len > 0) {
+        void *buf = calloc(1, len);
+        [inv setReturnValue:buf];
+        free(buf);
+    }
 }
 @end
 
@@ -462,6 +468,12 @@ static KZElementProvider *gElementProvider = nil;   // 强引用：系统会一�
 - (void)forwardInvocation:(NSInvocation *)inv {
     KZOnce([@"fwd-" stringByAppendingString:NSStringFromSelector(inv.selector)],
            [NSString stringWithFormat:@"[fwd] 系统调用 %@", NSStringFromSelector(inv.selector)]);
+    NSUInteger len = inv.methodSignature.methodReturnLength;
+    if (len > 0) {
+        void *buf = calloc(1, len);
+        [inv setReturnValue:buf];
+        free(buf);
+    }
 }
 @end
 
