@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.83"
+#define KZ_VER "1.84"
 
 #pragma mark - 日志
 
@@ -612,6 +612,8 @@ static void KZInjectInto(UIView *host, NSString *slot, BOOL right) {
         [eye removeFromSuperview];
         [host addSubview:eye];
     }
+    KZOnce([NSString stringWithFormat:@"chain-%@", slot], nil);
+    KZDumpChain(host, slot);
     [host bringSubviewToFront:eye];
     eye.hidden = NO;
     KZLayoutEye(eye, host);
@@ -914,6 +916,28 @@ static void kzViewDidLayout(id self, SEL _cmd) {
     } @catch (...) {}
 }
 
+// 打印 host 到根的视图链，看清哪一层是「每个元素自己的容器」
+static void KZDumpChain(UIView *v, NSString *tag) {
+    NSMutableString *out = [NSMutableString string];
+    UIView *cur = v;
+    int d = 0;
+    while (cur && d++ < 12) {
+        [out appendFormat:@"\n  %@  %.0fx%.0f @%.0f,%.0f", NSStringFromClass([cur class]),
+         CGRectGetWidth(cur.bounds), CGRectGetHeight(cur.bounds),
+         cur.frame.origin.x, cur.frame.origin.y];
+        cur = cur.superview;
+    }
+    PLog(@"[chain] %@:%@", tag, out);
+}
+
+// 布局总入口
+static void (*origLayoutContainers)(id, SEL, id, id, id, id);
+static void kzLayoutContainers(id self, SEL _cmd, id state, id vcs, id settings, id tc) {
+    KZOnce(@"layc-a", @"[layc] _layoutContainerViews 被调用");
+    @try { if (origLayoutContainers) origLayoutContainers(self, _cmd, state, vcs, settings, tc); } @catch (...) {}
+    KZOnce(@"layc-b", @"[layc] 调用完成");
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -941,6 +965,9 @@ static void KZInstall(void) {
         SEL ff = NSSelectorFromString(@"_frameForContainerView:");
         if ([vc instancesRespondToSelector:ff]) { MSHookMessageEx(vc, ff, (IMP)kzFrameForCV, (IMP *)&origFrameForCV); n++; PLog(@"[hook] _frameForContainerView 已接"); }
         else { PLog(@"[hook] 控制器没有 _frameForContainerView"); }
+        SEL lc = NSSelectorFromString(@"_layoutContainerViewsWithLayoutState:orderedElementViewControllers:animationSettings:transitionCoordinator:");
+        if ([vc instancesRespondToSelector:lc]) { MSHookMessageEx(vc, lc, (IMP)kzLayoutContainers, (IMP *)&origLayoutContainers); n++; PLog(@"[hook] _layoutContainerViews 已接"); }
+        else { PLog(@"[hook] 没有 _layoutContainerViews"); }
         SEL vdl = NSSelectorFromString(@"viewDidLayoutSubviews");
         if ([vc instancesRespondToSelector:vdl]) { MSHookMessageEx(vc, vdl, (IMP)kzViewDidLayout, (IMP *)&origViewDidLayout); n++; PLog(@"[hook] viewDidLayoutSubviews 已接"); }
         SEL af = NSSelectorFromString(@"_adjunctContainerViewFrameForContainerWithRank:containerCount:bounds:sensorContainerViewFrame:layoutMode:preferredEdgeOutsets:interfaceOrientation:layoutDirection:");
