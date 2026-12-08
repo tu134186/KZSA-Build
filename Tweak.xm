@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.05"
+#define KZ_VER "2.06"
 
 #pragma mark - 日志
 
@@ -420,8 +420,6 @@ static id gElementAssertion = nil;
     if (!self.lmp) self.lmp = [[KZLayoutPreference alloc] init];
     return self.lmp;
 }
-- (id)element { return self.element; }
-
 - (BOOL)respondsToSelector:(SEL)aSelector { return YES; }
 - (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector {
     return [NSMethodSignature signatureWithObjCTypes:"v@:"];
