@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.01"
+#define KZ_VER "2.02"
 
 #pragma mark - 日志
 
@@ -405,11 +405,8 @@ static id gElementAssertion = nil;
 @end
 
 static void KZElementModeTick(BOOL active) {
-    static BOOL wasActive = NO;
-    if (active && !wasActive) {
-        wasActive = YES;
-        if (!gApertureVC) { PLog(@"[el] 还没拿到 controller，跳过"); return; }
-        if (gElementAssertion) return;
+    if (active && !gElementAssertion) {
+        if (!gApertureVC) { KZOnce(@"novc", @"[el] 还没拿到 controller，跳过"); return; }
         KZElementProvider *p = [[KZElementProvider alloc] init];
         @try {
             SEL regSel = NSSelectorFromString(@"registerElement:");
@@ -420,14 +417,25 @@ static void KZElementModeTick(BOOL active) {
         } @catch (NSException *e) {
             PLog(@"[el] 注册异常: %@", e.reason);
         }
-    } else if (!active && wasActive) {
-        wasActive = NO;
-        if (gElementAssertion) {
-            @try { [gElementAssertion invalidate]; } @catch (...) {}
-            gElementAssertion = nil;
-            PLog(@"[el] 已注销");
-        }
+    } else if (!active && gElementAssertion) {
+        @try { [gElementAssertion invalidate]; } @catch (...) {}
+        gElementAssertion = nil;
+        PLog(@"[el] 已注销");
     }
+}
+
+static void (*origElLayout)(id, SEL);
+static void kzElLayout(id self, SEL _cmd) {
+    @try { if (origElLayout) origElLayout(self, _cmd); } @catch (...) {}
+    @try {
+        if (!gApertureVC) {
+            Class vc = NSClassFromString(@"SBSystemApertureViewController");
+            if (vc && [self isKindOfClass:vc]) {
+                gApertureVC = self;
+                PLog(@"[el] 布局回调里拿到 controller %@", NSStringFromClass([self class]));
+            }
+        }
+    } @catch (...) {}
 }
 
 static void (*origViewDidLoad)(id, SEL);
@@ -712,6 +720,8 @@ static void KZInstall(void) {
     if (avc) {
         SEL vdl = NSSelectorFromString(@"viewDidLoad");
         if ([avc instancesRespondToSelector:vdl]) { MSHookMessageEx(avc, vdl, (IMP)kzViewDidLoad, (IMP *)&origViewDidLoad); n++; PLog(@"[el] viewDidLoad 已接"); }
+        SEL vdl2 = NSSelectorFromString(@"viewDidLayoutSubviews");
+        if ([avc instancesRespondToSelector:vdl2]) { MSHookMessageEx(avc, vdl2, (IMP)kzElLayout, (IMP *)&origElLayout); n++; PLog(@"[el] viewDidLayoutSubviews 已接"); }
     } else { PLog(@"[el] 找不到 SBSystemApertureViewController"); }
     SEL s1 = NSSelectorFromString(@"leadingView");
     SEL s2 = NSSelectorFromString(@"expandedLeadingView");
