@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "4.02"
+#define KZ_VER "5.00"
 
 #pragma mark - 日志
 
@@ -801,6 +801,24 @@ static NSInteger kzMax(id self, SEL _cmd) {
     return v;
 }
 
+#pragma mark - ActivityKit 路线（5.00 诊断）
+
+static void KZDumpActivityKit(void) {
+    NSArray *names = @[
+        @"ACActivityDescriptor", @"ACActivityContent", @"ACActivityContentUpdate",
+        @"SBActivityItem", @"SBActivityManager", @"SBActivitySystemApertureElementObserver",
+        @"ACActivityPresentationOptions", @"ACActivityPresentationDestination",
+        @"SBSystemApertureSceneElement", @"SBSystemApertureController",
+        @"SAUILayoutModePreference", @"SAUIPreferredLayoutModeAssertion"
+    ];
+    NSMutableString *out = [NSMutableString string];
+    for (NSString *n in names) {
+        Class c = NSClassFromString(n);
+        [out appendFormat:@"\n  %@ = %@", n, c ? @"有" : @"无"];
+    }
+    PLog(@"[ak] 类存在性:%@", out);
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -956,6 +974,7 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, KZNotifyCB,
                                     CFSTR(KZ_NOTIFY), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        KZDumpActivityKit();
         KZInstall();
         if (!gTimer || !gTimer.valid) {
             gTimer = [NSTimer scheduledTimerWithTimeInterval:0.12 repeats:YES block:^(NSTimer *t) {
