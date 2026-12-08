@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.19"
+#define KZ_VER "5.20"
 
 #pragma mark - 日志
 
@@ -1003,23 +1003,6 @@ static void KZCreateActivityElement(void) {
     }
 }
 
-// 打印对象的 ivar
-static NSString *KZDescribeObject(id obj) {
-    if (!obj) return @"(nil)";
-    NSMutableString *out = [NSMutableString string];
-    unsigned int n = 0;
-    Ivar *ivars = class_copyIvarList([obj class], &n);
-    for (unsigned int i = 0; i < n; i++) {
-        const char *nm = ivar_getName(ivars[i]);
-        id val = nil;
-        @try { val = object_getIvar(obj, ivars[i]); } @catch (...) {}
-        [out appendFormat:@"\n  %s = %@", nm ? nm : "?", val];
-    }
-    free(ivars);
-    return out;
-}
-
-// 系统自己创建真实 activity 时经过这里，把 item 结构打出来
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
