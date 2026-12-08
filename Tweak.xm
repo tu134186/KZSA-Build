@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.13"
+#define KZ_VER "5.14"
 
 #pragma mark - 日志
 
@@ -935,8 +935,15 @@ static id KZMakeActivityItem(void) {
         [uCls alloc], sel_registerName("initWithIdentifier:descriptor:state:content:"),
         bundle, descriptor, (NSUInteger)2, content);
 
+    // iOS 16.5 的 SBActivityItem 初始化签名（dump 出来的真实方法）
     Class iCls = NSClassFromString(@"SBActivityItem");
-    id item = KZMsg([iCls alloc], @"initWithContentUpdate:", update);
+    id item = nil;
+    SEL itemSel = NSSelectorFromString(@"initWithIdentifier:descriptor:relevanceScore:");
+    if ([iCls instancesRespondToSelector:itemSel]) {
+        item = ((id (*)(id, SEL, id, id, double))objc_msgSend)([iCls alloc], itemSel, identifier, descriptor, 0.0);
+    } else {
+        PLog(@"[ak] SBActivityItem 没有 initWithIdentifier:descriptor:relevanceScore:");
+    }
     PLog(@"[ak] 构造完成 item=%@ update=%@", item ? @"ok" : @"nil", update ? @"ok" : @"nil");
     return item;
 }
