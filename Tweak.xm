@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.21"
+#define KZ_VER "5.22"
 
 #pragma mark - 日志
 
@@ -901,7 +901,7 @@ static id KZMakeActivityItem(void) {
     NSString *identifier = [[NSUUID UUID] UUIDString];
     NSDate *date = [NSDate date];
     NSData *attributesData = [NSJSONSerialization dataWithJSONObject:@{@"name": @"KZSA"} options:0 error:nil];
-    NSString *bundle = @"com.apple.Preferences";
+    NSString *bundle = @"com.apple.ClockAngel";
 
     NSDictionary *proc = @{
         @"bundleIdentifier": bundle,
