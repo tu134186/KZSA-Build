@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.12"
+#define KZ_VER "5.13"
 
 #pragma mark - 日志
 
@@ -803,7 +803,30 @@ static NSInteger kzMax(id self, SEL _cmd) {
 
 #pragma mark - ActivityKit 路线（5.00 诊断）
 
+static void KZDumpMethods(NSString *name) {
+    Class c = NSClassFromString(name);
+    if (!c) { PLog(@"[ak] %@ 不存在", name); return; }
+    unsigned int n = 0;
+    Method *ms = class_copyMethodList(c, &n);
+    NSMutableString *out = [NSMutableString string];
+    for (unsigned int i = 0; i < n; i++) {
+        NSString *sel = NSStringFromSelector(method_getName(ms[i]));
+        if ([sel hasPrefix:@"init"] || [sel rangeOfString:@"Content"].location != NSNotFound
+            || [sel rangeOfString:@"Descriptor"].location != NSNotFound
+            || [sel rangeOfString:@"activity"].location != NSNotFound
+            || [sel rangeOfString:@"Activity"].location != NSNotFound) {
+            [out appendFormat:@"\n  %@", sel];
+        }
+    }
+    free(ms);
+    PLog(@"[ak] %@ 的相关方法:%@", name, out.length ? out : @" (无)");
+}
+
 static void KZDumpActivityKit(void) {
+    KZDumpMethods(@"SBActivityItem");
+    KZDumpMethods(@"ACActivityContentUpdate");
+    KZDumpMethods(@"SBActivitySystemApertureElementObserver");
+    KZDumpMethods(@"SBActivityManager");
     NSArray *names = @[
         @"ACActivityDescriptor", @"ACActivityContent", @"ACActivityContentUpdate",
         @"SBActivityItem", @"SBActivityManager", @"SBActivitySystemApertureElementObserver",
