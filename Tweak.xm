@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.03"
+#define KZ_VER "2.04"
 
 #pragma mark - 日志
 
@@ -366,37 +366,62 @@ static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
 static __weak id gApertureVC = nil;
 static id gElementAssertion = nil;
 
-@interface KZElementProvider : NSObject
+@interface KZViewProvider : NSObject
 @property (nonatomic, strong) KZEyeDot *leadEye;
 @property (nonatomic, strong) KZEyeDot *trailEye;
+@property (nonatomic, strong) KZEyeDot *minEye;
+@end
+
+@implementation KZViewProvider
+- (UIView *)leadingView {
+    KZOnce(@"vp-lead", @"[vp] 系统来要 leadingView");
+    if (!self.leadEye) self.leadEye = KZMakeEye(KZEyeSide());
+    return self.leadEye;
+}
+- (UIView *)trailingView {
+    KZOnce(@"vp-trail", @"[vp] 系统来要 trailingView");
+    if (!self.trailEye) self.trailEye = KZMakeEye(KZEyeSide());
+    return self.trailEye;
+}
+- (UIView *)minimalView {
+    KZOnce(@"vp-min", @"[vp] 系统来要 minimalView");
+    if (!self.minEye) self.minEye = KZMakeEye(KZEyeSide());
+    return self.minEye;
+}
+- (NSInteger)preferredLayoutMode { return 2; }
+- (NSInteger)minimumLayoutMode { return 1; }
+- (NSInteger)maximumSupportedLayoutMode { return 3; }
+
+- (BOOL)respondsToSelector:(SEL)aSelector { return YES; }
+- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector {
+    return [NSMethodSignature signatureWithObjCTypes:"v@:"];
+}
+- (void)forwardInvocation:(NSInvocation *)inv {
+    KZOnce([@"vp-fwd-" stringByAppendingString:NSStringFromSelector(inv.selector)],
+           [NSString stringWithFormat:@"[vp-fwd] %@", NSStringFromSelector(inv.selector)]);
+}
+@end
+
+@interface KZElementProvider : NSObject
+@property (nonatomic, strong) KZViewProvider *vp;
 @end
 
 @implementation KZElementProvider
 - (NSString *)clientIdentifier { return @"com.minis.kzsa"; }
 - (NSString *)elementIdentifier { return @"com.minis.kzsa.independent"; }
+- (NSString *)elementDescription { return @"写轮眼"; }
+- (BOOL)hasIndicatorBehavior { return NO; }
+- (BOOL)hasAlertBehavior { return NO; }
+- (BOOL)hasActivityBehavior { return NO; }
+- (void)setGestureHandler:(id)h { }
 
-- (UIView *)leadingView {
-    KZOnce(@"prov-lead", @"[prov] 系统来要 leadingView");
-    if (!self.leadEye) self.leadEye = KZMakeEye(KZEyeSide());
-    return self.leadEye;
+- (id)viewProvider {
+    KZOnce(@"prov-vp", @"[vp] 系统来要 viewProvider");
+    if (!self.vp) self.vp = [[KZViewProvider alloc] init];
+    return self.vp;
 }
-- (UIView *)trailingView {
-    KZOnce(@"prov-trail", @"[prov] 系统来要 trailingView");
-    if (!self.trailEye) self.trailEye = KZMakeEye(KZEyeSide());
-    return self.trailEye;
-}
-- (UIView *)minimalView {
-    KZOnce(@"prov-min", @"[prov] 系统来要 minimalView");
-    return [self leadingView];
-}
-- (NSInteger)preferredLayoutMode {
-    KZOnce(@"prov-plm", @"[prov] preferredLayoutMode=2");
-    return 2;
-}
-- (NSInteger)minimumLayoutMode { return 1; }
-- (NSInteger)maximumSupportedLayoutMode { return 2; }
 
-// 兜底：系统会问很多可选方法，统一返回 nil/0，避免 unrecognized selector
+// 兜底
 - (BOOL)respondsToSelector:(SEL)aSelector { return YES; }
 - (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector {
     return [NSMethodSignature signatureWithObjCTypes:"v@:"];
