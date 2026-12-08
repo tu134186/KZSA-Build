@@ -395,6 +395,7 @@ static BOOL KZIsRecording(id elem) {
 
 #pragma mark - 主动扫描：不依赖系统再次调用 getter
 
+static void KZDumpChain(UIView *v, NSString *tag);
 static void KZInjectInto(UIView *host, NSString *slot, BOOL right);
 static UIView *KZPillAncestor(UIView *v);
 static NSHashTable *gLeadingPills;
