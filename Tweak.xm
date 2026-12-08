@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.17"
+#define KZ_VER "5.18"
 
 #pragma mark - 日志
 
@@ -876,6 +876,27 @@ static id KZMakePresentationOptions(void) {
     return opts;
 }
 
+static NSString *KZAllIvars(id obj) {
+    if (!obj) return @"(nil)";
+    NSMutableString *out = [NSMutableString string];
+    Class c = [obj class];
+    int depth = 0;
+    while (c && c != [NSObject class] && depth++ < 4) {
+        unsigned int n = 0;
+        Ivar *ivars = class_copyIvarList(c, &n);
+        for (unsigned int i = 0; i < n; i++) {
+            const char *nm = ivar_getName(ivars[i]);
+            const char *ty = ivar_getTypeEncoding(ivars[i]);
+            id val = nil;
+            @try { if (ty && ty[0] == '@') val = object_getIvar(obj, ivars[i]); } @catch (...) {}
+            [out appendFormat:@"\n  %s %s = %@", nm ? nm : "?", ty ? ty : "?", val ? val : @"(空)"];
+        }
+        free(ivars);
+        c = class_getSuperclass(c);
+    }
+    return out;
+}
+
 static id KZMakeActivityItem(void) {
     NSString *identifier = [[NSUUID UUID] UUIDString];
     NSDate *date = [NSDate date];
@@ -945,6 +966,8 @@ static id KZMakeActivityItem(void) {
         PLog(@"[ak] SBActivityItem 没有 initWithIdentifier:descriptor:relevanceScore:");
     }
     PLog(@"[ak] 构造完成 item=%@ update=%@", item ? @"ok" : @"nil", update ? @"ok" : @"nil");
+    PLog(@"[ak] descriptor ivars:%@", KZAllIvars(descriptor));
+    PLog(@"[ak] item ivars:%@", KZAllIvars(item));
     return item;
 }
 
@@ -1035,14 +1058,6 @@ static void KZInstall(void) {
     Class c = NSClassFromString(@"SBSystemApertureSceneElement");
     if (!c) { KZOnce(@"noclass", @"[hook] 找不到 SBSystemApertureSceneElement"); return; }
     int n = 0;
-    Class sysObs = NSClassFromString(@"SBActivitySystemApertureElementObserver");
-    if (sysObs) {
-        SEL ca = NSSelectorFromString(@"_createAndActivateElementForActivityItem:completion:");
-        if ([sysObs instancesRespondToSelector:ca]) {
-            MSHookMessageEx(sysObs, ca, (IMP)kzSysCreateAct, (IMP *)&origSysCreateAct);
-            PLog(@"[sys] hook 已接");
-        } else { PLog(@"[sys] 没有 _createAndActivateElementForActivityItem"); }
-    } else { PLog(@"[sys] 没有 SBActivitySystemApertureElementObserver"); }
     Class avc = NSClassFromString(@"SBSystemApertureViewController");
     if (avc) {
         SEL vdl = NSSelectorFromString(@"viewDidLoad");
