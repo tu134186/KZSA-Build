@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.20"
+#define KZ_VER "5.21"
 
 #pragma mark - 日志
 
@@ -1003,6 +1003,48 @@ static void KZCreateActivityElement(void) {
     }
 }
 
+#pragma mark - 观察已注册元素（5.21）
+
+static void KZDumpRegisteredElements(void) {
+    @try {
+        id app = [UIApplication sharedApplication];
+        SEL cs = NSSelectorFromString(@"systemApertureControllerForMainDisplay");
+        if (![app respondsToSelector:cs]) { PLog(@"[reg] 没有 controller 方法"); return; }
+        id ctrl = ((id (*)(id, SEL))objc_msgSend)(app, cs);
+        Ivar iv = class_getInstanceVariable([ctrl class], "_systemApertureViewController");
+        id vc = iv ? object_getIvar(ctrl, iv) : nil;
+        if (!vc) { PLog(@"[reg] 没有 vc"); return; }
+        Ivar iv2 = class_getInstanceVariable([vc class], "_systemApertureManager");
+        id mgr = iv2 ? object_getIvar(vc, iv2) : nil;
+        if (!mgr) { PLog(@"[reg] 没有 manager"); return; }
+        NSArray *els = ((id (*)(id, SEL))objc_msgSend)(mgr, NSSelectorFromString(@"registeredElements"));
+        NSMutableString *out = [NSMutableString string];
+        [out appendFormat:@" (%lu 个)", (unsigned long)els.count];
+        for (id e in els) {
+            [out appendFormat:@"\n--- %@", NSStringFromClass([e class])];
+            for (NSString *k in @[@"elementIdentifier", @"clientIdentifier", @"elementDescription"]) {
+                @try {
+                    id v = [e valueForKey:k];
+                    if (v) [out appendFormat:@" %@=%@", k, v];
+                } @catch (...) {}
+            }
+            @try {
+                id scene = [e valueForKey:@"scene"];
+                if (scene) {
+                    [out appendFormat:@" scene=%@", NSStringFromClass([scene class])];
+                    @try {
+                        id proc = [scene valueForKey:@"clientProcess"];
+                        if (proc) [out appendFormat:@" proc=%@", [proc valueForKey:@"bundleIdentifier"]];
+                    } @catch (...) {}
+                }
+            } @catch (...) {}
+        }
+        PLog(@"[reg] 已注册元素:%@", out);
+    } @catch (NSException *ex) {
+        PLog(@"[reg] 异常 %@", ex.reason);
+    }
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -1163,6 +1205,11 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
     }
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, KZNotifyCB,
                                     CFSTR(KZ_NOTIFY), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+    for (int i = 1; i <= 5; i++) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            KZDumpRegisteredElements();
+        });
+    }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         KZDumpActivityKit();
         KZInstall();
