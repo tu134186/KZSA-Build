@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.01"
+#define KZ_VER "5.11"
 
 #pragma mark - 日志
 
@@ -819,6 +819,119 @@ static void KZDumpActivityKit(void) {
     PLog(@"[ak] 类存在性:%@", out);
 }
 
+#pragma mark - ActivityKit 创建 element（5.11）
+
+static id KZMsg(id obj, NSString *selName, id a1) {
+    SEL s = NSSelectorFromString(selName);
+    return ((id (*)(id, SEL, id))objc_msgSend)(obj, s, a1);
+}
+
+static id KZMakePresentationOptions(void) {
+    Class destCls = NSClassFromString(@"ACActivityPresentationDestination");
+    NSMutableArray *dests = [NSMutableArray array];
+    for (NSUInteger i = 0; i < 4; i++) {
+        id d = ((id (*)(id, SEL, NSUInteger))objc_msgSend)([destCls alloc], sel_registerName("initWithDestination:"), i);
+        if (d) [dests addObject:d];
+    }
+    Class optCls = NSClassFromString(@"ACActivityPresentationOptions");
+    id opts = KZMsg([optCls alloc], @"initWithDestinations:", dests);
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(opts, sel_registerName("setUserDismissalAllowedOnLockScreen:"), YES);
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(opts, sel_registerName("setShouldSuppressAlertContentOnLockScreen:"), YES);
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(opts, sel_registerName("setShowsAuthorizationOptions:"), NO);
+    return opts;
+}
+
+static id KZMakeActivityItem(void) {
+    NSString *identifier = [[NSUUID UUID] UUIDString];
+    NSDate *date = [NSDate date];
+    NSData *attributesData = [NSJSONSerialization dataWithJSONObject:@{@"name": @"KZSA"} options:0 error:nil];
+    NSString *bundle = @"com.minis.kzsa";
+
+    NSDictionary *proc = @{
+        @"bundleIdentifier": bundle,
+        @"canBypassActivityCountLimits": @NO,
+        @"canContributeToAllActivities": @NO,
+        @"canEndAllActivities": @NO,
+        @"isAppIntentsExtension": @NO
+    };
+    NSDictionary *desc = @{
+        @"attributesData": attributesData ?: [NSData data],
+        @"attributesType": @{@"attributesType": @"KZSAWidgetAttributes"},
+        @"createdDate": date,
+        @"id": identifier,
+        @"isEphemeral": @NO,
+        @"platterTarget": @{@"widget": @{@"containingProcess": proc}},
+        @"contentSources": @[
+            @{@"process": @{@"target": proc}},
+            @{@"sync": @{}}
+        ],
+        @"presentationOptions": @{
+            @"destinations": @[
+                @{@"lockscreen": @{}},
+                @{@"systemAperture": @{}},
+                @{@"banner": @{}},
+                @{@"ambient": @{}}
+            ],
+            @"isUserDismissalAllowedOnLockScreen": @YES,
+            @"shouldSuppressAlertContentOnLockScreen": @YES,
+            @"showsAuthorizationOptions": @NO
+        }
+    };
+    NSData *descData = [NSPropertyListSerialization dataWithPropertyList:desc
+                                                                 format:NSPropertyListBinaryFormat_v1_0
+                                                                options:0 error:nil];
+    id opts = KZMakePresentationOptions();
+
+    Class dCls = NSClassFromString(@"ACActivityDescriptor");
+    id descriptor = ((id (*)(id, SEL, id, id, id, BOOL, id, id, NSUInteger))objc_msgSend)(
+        [dCls alloc],
+        sel_registerName("initWithIdentifier:target:presentationOptions:isEphemeral:createdDate:descriptorData:contentType:"),
+        identifier, bundle, opts, NO, date, descData, (NSUInteger)0);
+    if (!descriptor) { PLog(@"[ak] descriptor 创建失败"); return nil; }
+
+    NSData *contentData = [NSJSONSerialization dataWithJSONObject:@{} options:0 error:nil];
+    Class cCls = NSClassFromString(@"ACActivityContent");
+    id content = ((id (*)(id, SEL, id, id, double))objc_msgSend)(
+        [cCls alloc], sel_registerName("initWithContentData:staleDate:relevanceScore:"),
+        contentData, nil, 0.0);
+
+    Class uCls = NSClassFromString(@"ACActivityContentUpdate");
+    id update = ((id (*)(id, SEL, id, id, NSUInteger, id))objc_msgSend)(
+        [uCls alloc], sel_registerName("initWithIdentifier:descriptor:state:content:"),
+        bundle, descriptor, (NSUInteger)2, content);
+
+    Class iCls = NSClassFromString(@"SBActivityItem");
+    id item = KZMsg([iCls alloc], @"initWithContentUpdate:", update);
+    PLog(@"[ak] 构造完成 item=%@ update=%@", item ? @"ok" : @"nil", update ? @"ok" : @"nil");
+    return item;
+}
+
+static void KZCreateActivityElement(void) {
+    @try {
+        id mgr = ((id (*)(Class, SEL))objc_msgSend)(NSClassFromString(@"SBActivityManager"), sel_registerName("sharedInstance"));
+        if (!mgr) { PLog(@"[ak] 没有 SBActivityManager"); return; }
+        Ivar iv = class_getInstanceVariable([mgr class], "_observers");
+        NSHashTable *obs = iv ? object_getIvar(mgr, iv) : nil;
+        Class obsCls = NSClassFromString(@"SBActivitySystemApertureElementObserver");
+        id observer = nil;
+        for (id o in obs) {
+            if ([o isKindOfClass:obsCls]) { observer = o; break; }
+        }
+        if (!observer) { PLog(@"[ak] 没有 activity observer"); return; }
+
+        id item = KZMakeActivityItem();
+        if (!item) return;
+        ((void (*)(id, SEL, id, id))objc_msgSend)(observer,
+            sel_registerName("_createAndActivateElementForActivityItem:completion:"),
+            item, ^void(BOOL success) {
+                PLog(@"[ak] 创建活动 %@", success ? @"成功" : @"失败");
+            });
+        PLog(@"[ak] 已调用 _createAndActivateElementForActivityItem");
+    } @catch (NSException *e) {
+        PLog(@"[ak] 异常: %@", e.reason);
+    }
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -891,6 +1004,11 @@ static void KZTick(void) {
     double now = CACurrentMediaTime();
     // 5.01：注册路线在真机上必崩（系统要求真实 SBSystemApertureSceneElement），先彻底关掉
     if (KZPrefBool(@"elementMode", NO)) KZElementModeTick(active);
+    if (KZPrefBool(@"activityMode", YES)) {
+        static BOOL wasAct = NO;
+        if (active && !wasAct) { wasAct = YES; KZCreateActivityElement(); }
+        else if (!active && wasAct) { wasAct = NO; }
+    }
 
     if (active) {
         gLastActiveAt = now;
