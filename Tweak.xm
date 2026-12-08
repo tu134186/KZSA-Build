@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.84"
+#define KZ_VER "1.85"
 
 #pragma mark - 日志
 
@@ -923,9 +923,8 @@ static void KZDumpChain(UIView *v, NSString *tag) {
     UIView *cur = v;
     int d = 0;
     while (cur && d++ < 12) {
-        [out appendFormat:@"\n  %@  %.0fx%.0f @%.0f,%.0f", NSStringFromClass([cur class]),
-         CGRectGetWidth(cur.bounds), CGRectGetHeight(cur.bounds),
-         cur.frame.origin.x, cur.frame.origin.y];
+        [out appendFormat:@" | %@ %.0fx%.0f", NSStringFromClass([cur class]),
+         CGRectGetWidth(cur.bounds), CGRectGetHeight(cur.bounds)];
         cur = cur.superview;
     }
     PLog(@"[chain] %@:%@", tag, out);
@@ -934,9 +933,12 @@ static void KZDumpChain(UIView *v, NSString *tag) {
 // 布局总入口
 static void (*origLayoutContainers)(id, SEL, id, id, id, id);
 static void kzLayoutContainers(id self, SEL _cmd, id state, id vcs, id settings, id tc) {
-    KZOnce(@"layc-a", @"[layc] _layoutContainerViews 被调用");
     @try { if (origLayoutContainers) origLayoutContainers(self, _cmd, state, vcs, settings, tc); } @catch (...) {}
-    KZOnce(@"layc-b", @"[layc] 调用完成");
+    @try {
+        if ([self isKindOfClass:[UIViewController class]]) {
+            KZWalkAndWiden(((UIViewController *)self).view, 0);
+        }
+    } @catch (...) {}
 }
 
 static BOOL gHooked = NO;
