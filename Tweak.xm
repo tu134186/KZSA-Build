@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.00"
+#define KZ_VER "5.01"
 
 #pragma mark - 日志
 
@@ -889,7 +889,8 @@ static void KZTick(void) {
 
     BOOL active = KZRecordingActive();
     double now = CACurrentMediaTime();
-    KZElementModeTick(active);
+    // 5.01：注册路线在真机上必崩（系统要求真实 SBSystemApertureSceneElement），先彻底关掉
+    if (KZPrefBool(@"elementMode", NO)) KZElementModeTick(active);
 
     if (active) {
         gLastActiveAt = now;
