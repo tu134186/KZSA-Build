@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.14"
+#define KZ_VER "5.15"
 
 #pragma mark - 日志
 
@@ -880,7 +880,7 @@ static id KZMakeActivityItem(void) {
     NSString *identifier = [[NSUUID UUID] UUIDString];
     NSDate *date = [NSDate date];
     NSData *attributesData = [NSJSONSerialization dataWithJSONObject:@{@"name": @"KZSA"} options:0 error:nil];
-    NSString *bundle = @"com.minis.kzsa";
+    NSString *bundle = @"com.apple.Preferences";
 
     NSDictionary *proc = @{
         @"bundleIdentifier": bundle,
@@ -963,6 +963,12 @@ static void KZCreateActivityElement(void) {
 
         id item = KZMakeActivityItem();
         if (!item) return;
+        // 系统预检查：能不能为这个 item 注册元素
+        SEL canSel = NSSelectorFromString(@"_canRegisterElementForActivityItem:");
+        if ([observer respondsToSelector:canSel]) {
+            BOOL can = ((BOOL (*)(id, SEL, id))objc_msgSend)(observer, canSel, item);
+            PLog(@"[ak] canRegister=%d", (int)can);
+        }
         ((void (*)(id, SEL, id, id))objc_msgSend)(observer,
             sel_registerName("_createAndActivateElementForActivityItem:completion:"),
             item, ^void(BOOL success) {
