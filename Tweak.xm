@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.04"
+#define KZ_VER "2.05"
 
 #pragma mark - 日志
 
@@ -366,10 +366,33 @@ static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
 static __weak id gApertureVC = nil;
 static id gElementAssertion = nil;
 
+@interface KZLayoutPreference : NSObject
+@property (nonatomic) NSInteger preferredLayoutMode;
+@property (nonatomic) NSInteger minimumLayoutMode;
+@property (nonatomic) NSInteger maximumSupportedLayoutMode;
+@property (nonatomic) NSInteger layoutMode;
+@end
+
+@implementation KZLayoutPreference
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _preferredLayoutMode = 2;
+        _minimumLayoutMode = 1;
+        _maximumSupportedLayoutMode = 3;
+        _layoutMode = 2;
+    }
+    return self;
+}
+- (NSString *)description { return @"KZLayoutPreference(mode 2)"; }
+@end
+
 @interface KZViewProvider : NSObject
 @property (nonatomic, strong) KZEyeDot *leadEye;
 @property (nonatomic, strong) KZEyeDot *trailEye;
 @property (nonatomic, strong) KZEyeDot *minEye;
+@property (nonatomic, weak) id element;
+@property (nonatomic, strong) KZLayoutPreference *lmp;
 @end
 
 @implementation KZViewProvider
@@ -391,6 +414,13 @@ static id gElementAssertion = nil;
 - (NSInteger)preferredLayoutMode { return 2; }
 - (NSInteger)minimumLayoutMode { return 1; }
 - (NSInteger)maximumSupportedLayoutMode { return 3; }
+
+- (id)layoutModePreference {
+    KZOnce(@"vp-lmp", @"[vp] 系统来要 layoutModePreference");
+    if (!self.lmp) self.lmp = [[KZLayoutPreference alloc] init];
+    return self.lmp;
+}
+- (id)element { return self.element; }
 
 - (BOOL)respondsToSelector:(SEL)aSelector { return YES; }
 - (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector {
@@ -417,7 +447,10 @@ static id gElementAssertion = nil;
 
 - (id)viewProvider {
     KZOnce(@"prov-vp", @"[vp] 系统来要 viewProvider");
-    if (!self.vp) self.vp = [[KZViewProvider alloc] init];
+    if (!self.vp) {
+        self.vp = [[KZViewProvider alloc] init];
+        self.vp.element = self;
+    }
     return self.vp;
 }
 
