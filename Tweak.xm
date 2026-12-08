@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.07"
+#define KZ_VER "2.08"
 
 #pragma mark - 日志
 
@@ -363,6 +363,7 @@ static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
 //   系统会来要 leadingView/trailingView/minimalView，
 //   布局由 SAUILayoutSpecifyingOverrider 控制。
 
+@class KZElementProvider;
 static __weak id gApertureVC = nil;
 static id gElementAssertion = nil;
 static KZElementProvider *gElementProvider = nil;   // 强引用：系统会一直握着它，不能被 ARC 回收
