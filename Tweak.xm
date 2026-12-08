@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.18"
+#define KZ_VER "5.19"
 
 #pragma mark - 日志
 
@@ -1020,38 +1020,6 @@ static NSString *KZDescribeObject(id obj) {
 }
 
 // 系统自己创建真实 activity 时经过这里，把 item 结构打出来
-static void (*origSysCreateAct)(id, SEL, id, id);
-static void kzSysCreateAct(id self, SEL _cmd, id item, id completion) {
-    KZOnce([@"sysitem-" stringByAppendingString:NSStringFromClass([item class])],
-           [NSString stringWithFormat:@"[sys] activity item class=%@ ivars:%@", NSStringFromClass([item class]), KZDescribeObject(item)]);
-    @try {
-        id desc = nil;
-        @try { desc = [item valueForKey:@"descriptor"]; } @catch (...) {}
-        if (!desc) {
-            unsigned int n = 0;
-            Ivar *ivars = class_copyIvarList([item class], &n);
-            for (unsigned int i = 0; i < n; i++) {
-                NSString *nm = [NSString stringWithUTF8String:ivar_getName(ivars[i])];
-                if ([nm rangeOfString:@"descriptor" options:NSCaseInsensitiveSearch].location != NSNotFound) {
-                    desc = object_getIvar(item, ivars[i]);
-                }
-            }
-            free(ivars);
-        }
-        if (desc) {
-            KZOnce(@"sysdesc", [NSString stringWithFormat:@"[sys] descriptor class=%@ ivars:%@", NSStringFromClass([desc class]), KZDescribeObject(desc)]);
-            @try {
-                id data = [desc valueForKey:@"descriptorData"];
-                if ([data isKindOfClass:[NSData class]]) {
-                    id plist = [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil];
-                    KZOnce(@"sysdescdata", [NSString stringWithFormat:@"[sys] descriptorData = %@", plist]);
-                }
-            } @catch (...) {}
-        }
-    } @catch (...) {}
-    @try { if (origSysCreateAct) origSysCreateAct(self, _cmd, item, completion); } @catch (...) {}
-}
-
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
