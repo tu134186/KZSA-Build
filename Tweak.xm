@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.06"
+#define KZ_VER "2.07"
 
 #pragma mark - 日志
 
@@ -365,6 +365,7 @@ static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
 
 static __weak id gApertureVC = nil;
 static id gElementAssertion = nil;
+static KZElementProvider *gElementProvider = nil;   // 强引用：系统会一直握着它，不能被 ARC 回收
 
 @interface KZLayoutPreference : NSObject
 @property (nonatomic) NSInteger preferredLayoutMode;
@@ -478,7 +479,8 @@ static id KZApertureController(void) {
 static void KZElementModeTick(BOOL active) {
     if (active && !gElementAssertion) {
         if (!gApertureVC) { KZOnce(@"novc", @"[el] 还没拿到 controller，跳过"); return; }
-        KZElementProvider *p = [[KZElementProvider alloc] init];
+        if (!gElementProvider) gElementProvider = [[KZElementProvider alloc] init];
+        KZElementProvider *p = gElementProvider;
         id target = KZApertureController() ?: gApertureVC;
         @try {
             SEL regSel = NSSelectorFromString(@"registerElement:");
@@ -493,7 +495,11 @@ static void KZElementModeTick(BOOL active) {
     } else if (!active && gElementAssertion) {
         @try { [gElementAssertion invalidate]; } @catch (...) {}
         gElementAssertion = nil;
-        PLog(@"[el] 已注销");
+        // 系统还会拿 provider 做清理，延迟 3 秒再放手
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            gElementProvider = nil;
+        });
+        PLog(@"[el] 已注销（provider 3 秒后释放）");
     }
 }
 
