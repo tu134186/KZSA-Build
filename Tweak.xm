@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.16"
+#define KZ_VER "5.17"
 
 #pragma mark - 日志
 
@@ -955,13 +955,6 @@ static void KZCreateActivityElement(void) {
         Ivar iv = class_getInstanceVariable([mgr class], "_observers");
         NSHashTable *obs = iv ? object_getIvar(mgr, iv) : nil;
         Class obsCls = NSClassFromString(@"SBActivitySystemApertureElementObserver");
-    if (obsCls) {
-        SEL ca = NSSelectorFromString(@"_createAndActivateElementForActivityItem:completion:");
-        if ([obsCls instancesRespondToSelector:ca]) {
-            MSHookMessageEx(obsCls, ca, (IMP)kzSysCreateAct, (IMP *)&origSysCreateAct);
-            PLog(@"[sys] hook 已接");
-        }
-    }
         id observer = nil;
         for (id o in obs) {
             if ([o isKindOfClass:obsCls]) { observer = o; break; }
@@ -1042,6 +1035,14 @@ static void KZInstall(void) {
     Class c = NSClassFromString(@"SBSystemApertureSceneElement");
     if (!c) { KZOnce(@"noclass", @"[hook] 找不到 SBSystemApertureSceneElement"); return; }
     int n = 0;
+    Class sysObs = NSClassFromString(@"SBActivitySystemApertureElementObserver");
+    if (sysObs) {
+        SEL ca = NSSelectorFromString(@"_createAndActivateElementForActivityItem:completion:");
+        if ([sysObs instancesRespondToSelector:ca]) {
+            MSHookMessageEx(sysObs, ca, (IMP)kzSysCreateAct, (IMP *)&origSysCreateAct);
+            PLog(@"[sys] hook 已接");
+        } else { PLog(@"[sys] 没有 _createAndActivateElementForActivityItem"); }
+    } else { PLog(@"[sys] 没有 SBActivitySystemApertureElementObserver"); }
     Class avc = NSClassFromString(@"SBSystemApertureViewController");
     if (avc) {
         SEL vdl = NSSelectorFromString(@"viewDidLoad");
