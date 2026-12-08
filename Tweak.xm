@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "4.00"
+#define KZ_VER "4.01"
 
 #pragma mark - 日志
 
@@ -387,6 +387,14 @@ static KZElementProvider *gElementProvider = nil;   // 强引用：系统会一�
     return self;
 }
 - (NSString *)description { return @"KZLayoutPreference(mode 2)"; }
+- (id)copyWithZone:(NSZone *)zone {
+    KZLayoutPreference *c = [[KZLayoutPreference allocWithZone:zone] init];
+    c.preferredLayoutMode = self.preferredLayoutMode;
+    c.minimumLayoutMode = self.minimumLayoutMode;
+    c.maximumSupportedLayoutMode = self.maximumSupportedLayoutMode;
+    c.layoutMode = self.layoutMode;
+    return c;
+}
 @end
 
 @interface KZViewProvider : NSObject
@@ -506,11 +514,9 @@ static void KZElementModeTick(BOOL active) {
     } else if (!active && gElementAssertion) {
         @try { [gElementAssertion invalidate]; } @catch (...) {}
         gElementAssertion = nil;
-        // 系统还会拿 provider 做清理，延迟 3 秒再放手
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            gElementProvider = nil;
-        });
-        PLog(@"[el] 已注销（provider 3 秒后释放）");
+        // provider 永不释放：系统在布局阶段还会来读 layoutModePreference，
+        // 对象一释放就野指针（这是 4.00 崩溃的原因）
+        PLog(@"[el] 已注销（provider 保留）");
     }
 }
 
