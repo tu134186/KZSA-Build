@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.85"
+#define KZ_VER "1.86"
 
 #pragma mark - 日志
 
@@ -867,24 +867,42 @@ static CGRect kzAdjunct(id self, SEL _cmd, long long rank, long long count, CGRe
     return r;
 }
 
-// 布局结束后，直接遍历找含素材的胶囊容器，改宽度
+// 统计容器里的元素视图数量，并找出含我们素材的那个
+static void KZCountElements(UIView *v, NSInteger *count, UIView **eyeElem, NSInteger depth) {
+    if (!v || depth > 8) return;
+    @try {
+        if ([NSStringFromClass([v class]) isEqualToString:@"SAUIElementView"]) {
+            (*count)++;
+            if (eyeElem && !*eyeElem) {
+                for (UIView *s1 in v.subviews) {
+                    BOOL hit = (s1.tag == KZ_EYE_TAG);
+                    if (!hit) for (UIView *s2 in s1.subviews) if (s2.tag == KZ_EYE_TAG) { hit = YES; break; }
+                    if (hit) { *eyeElem = v; break; }
+                }
+            }
+        }
+    } @catch (...) {}
+    for (UIView *s in [v.subviews copy]) KZCountElements(s, count, eyeElem, depth + 1);
+}
+
+static const void *kKZWidened = &kKZWidened;
+static const void *kKZOrigFrame = &kKZOrigFrame;
+
 static void KZWalkAndWiden(UIView *v, NSInteger depth) {
     if (!v || depth > 20) return;
     @try {
         NSString *cn = NSStringFromClass([v class]);
         if ([cn rangeOfString:@"SBSystemApertureContainerView"].location != NSNotFound &&
             [cn rangeOfString:@"ContentView"].location == NSNotFound) {
-            BOOL hasEye = NO;
-            for (UIView *s1 in v.subviews) {
-                if (s1.tag == KZ_EYE_TAG) { hasEye = YES; break; }
-                for (UIView *s2 in s1.subviews) {
-                    if (s2.tag == KZ_EYE_TAG) { hasEye = YES; break; }
-                }
-                if (hasEye) break;
-            }
-            if (hasEye) {
+            NSInteger count = 0;
+            UIView *eyeElem = nil;
+            KZCountElements(v, &count, &eyeElem, 0);
+            BOOL already = [objc_getAssociatedObject(v, kKZWidened) boolValue];
+            if (count == 1 && eyeElem) {
+                // 岛上只有这一个元素，改宽度安全
                 CGFloat want = MAX(KZEyeSide() + KZEyeSideR() + 142.0, 200.0);
                 CGRect f = v.frame;
+                if (!already) objc_setAssociatedObject(v, kKZOrigFrame, [NSValue valueWithCGRect:f], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 if (f.size.width > 1.0 && fabs(f.size.width - want) > 1.5) {
                     CGFloat before = f.size.width;
                     CGFloat cx = CGRectGetMidX(f);
@@ -894,9 +912,22 @@ static void KZWalkAndWiden(UIView *v, NSInteger depth) {
                     [CATransaction setDisableActions:YES];
                     v.frame = f;
                     [CATransaction commit];
+                    objc_setAssociatedObject(v, kKZWidened, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                     KZOnce([NSString stringWithFormat:@"walk-%.0f", want],
-                           [NSString stringWithFormat:@"[walk] 容器 %.1f -> %.1f 类=%@", before, want, cn]);
+                           [NSString stringWithFormat:@"[walk] 元素数=%ld 容器 %.1f -> %.1f", (long)count, before, want]);
                 }
+            } else if (already) {
+                // 出现了别的元素（音乐等），恢复原样
+                NSValue *ov = objc_getAssociatedObject(v, kKZOrigFrame);
+                if (ov) {
+                    [CATransaction begin];
+                    [CATransaction setDisableActions:YES];
+                    v.frame = [ov CGRectValue];
+                    [CATransaction commit];
+                }
+                objc_setAssociatedObject(v, kKZWidened, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                KZOnce([NSString stringWithFormat:@"restore-%ld", (long)count],
+                       [NSString stringWithFormat:@"[walk] 元素数=%ld，已恢复原宽度", (long)count]);
             }
         }
     } @catch (...) {}
