@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.11"
+#define KZ_VER "5.12"
 
 #pragma mark - 日志
 
@@ -835,9 +835,21 @@ static id KZMakePresentationOptions(void) {
     }
     Class optCls = NSClassFromString(@"ACActivityPresentationOptions");
     id opts = KZMsg([optCls alloc], @"initWithDestinations:", dests);
-    ((void (*)(id, SEL, BOOL))objc_msgSend)(opts, sel_registerName("setUserDismissalAllowedOnLockScreen:"), YES);
-    ((void (*)(id, SEL, BOOL))objc_msgSend)(opts, sel_registerName("setShouldSuppressAlertContentOnLockScreen:"), YES);
-    ((void (*)(id, SEL, BOOL))objc_msgSend)(opts, sel_registerName("setShowsAuthorizationOptions:"), NO);
+    // iOS 16.5 比 iOS 17 少几个 setter，逐个检查再调
+    NSArray *setters = @[
+        @"setUserDismissalAllowedOnLockScreen:",
+        @"setShouldSuppressAlertContentOnLockScreen:",
+        @"setShowsAuthorizationOptions:"
+    ];
+    for (NSString *name in setters) {
+        SEL sel = NSSelectorFromString(name);
+        if ([opts respondsToSelector:sel]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(opts, sel, YES);
+        } else {
+            KZOnce([@"nosel-" stringByAppendingString:name],
+                   [NSString stringWithFormat:@"[ak] 系统没有 %@，跳过", name]);
+        }
+    }
     return opts;
 }
 
