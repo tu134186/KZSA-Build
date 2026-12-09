@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.25"
+#define KZ_VER "5.26"
 
 #pragma mark - 日志
 
@@ -1108,12 +1108,49 @@ static void KZDumpAllMethods(void) {
     KZDumpMethodsFiltered(@"SBSystemApertureContainerView");
 }
 
+#pragma mark - 容器归属诊断（5.26）
+
+static void (*origCVLayout)(id, SEL);
+static void kzCVLayout(id self, SEL _cmd) {
+    @try { if (origCVLayout) origCVLayout(self, _cmd); } @catch (...) {}
+    @try {
+        UIView *v = (UIView *)self;
+        id evc = nil;
+        Ivar iv = class_getInstanceVariable([v class], "_elementViewController");
+        if (iv) evc = object_getIvar(v, iv);
+        if (!evc) { @try { evc = [v valueForKey:@"elementViewController"]; } @catch (...) {} }
+        NSString *ident = nil;
+        @try {
+            id el = [evc valueForKey:@"element"];
+            if (!el) {
+                Ivar iv2 = class_getInstanceVariable([evc class], "_element");
+                if (iv2) el = object_getIvar(evc, iv2);
+            }
+            ident = [el valueForKey:@"elementIdentifier"];
+        } @catch (...) {}
+        CGFloat w = CGRectGetWidth(v.bounds);
+        KZOnce([NSString stringWithFormat:@"cv-%@-%.0f", ident ?: @"?", w],
+               [NSString stringWithFormat:@"[cv] 宽%.0f 高%.0f evc=%@ 元素=%@",
+                w, CGRectGetHeight(v.bounds),
+                evc ? NSStringFromClass([evc class]) : @"nil", ident ?: @"?"]);
+    } @catch (...) {}
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
     Class c = NSClassFromString(@"SBSystemApertureSceneElement");
     if (!c) { KZOnce(@"noclass", @"[hook] 找不到 SBSystemApertureSceneElement"); return; }
     int n = 0;
+    Class cvCls = NSClassFromString(@"SBSystemApertureContainerView");
+    if (cvCls) {
+        SEL lv = NSSelectorFromString(@"layoutSubviews");
+        if ([cvCls instancesRespondToSelector:lv]) {
+            MSHookMessageEx(cvCls, lv, (IMP)kzCVLayout, (IMP *)&origCVLayout);
+            n++;
+            PLog(@"[cv] layoutSubviews 已接");
+        }
+    }
     Class avc = NSClassFromString(@"SBSystemApertureViewController");
     if (avc) {
         SEL vdl = NSSelectorFromString(@"viewDidLoad");
