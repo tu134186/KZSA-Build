@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.31"
+#define KZ_VER "5.32"
 
 #pragma mark - 日志
 
@@ -1117,73 +1117,17 @@ static BOOL KZViewHasEye(UIView *v, NSInteger depth) {
     return NO;
 }
 
+// 5.32：只观察，不改任何 frame（5.28/5.29 改 frame 导致暂停后布局损坏）
 static void (*origCVLayout)(id, SEL);
 static void kzCVLayout(id self, SEL _cmd) {
     @try { if (origCVLayout) origCVLayout(self, _cmd); } @catch (...) {}
     @try {
         UIView *v = (UIView *)self;
         if (!KZViewHasEye(v, 0)) return;
-        CGFloat want = MAX(KZEyeSide() * 2.0 + 60.0, 190.0);
-        CGRect f = v.frame;
-        if (f.size.width > 1.0 && fabs(f.size.width - want) > 2.0) {
-            CGFloat before = f.size.width;
-            f.origin.x = CGRectGetMidX(f) - want / 2.0;
-            f.size.width = want;
-            [CATransaction begin];
-            [CATransaction setDisableActions:YES];
-            v.frame = f;
-            [CATransaction commit];
-            KZOnce([NSString stringWithFormat:@"cvset-%.0f", want],
-                   [NSString stringWithFormat:@"[cv] 含素材，宽 %.0f -> %.0f", before, want]);
-        }
+        KZOnce(@"cvsee",
+               [NSString stringWithFormat:@"[cv] 含素材的容器 宽%.0f 高%.0f（只观察）",
+                CGRectGetWidth(v.bounds), CGRectGetHeight(v.bounds)]);
     } @catch (...) {}
-}
-
-#pragma mark - 运行时读取第三方插件类（5.30）
-
-static void KZDumpForeignClass(NSString *name) {
-    @try {
-        Class c = NSClassFromString(name);
-        if (!c) { PLog(@"[fk] %@ 未加载", name); return; }
-        unsigned int n = 0;
-        Method *ms = class_copyMethodList(c, &n);
-        NSMutableString *out = [NSMutableString string];
-        for (unsigned int i = 0; i < n; i++) {
-            [out appendFormat:@"\n  %@", NSStringFromSelector(method_getName(ms[i]))];
-        }
-        free(ms);
-        PLog(@"[fk] %@ (%u 方法):%@", name, n, out);
-    } @catch (...) {}
-}
-
-static void KZDumpForeign(void) {
-    KZDumpForeignClass(@"IOS16DAOActiveIslandState");
-    KZDumpForeignClass(@"IOS16DAOActiveDanceView");
-    KZDumpForeignClass(@"IOS16DAOActiveAlbumView");
-}
-
-#pragma mark - 活动门槛诊断（5.31）
-
-static BOOL (*origShouldHandle)(id, SEL, id);
-static BOOL kzShouldHandle(id self, SEL _cmd, id item) {
-    BOOL r = NO;
-    @try { r = origShouldHandle ? origShouldHandle(self, _cmd, item) : NO; } @catch (...) {}
-    PLog(@"[ak] _shouldHandleActivityItem = %d", (int)r);
-    return r;
-}
-
-static void (*origBlocked)(id, SEL, id);
-static void kzBlocked(id self, SEL _cmd, id item) {
-    @try { PLog(@"[ak] activityWasBlockedForItem 被调用"); } @catch (...) {}
-    @try { if (origBlocked) origBlocked(self, _cmd, item); } @catch (...) {}
-}
-
-static BOOL (*origContentReady)(id, SEL, id);
-static BOOL kzContentReady(id self, SEL _cmd, id item) {
-    BOOL r = NO;
-    @try { r = origContentReady ? origContentReady(self, _cmd, item) : NO; } @catch (...) {}
-    PLog(@"[ak] _isContentReadyForAlert = %d", (int)r);
-    return r;
 }
 
 static BOOL gHooked = NO;
