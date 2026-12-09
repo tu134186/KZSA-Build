@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.29"
+#define KZ_VER "5.30"
 
 #pragma mark - 日志
 
@@ -1139,6 +1139,29 @@ static void kzCVLayout(id self, SEL _cmd) {
     } @catch (...) {}
 }
 
+#pragma mark - 运行时读取第三方插件类（5.30）
+
+static void KZDumpForeignClass(NSString *name) {
+    @try {
+        Class c = NSClassFromString(name);
+        if (!c) { PLog(@"[fk] %@ 未加载", name); return; }
+        unsigned int n = 0;
+        Method *ms = class_copyMethodList(c, &n);
+        NSMutableString *out = [NSMutableString string];
+        for (unsigned int i = 0; i < n; i++) {
+            [out appendFormat:@"\n  %@", NSStringFromSelector(method_getName(ms[i]))];
+        }
+        free(ms);
+        PLog(@"[fk] %@ (%u 方法):%@", name, n, out);
+    } @catch (...) {}
+}
+
+static void KZDumpForeign(void) {
+    KZDumpForeignClass(@"IOS16DAOActiveIslandState");
+    KZDumpForeignClass(@"IOS16DAOActiveDanceView");
+    KZDumpForeignClass(@"IOS16DAOActiveAlbumView");
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -1314,6 +1337,7 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
         });
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        KZDumpForeign();
         KZDumpActivityKit();
         KZFindAPIs();
         KZDumpAllMethods();
