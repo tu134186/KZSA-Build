@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.38"
+#define KZ_VER "5.39"
 
 #pragma mark - 日志
 
@@ -1194,49 +1194,47 @@ static void KZDumpActivityItems(void) {
 #pragma mark - 真实 item 的 descriptor（5.36）
 
 static void KZDumpRealItem(void) {
+    NSMutableString *R = [NSMutableString string];
     @try {
-        if (gDump) [gDump setString:@""];   // 清空旧日志，防止 60000 字符上限把关键内容挤掉
+        [R appendFormat:@"ver=%@\n", [NSString stringWithUTF8String:KZ_VER]];
         id mgr = ((id (*)(Class, SEL))objc_msgSend)(NSClassFromString(@"SBActivityManager"), sel_registerName("sharedInstance"));
-        if (!mgr) return;
-        Ivar iv = class_getInstanceVariable([mgr class], "_observers");
-        NSHashTable *obs = iv ? object_getIvar(mgr, iv) : nil;
-        for (id o in obs) {
-            NSDictionary *dict = nil;
-            Ivar d1 = class_getInstanceVariable([o class], "_activityItemsByActivityIdentifier");
-            if (d1) dict = object_getIvar(o, d1);
-            if (!dict) continue;
-            for (id key in dict) {
-                id item = dict[key];
-                KZOnce([@"item-" stringByAppendingString:[key description]],
-                       [NSString stringWithFormat:@"IT:item %@ ivars:%@", NSStringFromClass([item class]), KZIvars(item)]);
-                id desc = nil;
-                @try { desc = [item valueForKey:@"descriptor"]; } @catch (...) {}
-                if (!desc) {
+        if (!mgr) { [R appendString:@"no SBActivityManager\n"]; }
+        else {
+            Ivar iv = class_getInstanceVariable([mgr class], "_observers");
+            NSHashTable *obs = iv ? object_getIvar(mgr, iv) : nil;
+            [R appendFormat:@"observers=%lu\n", (unsigned long)obs.count];
+            for (id o in obs) {
+                [R appendFormat:@"== %@ ==\n%@\n", NSStringFromClass([o class]), KZIvars(o)];
+                NSDictionary *dict = nil;
+                Ivar d1 = class_getInstanceVariable([o class], "_activityItemsByActivityIdentifier");
+                if (d1) dict = object_getIvar(o, d1);
+                [R appendFormat:@"dict=%lu\n", (unsigned long)dict.count];
+                for (id key in dict) {
+                    id item = dict[key];
+                    [R appendFormat:@"ITEM %@ class=%@\n%@\n", key, NSStringFromClass([item class]), KZIvars(item)];
+                    id desc = nil;
                     Ivar iv2 = class_getInstanceVariable([item class], "_descriptor");
                     if (iv2) desc = object_getIvar(item, iv2);
-                }
-                KZOnce([@"desc-" stringByAppendingString:[key description]],
-                       [NSString stringWithFormat:@"IT:descriptor %@ ivars:%@",
-                        desc ? NSStringFromClass([desc class]) : @"nil",
-                        desc ? KZIvars(desc) : @"(nil)"]);
-                if (desc) {
-                    NSData *dd = nil;
-                    @try { dd = [desc valueForKey:@"descriptorData"]; } @catch (...) {}
-                    if (!dd) {
+                    [R appendFormat:@"DESC class=%@\n%@\n", desc ? NSStringFromClass([desc class]) : @"nil", desc ? KZIvars(desc) : @"(nil)"];
+                    if (desc) {
+                        NSData *dd = nil;
                         Ivar iv3 = class_getInstanceVariable([desc class], "_descriptorData");
                         if (iv3) dd = object_getIvar(desc, iv3);
-                    }
-                    if ([dd isKindOfClass:[NSData class]]) {
-                        id plist = [NSPropertyListSerialization propertyListWithData:dd options:0 format:nil error:nil];
-                        KZOnce([@"plist-" stringByAppendingString:[key description]],
-                               [NSString stringWithFormat:@"IT:descriptorData = %@", plist]);
+                        if ([dd isKindOfClass:[NSData class]]) {
+                            id plist = [NSPropertyListSerialization propertyListWithData:dd options:0 format:nil error:nil];
+                            [R appendFormat:@"PLIST %@\n", plist];
+                        }
                     }
                 }
             }
         }
     } @catch (NSException *e) {
-        PLog(@"IT:异常 %@", e.reason);
+        [R appendFormat:@"EXC %@\n", e.reason];
     }
+    [[NSUserDefaults standardUserDefaults] setObject:R forKey:@"itdump"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+    CFPreferencesSetAppValue(CFSTR("itdump"), (__bridge CFStringRef)R, CFSTR(KZ_DOMAIN));
+    CFPreferencesAppSynchronize(CFSTR(KZ_DOMAIN));
 }
 
 static BOOL gHooked = NO;
