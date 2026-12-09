@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.45"
+#define KZ_VER "5.46"
 
 #pragma mark - 日志
 
@@ -551,6 +551,19 @@ static NSString *KZElemIdent(id elem) {
     } @catch (...) {}
     return nil;
 }
+static BOOL KZIsOurActivity(id elem) {
+    @try {
+        NSString *client = nil;
+        @try { client = [elem valueForKey:@"clientBundleIdentifier"]; } @catch (...) {}
+        if (!client) {
+            Ivar iv = class_getInstanceVariable([elem class], "_clientBundleIdentifier");
+            if (iv) client = object_getIvar(elem, iv);
+        }
+        return [client isKindOfClass:[NSString class]] && [client containsString:@"com.minis.kzsa"];
+    } @catch (...) {}
+    return NO;
+}
+
 static BOOL KZIsRecording(id elem) {
     NSString *s = KZElemIdent(elem);
     return s.length > 0 && [s.lowercaseString containsString:@"screenrecording"];
@@ -705,12 +718,14 @@ static void KZTrack(UIView *v) {
     [gHosts addObject:v];
 }
 
+static BOOL gActivityInject = NO;
+
 static void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
     if (KZPrefBool(@"elementMode", NO)) return;   // 独立元素模式（默认关）：借用录屏槽位
     KZTrack(host);
     if (!KZPrefBool(@"enabled", YES)) return;
-    if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
+    if (!gActivityInject && !KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
     KZEyeDot *eye = nil;
     for (UIView *s in host.subviews) {
@@ -757,21 +772,33 @@ static id (*origLeading)(id, SEL);
 static id kzLeading(id self, SEL _cmd) {
     id v = nil;
     @try { v = origLeading ? origLeading(self, _cmd) : nil; } @catch (...) {}
-    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"leadingView");
+    if ([v isKindOfClass:[UIView class]] && (KZIsRecording(self) || KZIsOurActivity(self))) {
+        gActivityInject = KZIsOurActivity(self);
+        KZInjectInto((UIView *)v, @"leadingView");
+        gActivityInject = NO;
+    };
     return v;
 }
 static id (*origExpLeading)(id, SEL);
 static id kzExpLeading(id self, SEL _cmd) {
     id v = nil;
     @try { v = origExpLeading ? origExpLeading(self, _cmd) : nil; } @catch (...) {}
-    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"expandedLeadingView");
+    if ([v isKindOfClass:[UIView class]] && (KZIsRecording(self) || KZIsOurActivity(self))) {
+        gActivityInject = KZIsOurActivity(self);
+        KZInjectInto((UIView *)v, @"expandedLeadingView");
+        gActivityInject = NO;
+    };
     return v;
 }
 static id (*origMinimal)(id, SEL);
 static id kzMinimal(id self, SEL _cmd) {
     id v = nil;
     @try { v = origMinimal ? origMinimal(self, _cmd) : nil; } @catch (...) {}
-    if (KZIsRecording(self) && [v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"minimalView");
+    if ([v isKindOfClass:[UIView class]] && (KZIsRecording(self) || KZIsOurActivity(self))) {
+        gActivityInject = KZIsOurActivity(self);
+        KZInjectInto((UIView *)v, @"minimalView");
+        gActivityInject = NO;
+    };
     return v;
 }
 
