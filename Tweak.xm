@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.41"
+#define KZ_VER "5.42"
 
 #pragma mark - 日志
 
@@ -898,10 +898,15 @@ static NSString *KZAllIvars(id obj) {
 }
 
 static id KZMakeActivityItem(void) {
+    // 真实 Timer activity 的结构（5.41 dump 得到）：
+    //   _identifier == _activityIdentifier == 同一个 UUID
+    //   _platterTargetBundleIdentifier = com.apple.ClockAngel
+    //   attributesType.attributesType = TimerActivityAttributes
     NSString *identifier = [[NSUUID UUID] UUIDString];
-    NSDate *date = [NSDate date];
-    NSData *attributesData = [NSJSONSerialization dataWithJSONObject:@{@"name": @"KZSA"} options:0 error:nil];
     NSString *bundle = @"com.apple.ClockAngel";
+    NSDate *date = [NSDate date];
+
+    NSData *attributesData = [NSJSONSerialization dataWithJSONObject:@{@"kzsa": @"1"} options:0 error:nil];
 
     NSDictionary *proc = @{
         @"bundleIdentifier": bundle,
@@ -951,23 +956,19 @@ static id KZMakeActivityItem(void) {
         [cCls alloc], sel_registerName("initWithContentData:staleDate:relevanceScore:"),
         contentData, nil, 0.0);
 
+    // 关键修正：content update 的 identifier 必须是 activity UUID，不是 bundle id
     Class uCls = NSClassFromString(@"ACActivityContentUpdate");
     id update = ((id (*)(id, SEL, id, id, NSUInteger, id))objc_msgSend)(
         [uCls alloc], sel_registerName("initWithIdentifier:descriptor:state:content:"),
-        bundle, descriptor, (NSUInteger)2, content);
+        identifier, descriptor, (NSUInteger)2, content);
 
-    // iOS 16.5 的 SBActivityItem 初始化签名（dump 出来的真实方法）
     Class iCls = NSClassFromString(@"SBActivityItem");
     id item = nil;
     SEL itemSel = NSSelectorFromString(@"initWithIdentifier:descriptor:relevanceScore:");
     if ([iCls instancesRespondToSelector:itemSel]) {
         item = ((id (*)(id, SEL, id, id, double))objc_msgSend)([iCls alloc], itemSel, identifier, descriptor, 0.0);
-    } else {
-        PLog(@"[ak] SBActivityItem 没有 initWithIdentifier:descriptor:relevanceScore:");
     }
-    PLog(@"[ak] 构造完成 item=%@ update=%@", item ? @"ok" : @"nil", update ? @"ok" : @"nil");
-    PLog(@"[ak] descriptor ivars:%@", KZAllIvars(descriptor));
-    PLog(@"[ak] item ivars:%@", KZAllIvars(item));
+    PLog(@"[ak] 构造完成 id=%@ item=%@", identifier, item ? @"ok" : @"nil");
     return item;
 }
 
