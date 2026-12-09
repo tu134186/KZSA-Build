@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.35"
+#define KZ_VER "5.36"
 
 #pragma mark - 日志
 
@@ -1191,6 +1191,53 @@ static void KZDumpActivityItems(void) {
     }
 }
 
+#pragma mark - 真实 item 的 descriptor（5.36）
+
+static void KZDumpRealItem(void) {
+    @try {
+        id mgr = ((id (*)(Class, SEL))objc_msgSend)(NSClassFromString(@"SBActivityManager"), sel_registerName("sharedInstance"));
+        if (!mgr) return;
+        Ivar iv = class_getInstanceVariable([mgr class], "_observers");
+        NSHashTable *obs = iv ? object_getIvar(mgr, iv) : nil;
+        for (id o in obs) {
+            NSDictionary *dict = nil;
+            Ivar d1 = class_getInstanceVariable([o class], "_activityItemsByActivityIdentifier");
+            if (d1) dict = object_getIvar(o, d1);
+            if (!dict) continue;
+            for (id key in dict) {
+                id item = dict[key];
+                KZOnce([@"item-" stringByAppendingString:[key description]],
+                       [NSString stringWithFormat:@"[it] item %@ ivars:%@", NSStringFromClass([item class]), KZIvars(item)]);
+                id desc = nil;
+                @try { desc = [item valueForKey:@"descriptor"]; } @catch (...) {}
+                if (!desc) {
+                    Ivar iv2 = class_getInstanceVariable([item class], "_descriptor");
+                    if (iv2) desc = object_getIvar(item, iv2);
+                }
+                KZOnce([@"desc-" stringByAppendingString:[key description]],
+                       [NSString stringWithFormat:@"[it] descriptor %@ ivars:%@",
+                        desc ? NSStringFromClass([desc class]) : @"nil",
+                        desc ? KZIvars(desc) : @"(nil)"]);
+                if (desc) {
+                    NSData *dd = nil;
+                    @try { dd = [desc valueForKey:@"descriptorData"]; } @catch (...) {}
+                    if (!dd) {
+                        Ivar iv3 = class_getInstanceVariable([desc class], "_descriptorData");
+                        if (iv3) dd = object_getIvar(desc, iv3);
+                    }
+                    if ([dd isKindOfClass:[NSData class]]) {
+                        id plist = [NSPropertyListSerialization propertyListWithData:dd options:0 format:nil error:nil];
+                        KZOnce([@"plist-" stringByAppendingString:[key description]],
+                               [NSString stringWithFormat:@"[it] descriptorData = %@", plist]);
+                    }
+                }
+            }
+        }
+    } @catch (NSException *e) {
+        PLog(@"[it] 异常 %@", e.reason);
+    }
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -1377,6 +1424,7 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
     for (int i = 1; i <= 3; i++) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             KZDumpActivityItems();
+            KZDumpRealItem();
         });
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
