@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.42"
+#define KZ_VER "5.43"
 
 #pragma mark - 日志
 
@@ -962,6 +962,7 @@ static id KZMakeActivityItem(void) {
         [uCls alloc], sel_registerName("initWithIdentifier:descriptor:state:content:"),
         identifier, descriptor, (NSUInteger)2, content);
 
+    (void)update;   // iOS 16.5 的 SBActivityItem 不用 contentUpdate
     Class iCls = NSClassFromString(@"SBActivityItem");
     id item = nil;
     SEL itemSel = NSSelectorFromString(@"initWithIdentifier:descriptor:relevanceScore:");
