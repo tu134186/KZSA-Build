@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.24"
+#define KZ_VER "5.25"
 
 #pragma mark - 日志
 
@@ -1078,6 +1078,36 @@ static void KZFindAPIs(void) {
     KZFindSelector(@"layoutSubviews");
 }
 
+#pragma mark - dump 完整方法列表（5.25）
+
+static void KZDumpMethodsFiltered(NSString *name) {
+    @try {
+        Class c = NSClassFromString(name);
+        if (!c) { PLog(@"[m] %@ 不存在", name); return; }
+        unsigned int n = 0;
+        Method *ms = class_copyMethodList(c, &n);
+        NSMutableString *out = [NSMutableString string];
+        for (unsigned int i = 0; i < n; i++) {
+            NSString *sel = NSStringFromSelector(method_getName(ms[i]));
+            if ([sel rangeOfString:@"Static"].location != NSNotFound
+                || [sel rangeOfString:@"Element"].location != NSNotFound
+                || [sel rangeOfString:@"add"].location != NSNotFound
+                || [sel rangeOfString:@"Add"].location != NSNotFound) {
+                [out appendFormat:@"\n  %@", sel];
+            }
+        }
+        free(ms);
+        PLog(@"[m] %@:%@", name, out.length ? out : @" (无匹配)");
+    } @catch (...) {}
+}
+
+static void KZDumpAllMethods(void) {
+    KZDumpMethodsFiltered(@"SBSystemApertureViewController");
+    KZDumpMethodsFiltered(@"SBSystemApertureController");
+    KZDumpMethodsFiltered(@"SAUISystemApertureManager");
+    KZDumpMethodsFiltered(@"SBSystemApertureContainerView");
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -1246,6 +1276,7 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         KZDumpActivityKit();
         KZFindAPIs();
+        KZDumpAllMethods();
         KZInstall();
         if (!gTimer || !gTimer.valid) {
             gTimer = [NSTimer scheduledTimerWithTimeInterval:0.12 repeats:YES block:^(NSTimer *t) {
