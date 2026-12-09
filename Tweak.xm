@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.27"
+#define KZ_VER "5.28"
 
 #pragma mark - 日志
 
@@ -1123,7 +1123,7 @@ static void kzCVLayout(id self, SEL _cmd) {
     @try {
         UIView *v = (UIView *)self;
         if (!KZViewHasEye(v, 0)) return;
-        CGFloat want = MAX(KZEyeSide() + KZEyeSideR() + 60.0, 190.0);
+        CGFloat want = MAX(KZEyeSide() * 2.0 + 60.0, 190.0);
         CGRect f = v.frame;
         if (f.size.width > 1.0 && fabs(f.size.width - want) > 2.0) {
             CGFloat before = f.size.width;
