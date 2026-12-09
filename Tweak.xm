@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.47"
+#define KZ_VER "5.48"
 
 #pragma mark - 日志
 
@@ -1134,16 +1134,26 @@ static BOOL KZViewHasEye(UIView *v, NSInteger depth) {
     return NO;
 }
 
-// 5.32：只观察，不改任何 frame（5.28/5.29 改 frame 导致暂停后布局损坏）
+// 5.48：只改 bounds 宽度（比 frame 温和，不动位置），目标是让胶囊变长
 static void (*origCVLayout)(id, SEL);
 static void kzCVLayout(id self, SEL _cmd) {
     @try { if (origCVLayout) origCVLayout(self, _cmd); } @catch (...) {}
     @try {
         UIView *v = (UIView *)self;
         if (!KZViewHasEye(v, 0)) return;
-        KZOnce(@"cvsee",
-               [NSString stringWithFormat:@"[cv] 含素材的容器 宽%.0f 高%.0f（只观察）",
-                CGRectGetWidth(v.bounds), CGRectGetHeight(v.bounds)]);
+        CGFloat want = 220.0;
+        CGRect b = v.bounds;
+        if (fabs(b.size.width - want) > 2.0) {
+            CGFloat old = b.size.width;
+            b.size.width = want;
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            v.bounds = b;
+            [CATransaction commit];
+            KZOnce(@"cvchange",
+                   [NSString stringWithFormat:@"[cv] bounds 宽 %.0f -> %.0f 类=%@",
+                    old, want, NSStringFromClass([v class])]);
+        }
     } @catch (...) {}
 }
 
