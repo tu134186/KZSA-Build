@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.34"
+#define KZ_VER "5.35"
 
 #pragma mark - 日志
 
@@ -1154,6 +1154,43 @@ static BOOL kzContentReady(id self, SEL _cmd, id item) {
     return r;
 }
 
+#pragma mark - 真实 activity 数据（5.35）
+
+static NSString *KZIvars(id obj) {
+    if (!obj) return @"(nil)";
+    NSMutableString *out = [NSMutableString string];
+    Class c = [obj class];
+    unsigned int n = 0;
+    Ivar *ivars = class_copyIvarList(c, &n);
+    for (unsigned int i = 0; i < n; i++) {
+        const char *nm = ivar_getName(ivars[i]);
+        const char *ty = ivar_getTypeEncoding(ivars[i]);
+        id val = nil;
+        @try { if (ty && ty[0] == '@') val = object_getIvar(obj, ivars[i]); } @catch (...) {}
+        if (val) [out appendFormat:@"\n  %s = %@", nm ? nm : "?", val];
+        else [out appendFormat:@"\n  %s = (%s)", nm ? nm : "?", ty ? ty : "?"];
+    }
+    free(ivars);
+    return out;
+}
+
+static void KZDumpActivityItems(void) {
+    @try {
+        id mgr = ((id (*)(Class, SEL))objc_msgSend)(NSClassFromString(@"SBActivityManager"), sel_registerName("sharedInstance"));
+        if (!mgr) { PLog(@"[ai] 没有 SBActivityManager"); return; }
+        Ivar iv = class_getInstanceVariable([mgr class], "_observers");
+        NSHashTable *obs = iv ? object_getIvar(mgr, iv) : nil;
+        NSMutableString *out = [NSMutableString string];
+        [out appendFormat:@" (观察者 %lu 个)", (unsigned long)obs.count];
+        for (id o in obs) {
+            [out appendFormat:@"\n== %@ ==%@", NSStringFromClass([o class]), KZIvars(o)];
+        }
+        PLog(@"[ai]%@", out);
+    } @catch (NSException *e) {
+        PLog(@"[ai] 异常 %@", e.reason);
+    }
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -1335,6 +1372,11 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
     for (int i = 1; i <= 5; i++) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             KZDumpRegisteredElements();
+        });
+    }
+    for (int i = 1; i <= 3; i++) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            KZDumpActivityItems();
         });
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
