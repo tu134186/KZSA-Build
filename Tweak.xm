@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.39"
+#define KZ_VER "5.40"
 
 #pragma mark - 日志
 
@@ -1206,7 +1206,8 @@ static void KZDumpRealItem(void) {
             for (id o in obs) {
                 [R appendFormat:@"== %@ ==\n%@\n", NSStringFromClass([o class]), KZIvars(o)];
                 NSDictionary *dict = nil;
-                Ivar d1 = class_getInstanceVariable([o class], "_activityItemsByActivityIdentifier");
+                Ivar d1 = class_getInstanceVariable([o class], "_activeItemByActivityIdentifier");
+                if (!d1) d1 = class_getInstanceVariable([o class], "_activityItemsByActivityIdentifier");
                 if (d1) dict = object_getIvar(o, d1);
                 [R appendFormat:@"dict=%lu\n", (unsigned long)dict.count];
                 for (id key in dict) {
