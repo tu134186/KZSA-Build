@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.28"
+#define KZ_VER "5.29"
 
 #pragma mark - 日志
 
@@ -707,7 +707,7 @@ static void KZTrack(UIView *v) {
 
 static void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
-    if (KZPrefBool(@"elementMode", YES)) return;   // 独立元素模式：不再借用录屏槽位
+    if (KZPrefBool(@"elementMode", NO)) return;   // 独立元素模式（默认关）：借用录屏槽位
     KZTrack(host);
     if (!KZPrefBool(@"enabled", YES)) return;
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
