@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.36"
+#define KZ_VER "5.37"
 
 #pragma mark - 日志
 
@@ -1195,6 +1195,7 @@ static void KZDumpActivityItems(void) {
 
 static void KZDumpRealItem(void) {
     @try {
+        if (gDump) [gDump setString:@""];   // 清空旧日志，防止 60000 字符上限把关键内容挤掉
         id mgr = ((id (*)(Class, SEL))objc_msgSend)(NSClassFromString(@"SBActivityManager"), sel_registerName("sharedInstance"));
         if (!mgr) return;
         Ivar iv = class_getInstanceVariable([mgr class], "_observers");
