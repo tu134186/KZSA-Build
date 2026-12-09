@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.48"
+#define KZ_VER "5.49"
 
 #pragma mark - 日志
 
@@ -1143,6 +1143,7 @@ static void kzCVLayout(id self, SEL _cmd) {
         if (!KZViewHasEye(v, 0)) return;
         CGFloat want = 220.0;
         CGRect b = v.bounds;
+        if (b.size.width < 100 || b.size.width > 400) return;
         if (fabs(b.size.width - want) > 2.0) {
             CGFloat old = b.size.width;
             b.size.width = want;
