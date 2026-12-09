@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.32"
+#define KZ_VER "5.33"
 
 #pragma mark - 日志
 
@@ -1128,6 +1128,30 @@ static void kzCVLayout(id self, SEL _cmd) {
                [NSString stringWithFormat:@"[cv] 含素材的容器 宽%.0f 高%.0f（只观察）",
                 CGRectGetWidth(v.bounds), CGRectGetHeight(v.bounds)]);
     } @catch (...) {}
+}
+
+#pragma mark - 活动门槛诊断（5.31）
+
+static BOOL (*origShouldHandle)(id, SEL, id);
+static BOOL kzShouldHandle(id self, SEL _cmd, id item) {
+    BOOL r = NO;
+    @try { r = origShouldHandle ? origShouldHandle(self, _cmd, item) : NO; } @catch (...) {}
+    PLog(@"[ak] _shouldHandleActivityItem = %d", (int)r);
+    return r;
+}
+
+static void (*origBlocked)(id, SEL, id);
+static void kzBlocked(id self, SEL _cmd, id item) {
+    @try { PLog(@"[ak] activityWasBlockedForItem 被调用"); } @catch (...) {}
+    @try { if (origBlocked) origBlocked(self, _cmd, item); } @catch (...) {}
+}
+
+static BOOL (*origContentReady)(id, SEL, id);
+static BOOL kzContentReady(id self, SEL _cmd, id item) {
+    BOOL r = NO;
+    @try { r = origContentReady ? origContentReady(self, _cmd, item) : NO; } @catch (...) {}
+    PLog(@"[ak] _isContentReadyForAlert = %d", (int)r);
+    return r;
 }
 
 static BOOL gHooked = NO;
