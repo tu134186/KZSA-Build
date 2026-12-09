@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.22"
+#define KZ_VER "5.23"
 
 #pragma mark - 日志
 
@@ -1045,6 +1045,34 @@ static void KZDumpRegisteredElements(void) {
     }
 }
 
+#pragma mark - 定位方法所属类（5.23）
+
+static void KZFindSelector(NSString *selName) {
+    @try {
+        SEL sel = NSSelectorFromString(selName);
+        int count = objc_getClassList(NULL, 0);
+        if (count <= 0) return;
+        Class *classes = (Class *)malloc(sizeof(Class) * count);
+        objc_getClassList(classes, count);
+        NSMutableString *out = [NSMutableString string];
+        for (int i = 0; i < count; i++) {
+            Class c = classes[i];
+            if ([c instancesRespondToSelector:sel]) {
+                [out appendFormat:@" %@", NSStringFromClass(c)];
+            }
+        }
+        free(classes);
+        PLog(@"[find] %@ 属于:%@", selName, out.length ? out : @" (没有类实现)");
+    } @catch (...) {}
+}
+
+static void KZFindAPIs(void) {
+    KZFindSelector(@"addStaticElement:");
+    KZFindSelector(@"_addStaticElement:");
+    KZFindSelector(@"addElement:");
+    KZFindSelector(@"layoutSubviews");
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -1212,6 +1240,7 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         KZDumpActivityKit();
+        KZFindAPIs();
         KZInstall();
         if (!gTimer || !gTimer.valid) {
             gTimer = [NSTimer scheduledTimerWithTimeInterval:0.12 repeats:YES block:^(NSTimer *t) {
