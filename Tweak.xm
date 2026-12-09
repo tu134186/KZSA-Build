@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.40"
+#define KZ_VER "5.41"
 
 #pragma mark - 日志
 
@@ -1238,6 +1238,30 @@ static void KZDumpRealItem(void) {
     CFPreferencesAppSynchronize(CFSTR(KZ_DOMAIN));
 }
 
+#pragma mark - 实时抓取（5.41）
+
+static BOOL gItemDumped = NO;
+
+static void KZMaybeDumpItem(void) {
+    if (gItemDumped) return;
+    @try {
+        id mgr = ((id (*)(Class, SEL))objc_msgSend)(NSClassFromString(@"SBActivityManager"), sel_registerName("sharedInstance"));
+        if (!mgr) return;
+        Ivar iv = class_getInstanceVariable([mgr class], "_observers");
+        NSHashTable *obs = iv ? object_getIvar(mgr, iv) : nil;
+        for (id o in obs) {
+            Ivar d1 = class_getInstanceVariable([o class], "_activeItemByActivityIdentifier");
+            if (!d1) d1 = class_getInstanceVariable([o class], "_activityItemsByActivityIdentifier");
+            NSDictionary *dict = d1 ? object_getIvar(o, d1) : nil;
+            if (dict.count > 0) {
+                gItemDumped = YES;
+                KZDumpRealItem();
+                return;
+            }
+        }
+    } @catch (...) {}
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
@@ -1324,6 +1348,7 @@ static void KZTick(void) {
         if (KZRecordingActive()) KZScanAccessories();
     }
 
+    KZMaybeDumpItem();
     BOOL active = KZRecordingActive();
     double now = CACurrentMediaTime();
     // 5.01：注册路线在真机上必崩（系统要求真实 SBSystemApertureSceneElement），先彻底关掉
