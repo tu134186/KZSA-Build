@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.49"
+#define KZ_VER "5.50"
 
 #pragma mark - 日志
 
@@ -1136,6 +1136,24 @@ static BOOL KZViewHasEye(UIView *v, NSInteger depth) {
 
 // 5.48：只改 bounds 宽度（比 frame 温和，不动位置），目标是让胶囊变长
 static void (*origCVLayout)(id, SEL);
+// 5.50: hook container setFrame to widen
+static void (*origCVSetFrame)(id, SEL, CGRect);
+static void kzCVSetFrame(id self, SEL _cmd, CGRect f) {
+    @try {
+        UIView *v = (UIView *)self;
+        if (f.size.width > 100.0 && f.size.width < 300.0 && KZViewHasEye(v, 0)) {
+            CGFloat want = 220.0;
+            if (f.size.width < want - 2.0) {
+                CGFloat cx = CGRectGetMidX(f);
+                f.origin.x = cx - want / 2.0;
+                f.size.width = want;
+                KZOnce(@"cvf", @"[cv] setFrame wide");
+            }
+        }
+    } @catch (...) {}
+    if (origCVSetFrame) origCVSetFrame(self, _cmd, f);
+}
+
 static void kzCVLayout(id self, SEL _cmd) {
     @try { if (origCVLayout) origCVLayout(self, _cmd); } @catch (...) {}
     @try {
@@ -1310,6 +1328,11 @@ static void KZInstall(void) {
         SEL lv = NSSelectorFromString(@"layoutSubviews");
         if ([cvCls instancesRespondToSelector:lv]) {
             MSHookMessageEx(cvCls, lv, (IMP)kzCVLayout, (IMP *)&origCVLayout);
+            SEL sf2 = NSSelectorFromString(@"setFrame:");
+            if ([cvCls instancesRespondToSelector:sf2]) {
+                MSHookMessageEx(cvCls, sf2, (IMP)kzCVSetFrame, (IMP *)&origCVSetFrame);
+                PLog(@"[hook] 容器 setFrame 已接");
+            }
             n++;
             PLog(@"[cv] layoutSubviews 已接");
         }
