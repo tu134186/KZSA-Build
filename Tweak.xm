@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.37"
+#define KZ_VER "5.38"
 
 #pragma mark - 日志
 
@@ -1208,7 +1208,7 @@ static void KZDumpRealItem(void) {
             for (id key in dict) {
                 id item = dict[key];
                 KZOnce([@"item-" stringByAppendingString:[key description]],
-                       [NSString stringWithFormat:@"[it] item %@ ivars:%@", NSStringFromClass([item class]), KZIvars(item)]);
+                       [NSString stringWithFormat:@"IT:item %@ ivars:%@", NSStringFromClass([item class]), KZIvars(item)]);
                 id desc = nil;
                 @try { desc = [item valueForKey:@"descriptor"]; } @catch (...) {}
                 if (!desc) {
@@ -1216,7 +1216,7 @@ static void KZDumpRealItem(void) {
                     if (iv2) desc = object_getIvar(item, iv2);
                 }
                 KZOnce([@"desc-" stringByAppendingString:[key description]],
-                       [NSString stringWithFormat:@"[it] descriptor %@ ivars:%@",
+                       [NSString stringWithFormat:@"IT:descriptor %@ ivars:%@",
                         desc ? NSStringFromClass([desc class]) : @"nil",
                         desc ? KZIvars(desc) : @"(nil)"]);
                 if (desc) {
@@ -1229,13 +1229,13 @@ static void KZDumpRealItem(void) {
                     if ([dd isKindOfClass:[NSData class]]) {
                         id plist = [NSPropertyListSerialization propertyListWithData:dd options:0 format:nil error:nil];
                         KZOnce([@"plist-" stringByAppendingString:[key description]],
-                               [NSString stringWithFormat:@"[it] descriptorData = %@", plist]);
+                               [NSString stringWithFormat:@"IT:descriptorData = %@", plist]);
                     }
                 }
             }
         }
     } @catch (NSException *e) {
-        PLog(@"[it] 异常 %@", e.reason);
+        PLog(@"IT:异常 %@", e.reason);
     }
 }
 
@@ -1433,6 +1433,7 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
         KZFindAPIs();
         KZDumpAllMethods();
         KZInstall();
+        KZDumpRealItem();
         if (!gTimer || !gTimer.valid) {
             gTimer = [NSTimer scheduledTimerWithTimeInterval:0.12 repeats:YES block:^(NSTimer *t) {
                 @try { KZTick(); } @catch (NSException *e) { PLog(@"[tick] %@", e.reason); }
