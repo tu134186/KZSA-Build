@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.30"
+#define KZ_VER "5.31"
 
 #pragma mark - 日志
 
@@ -1162,12 +1162,45 @@ static void KZDumpForeign(void) {
     KZDumpForeignClass(@"IOS16DAOActiveAlbumView");
 }
 
+#pragma mark - 活动门槛诊断（5.31）
+
+static BOOL (*origShouldHandle)(id, SEL, id);
+static BOOL kzShouldHandle(id self, SEL _cmd, id item) {
+    BOOL r = NO;
+    @try { r = origShouldHandle ? origShouldHandle(self, _cmd, item) : NO; } @catch (...) {}
+    PLog(@"[ak] _shouldHandleActivityItem = %d", (int)r);
+    return r;
+}
+
+static void (*origBlocked)(id, SEL, id);
+static void kzBlocked(id self, SEL _cmd, id item) {
+    @try { PLog(@"[ak] activityWasBlockedForItem 被调用"); } @catch (...) {}
+    @try { if (origBlocked) origBlocked(self, _cmd, item); } @catch (...) {}
+}
+
+static BOOL (*origContentReady)(id, SEL, id);
+static BOOL kzContentReady(id self, SEL _cmd, id item) {
+    BOOL r = NO;
+    @try { r = origContentReady ? origContentReady(self, _cmd, item) : NO; } @catch (...) {}
+    PLog(@"[ak] _isContentReadyForAlert = %d", (int)r);
+    return r;
+}
+
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gHooked) return;
     Class c = NSClassFromString(@"SBSystemApertureSceneElement");
     if (!c) { KZOnce(@"noclass", @"[hook] 找不到 SBSystemApertureSceneElement"); return; }
     int n = 0;
+    Class akObs = NSClassFromString(@"SBActivitySystemApertureElementObserver");
+    if (akObs) {
+        SEL sh = NSSelectorFromString(@"_shouldHandleActivityItem:");
+        if ([akObs instancesRespondToSelector:sh]) { MSHookMessageEx(akObs, sh, (IMP)kzShouldHandle, (IMP *)&origShouldHandle); n++; PLog(@"[ak] _shouldHandle 已接"); }
+        SEL bl = NSSelectorFromString(@"activityWasBlockedForItem:");
+        if ([akObs instancesRespondToSelector:bl]) { MSHookMessageEx(akObs, bl, (IMP)kzBlocked, (IMP *)&origBlocked); n++; PLog(@"[ak] activityWasBlocked 已接"); }
+        SEL cr = NSSelectorFromString(@"_isContentReadyForAlert:");
+        if ([akObs instancesRespondToSelector:cr]) { MSHookMessageEx(akObs, cr, (IMP)kzContentReady, (IMP *)&origContentReady); n++; PLog(@"[ak] contentReady 已接"); }
+    }
     Class cvCls = NSClassFromString(@"SBSystemApertureContainerView");
     if (cvCls) {
         SEL lv = NSSelectorFromString(@"layoutSubviews");
