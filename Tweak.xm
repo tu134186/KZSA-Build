@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.23"
+#define KZ_VER "5.24"
 
 #pragma mark - 日志
 
@@ -1050,19 +1050,24 @@ static void KZDumpRegisteredElements(void) {
 static void KZFindSelector(NSString *selName) {
     @try {
         SEL sel = NSSelectorFromString(selName);
-        int count = objc_getClassList(NULL, 0);
-        if (count <= 0) return;
-        Class *classes = (Class *)malloc(sizeof(Class) * count);
-        objc_getClassList(classes, count);
+        NSArray *names = @[
+            @"SBSystemApertureViewController",
+            @"SBSystemApertureController",
+            @"SAUISystemApertureManager",
+            @"SBSystemApertureContainerView",
+            @"_SBSystemApertureContainerView",
+            @"_SBSystemApertureContainerViewContentView",
+            @"SAUIElementView",
+            @"SBSystemApertureSceneElement",
+            @"SBSystemApertureSceneElementAccessoryView"
+        ];
         NSMutableString *out = [NSMutableString string];
-        for (int i = 0; i < count; i++) {
-            Class c = classes[i];
-            if ([c instancesRespondToSelector:sel]) {
-                [out appendFormat:@" %@", NSStringFromClass(c)];
-            }
+        for (NSString *n in names) {
+            Class c = NSClassFromString(n);
+            if (!c) continue;
+            if ([c instancesRespondToSelector:sel]) [out appendFormat:@" %@", n];
         }
-        free(classes);
-        PLog(@"[find] %@ 属于:%@", selName, out.length ? out : @" (没有类实现)");
+        PLog(@"[find] %@ 属于:%@", selName, out.length ? out : @" (候选类里没有)");
     } @catch (...) {}
 }
 
