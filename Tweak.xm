@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.33"
+#define KZ_VER "5.34"
 
 #pragma mark - 日志
 
@@ -1338,7 +1338,6 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
         });
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        KZDumpForeign();
         KZDumpActivityKit();
         KZFindAPIs();
         KZDumpAllMethods();
