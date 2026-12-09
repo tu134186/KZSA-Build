@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.26"
+#define KZ_VER "5.27"
 
 #pragma mark - 日志
 
@@ -1110,29 +1110,32 @@ static void KZDumpAllMethods(void) {
 
 #pragma mark - 容器归属诊断（5.26）
 
+static BOOL KZViewHasEye(UIView *v, NSInteger depth) {
+    if (!v || depth > 10) return NO;
+    if (v.tag == KZ_EYE_TAG) return YES;
+    for (UIView *s in v.subviews) if (KZViewHasEye(s, depth + 1)) return YES;
+    return NO;
+}
+
 static void (*origCVLayout)(id, SEL);
 static void kzCVLayout(id self, SEL _cmd) {
     @try { if (origCVLayout) origCVLayout(self, _cmd); } @catch (...) {}
     @try {
         UIView *v = (UIView *)self;
-        id evc = nil;
-        Ivar iv = class_getInstanceVariable([v class], "_elementViewController");
-        if (iv) evc = object_getIvar(v, iv);
-        if (!evc) { @try { evc = [v valueForKey:@"elementViewController"]; } @catch (...) {} }
-        NSString *ident = nil;
-        @try {
-            id el = [evc valueForKey:@"element"];
-            if (!el) {
-                Ivar iv2 = class_getInstanceVariable([evc class], "_element");
-                if (iv2) el = object_getIvar(evc, iv2);
-            }
-            ident = [el valueForKey:@"elementIdentifier"];
-        } @catch (...) {}
-        CGFloat w = CGRectGetWidth(v.bounds);
-        KZOnce([NSString stringWithFormat:@"cv-%@-%.0f", ident ?: @"?", w],
-               [NSString stringWithFormat:@"[cv] 宽%.0f 高%.0f evc=%@ 元素=%@",
-                w, CGRectGetHeight(v.bounds),
-                evc ? NSStringFromClass([evc class]) : @"nil", ident ?: @"?"]);
+        if (!KZViewHasEye(v, 0)) return;
+        CGFloat want = MAX(KZEyeSide() + KZEyeSideR() + 60.0, 190.0);
+        CGRect f = v.frame;
+        if (f.size.width > 1.0 && fabs(f.size.width - want) > 2.0) {
+            CGFloat before = f.size.width;
+            f.origin.x = CGRectGetMidX(f) - want / 2.0;
+            f.size.width = want;
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            v.frame = f;
+            [CATransaction commit];
+            KZOnce([NSString stringWithFormat:@"cvset-%.0f", want],
+                   [NSString stringWithFormat:@"[cv] 含素材，宽 %.0f -> %.0f", before, want]);
+        }
     } @catch (...) {}
 }
 
