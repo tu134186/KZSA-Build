@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.44"
+#define KZ_VER "5.45"
 
 #pragma mark - 日志
 
@@ -883,7 +883,7 @@ static id KZMakeActivityItem(void) {
     //   _platterTargetBundleIdentifier = com.apple.ClockAngel
     //   attributesType.attributesType = TimerActivityAttributes
     NSString *identifier = [[NSUUID UUID] UUIDString];
-    NSString *bundle = @"com.apple.ClockAngel";
+    NSString *bundle = @"com.minis.kzsa.app.widget";
     NSDate *date = [NSDate date];
 
     NSData *attributesData = [NSJSONSerialization dataWithJSONObject:@{@"kzsa": @"1"} options:0 error:nil];
