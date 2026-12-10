@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.70"
+#define KZ_VER "5.71"
 
 #pragma mark - 日志
 
@@ -1338,6 +1338,7 @@ static void KZInstall(void) {
         SEL vdl2 = NSSelectorFromString(@"viewDidLayoutSubviews");
         if ([avc instancesRespondToSelector:vdl2]) { MSHookMessageEx(avc, vdl2, (IMP)kzElLayout, (IMP *)&origElLayout); n++; PLog(@"[el] viewDidLayoutSubviews 已接"); }
     } else { PLog(@"[el] 找不到 SBSystemApertureViewController"); }
+    Class c = NSClassFromString(@"SBSystemApertureSceneElement");
     SEL s1 = NSSelectorFromString(@"leadingView");
     SEL s2 = NSSelectorFromString(@"expandedLeadingView");
     SEL s3 = NSSelectorFromString(@"minimalView");
