@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.63"
+#define KZ_VER "5.64"
 
 #pragma mark - 日志
 
@@ -786,10 +786,11 @@ static void KZInjectInto(UIView *host, NSString *slot) {
                 pf.origin.x = CGRectGetMidX(pf) - 95.0;
                 pf.size.width = 190.0;
                 pill.frame = pf;
+                [pill.layer removeAllAnimations];
                 PLog(@"[cv] 注入后直接改宽");
             }
         }
-        if (isNew) { [pill setFrame:pill.frame]; }
+
     }
 }
 
