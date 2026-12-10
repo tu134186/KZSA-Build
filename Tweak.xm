@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.72"
+#define KZ_VER "5.73"
 
 #pragma mark - 日志
 
@@ -1312,6 +1312,11 @@ static void KZInstall(void) {
     static BOOL gLogCleared = NO;
     if (!gLogCleared) { gLogCleared = YES; if (gDump) [gDump setString:@""]; }
     PLog(@"[boot] loaded v%s", KZ_VER);
+    // 防重入：KZTick 每 0.12s 调一次 KZInstall，没有这个守卫会把同一方法反复 hook，
+    // 造成无限递归 -> 内核 panic -> 无限重启（5.70-5.72 的黑屏重启就是它）
+    static BOOL gInstalled = NO;
+    if (gInstalled) return;
+    gInstalled = YES;
     int n = 0;
     Class akObs = NSClassFromString(@"SBActivitySystemApertureElementObserver");
     if (akObs) {
