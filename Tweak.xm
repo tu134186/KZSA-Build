@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.65"
+#define KZ_VER "5.66"
 
 #pragma mark - 日志
 
@@ -877,7 +877,7 @@ static void KZDumpMethods(NSString *name) {
     PLog(@"[ak] %@ 的相关方法:%@", name, out.length ? out : @" (无)");
 }
 
-static void KZDumpActivityKit(void) {
+__attribute__((unused)) static void KZDumpActivityKit(void) {
     KZDumpMethods(@"SBActivityItem");
     KZDumpMethods(@"ACActivityContentUpdate");
     KZDumpMethods(@"SBActivitySystemApertureElementObserver");
@@ -1225,7 +1225,7 @@ static NSString *KZIvars(id obj) {
     return out;
 }
 
-static void KZDumpActivityItems(void) {
+__attribute__((unused)) static void KZDumpActivityItems(void) {
     @try {
         id mgr = ((id (*)(Class, SEL))objc_msgSend)(NSClassFromString(@"SBActivityManager"), sel_registerName("sharedInstance"));
         if (!mgr) { PLog(@"[ai] 没有 SBActivityManager"); return; }
@@ -1244,7 +1244,7 @@ static void KZDumpActivityItems(void) {
 
 #pragma mark - 真实 item 的 descriptor（5.36）
 
-static void KZDumpRealItem(void) {
+__attribute__((unused)) static void KZDumpRealItem(void) {
     NSMutableString *R = [NSMutableString string];
     @try {
         [R appendFormat:@"ver=%@\n", [NSString stringWithUTF8String:KZ_VER]];
