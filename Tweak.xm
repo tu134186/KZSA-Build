@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.51"
+#define KZ_VER "5.52"
 
 #pragma mark - 日志
 
@@ -334,14 +334,6 @@ static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
     if (!eye || !host) return;
     CGRect b = host.bounds;
     CGFloat side = KZEyeSide();
-    // 槽位（挖孔两侧的可视区）只有 22pt 左右，素材超出就会被裁成缺角，
-    // 这里让素材自动缩到槽位以内，宁可小一点也不能缺角。
-    CGFloat slotW = CGRectGetWidth(b);
-    CGFloat slotH = CGRectGetHeight(b);
-    if (slotW > 4 && slotH > 4) {
-        CGFloat fit = MIN(slotW, slotH);
-        if (side > fit) side = fit;
-    }
     double offx = KZPrefNum(@"offX", 0.0);
     double offy = KZPrefNum(@"offY", 0.0);
 
