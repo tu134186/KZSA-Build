@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.61"
+#define KZ_VER "5.62"
 
 #pragma mark - 日志
 
@@ -764,10 +764,14 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     if (pill) {
         if (!gLeadingPills) gLeadingPills = [NSHashTable weakObjectsHashTable];
         [gLeadingPills addObject:pill];
-        if (isNew) {
-            [pill setNeedsLayout];
-            [pill layoutIfNeeded];
-            PLog(@"[cv] 注入后主动触发布局");
+                if (isNew) {
+            CGRect pf = pill.frame;
+            if (pf.size.width > 100.0 && pf.size.width < 188.0) {
+                pf.origin.x = CGRectGetMidX(pf) - 95.0;
+                pf.size.width = 190.0;
+                pill.frame = pf;
+                PLog(@"[cv] 注入后直接改宽");
+            }
         }
         if (isNew) { [pill setFrame:pill.frame]; }
     }
