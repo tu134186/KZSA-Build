@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.68"
+#define KZ_VER "5.69"
 
 #pragma mark - 日志
 
@@ -330,7 +330,7 @@ static KZEyeDot *KZMakeEye(CGFloat side) {
 }
 
 // 只动眼睛，不动宿主、不改系统子视图
-static void KZDumpLayerChain(UIView *v, NSString *tag) {
+__attribute__((unused)) static void KZDumpLayerChain(UIView *v, NSString *tag) {
     NSMutableString *out = [NSMutableString string];
     UIView *cur = v;
     int d = 0;
