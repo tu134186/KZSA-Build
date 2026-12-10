@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.69"
+#define KZ_VER "5.70"
 
 #pragma mark - 日志
 
@@ -1308,14 +1308,10 @@ static void KZMaybeDumpItem(void) {
     } @catch (...) {}
 }
 
-static BOOL gHooked = NO;
 static void KZInstall(void) {
     static BOOL gLogCleared = NO;
     if (!gLogCleared) { gLogCleared = YES; if (gDump) [gDump setString:@""]; }
     PLog(@"[boot] loaded v%s", KZ_VER);
-    if (gHooked) return;
-    Class c = NSClassFromString(@"SBSystemApertureSceneElement");
-    if (!c) { KZOnce(@"noclass", @"[hook] 找不到 SBSystemApertureSceneElement"); return; }
     int n = 0;
     Class akObs = NSClassFromString(@"SBActivitySystemApertureElementObserver");
     if (akObs) {
@@ -1352,7 +1348,7 @@ static void KZInstall(void) {
     if ([c instancesRespondToSelector:s3]) { MSHookMessageEx(c, s3, (IMP)kzMinimal, (IMP *)&origMinimal); n++; }
     if ([c instancesRespondToSelector:s4]) { MSHookMessageEx(c, s4, (IMP)kzPref, (IMP *)&origPref); n++; }
     if ([c instancesRespondToSelector:s5]) { MSHookMessageEx(c, s5, (IMP)kzMax, (IMP *)&origMax); n++; }
-    if (n) { gHooked = YES; PLog(@"[hook] hook 了 %d 个方法", n); }
+    if (n) { PLog(@"[hook] hook 了 %d 个方法", n); }
 }
 
 #pragma mark - 保活 / 清理
