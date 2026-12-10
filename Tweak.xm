@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.53"
+#define KZ_VER "5.54"
 
 #pragma mark - 日志
 
@@ -698,6 +698,20 @@ static NSInteger KZScanAccessories(void) {
                 if (s.tag == KZ_EYE_TAG) [s removeFromSuperview];
             }
             continue;
+        }
+        // 5.54：倒计时期间就先把胶囊撑开，等素材出来时宽度已经够，不会缺角
+        if (pill) {
+            CGFloat want = 190.0;
+            CGRect pf = pill.frame;
+            if (pf.size.width > 100.0 && pf.size.width < want - 2.0) {
+                CGFloat cx = CGRectGetMidX(pf);
+                pf.origin.x = cx - want / 2.0;
+                pf.size.width = want;
+                [UIView animateWithDuration:0.25 animations:^{
+                    pill.frame = pf;
+                }];
+                KZOnce(@"earlywiden", @"[cv] 提前撑开胶囊");
+            }
         }
         KZInjectInto(host, @"scan");
         if (pill && !alreadyHasEye) [gLeadingPills addObject:pill];
