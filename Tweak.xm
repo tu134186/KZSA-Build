@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.52"
+#define KZ_VER "5.53"
 
 #pragma mark - 日志
 
@@ -1137,7 +1137,7 @@ static void kzCVSetFrame(id self, SEL _cmd, CGRect f) {
     @try {
         UIView *v = (UIView *)self;
         if (f.size.width > 100.0 && f.size.width < 300.0 && KZViewHasEye(v, 0)) {
-            CGFloat want = 220.0;
+            CGFloat want = 190.0;
             if (f.size.width < want - 2.0) {
                 CGFloat cx = CGRectGetMidX(f);
                 f.origin.x = cx - want / 2.0;
@@ -1151,24 +1151,6 @@ static void kzCVSetFrame(id self, SEL _cmd, CGRect f) {
 
 static void kzCVLayout(id self, SEL _cmd) {
     @try { if (origCVLayout) origCVLayout(self, _cmd); } @catch (...) {}
-    @try {
-        UIView *v = (UIView *)self;
-        if (!KZViewHasEye(v, 0)) return;
-        CGFloat want = 220.0;
-        CGRect b = v.bounds;
-        if (b.size.width < 100 || b.size.width > 400) return;
-        if (fabs(b.size.width - want) > 2.0) {
-            CGFloat old = b.size.width;
-            b.size.width = want;
-            [CATransaction begin];
-            [CATransaction setDisableActions:YES];
-            v.bounds = b;
-            [CATransaction commit];
-            KZOnce(@"cvchange",
-                   [NSString stringWithFormat:@"[cv] bounds 宽 %.0f -> %.0f 类=%@",
-                    old, want, NSStringFromClass([v class])]);
-        }
-    } @catch (...) {}
 }
 
 #pragma mark - 活动门槛诊断（5.31）
