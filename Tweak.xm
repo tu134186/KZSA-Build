@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.66"
+#define KZ_VER "5.67"
 
 #pragma mark - 日志
 
@@ -776,19 +776,16 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     if (pill) {
         if (!gLeadingPills) gLeadingPills = [NSHashTable weakObjectsHashTable];
         [gLeadingPills addObject:pill];
-                if (isNew) {
-            CGRect pf = pill.frame;
-            KZDumpLayerChain(pill, @"t0");
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                KZDumpLayerChain(pill, @"t2");
-            });
-            if (pf.size.width > 100.0 && pf.size.width < 188.0) {
-                pf.origin.x = CGRectGetMidX(pf) - 95.0;
-                pf.size.width = 190.0;
-                pill.frame = pf;
-                [pill.layer removeAllAnimations];
-                PLog(@"[cv] 注入后直接改宽");
-            }
+        CGRect pf = pill.frame;
+        if (pf.size.width > 100.0 && pf.size.width < 188.0) {
+            pf.origin.x = CGRectGetMidX(pf) - 95.0;
+            pf.size.width = 190.0;
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            pill.frame = pf;
+            [CATransaction commit];
+            [pill.layer removeAllAnimations];
+            KZOnce(@"cvwide", @"[cv] 持续压制改宽 190");
         }
 
     }
