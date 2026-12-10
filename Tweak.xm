@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.56"
+#define KZ_VER "5.57"
 
 #pragma mark - 日志
 
@@ -1167,6 +1167,14 @@ static void kzCVLayout(id self, SEL _cmd) {
     @try { if (origCVLayout) origCVLayout(self, _cmd); } @catch (...) {}
     @try {
         UIView *v = (UIView *)self;
+        CGFloat w = CGRectGetWidth(v.bounds);
+        if (w > 100.0) {
+            KZOnce([NSString stringWithFormat:@"w-%.0f", w],
+                   [NSString stringWithFormat:@"[cv] 容器宽 %.0f eye=%d", w, KZViewHasEye(v, 0) ? 1 : 0]);
+        }
+    } @catch (...) {}
+    @try {
+        UIView *v = (UIView *)self;
         if (KZViewHasEye(v, 0)) {
             CGRect f = v.frame;
             if (f.size.width > 100.0 && f.size.width < 188.0) {
@@ -1314,6 +1322,7 @@ static void KZMaybeDumpItem(void) {
 static BOOL gHooked = NO;
 static void KZInstall(void) {
     if (gDump) [gDump setString:@""];
+    PLog(@"[boot] loaded v%s", KZ_VER);
     if (gHooked) return;
     Class c = NSClassFromString(@"SBSystemApertureSceneElement");
     if (!c) { KZOnce(@"noclass", @"[hook] 找不到 SBSystemApertureSceneElement"); return; }
