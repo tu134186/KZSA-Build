@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.55"
+#define KZ_VER "5.56"
 
 #pragma mark - 日志
 
@@ -1313,6 +1313,7 @@ static void KZMaybeDumpItem(void) {
 
 static BOOL gHooked = NO;
 static void KZInstall(void) {
+    if (gDump) [gDump setString:@""];
     if (gHooked) return;
     Class c = NSClassFromString(@"SBSystemApertureSceneElement");
     if (!c) { KZOnce(@"noclass", @"[hook] 找不到 SBSystemApertureSceneElement"); return; }
