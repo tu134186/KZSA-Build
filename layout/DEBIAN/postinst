@@ -1,0 +1,40 @@
+#!/bin/sh
+# 绝不删除任何 dylib：roothide 下 /usr/lib/TweakInject 等目录是符号链接，
+# rm "$d/KZSA.dylib" 会删掉主目录里的真身（1.54 就是因此把插件删废了）。
+DL=/Library/MobileSubstrate/DynamicLibraries
+PATCH=/usr/lib/DynamicPatches/AutoPatches.dylib
+
+echo "[kzsa] 安装后处理开始"
+echo "[kzsa] dylib: $(ls -l $DL/KZSA.dylib 2>&1)"
+echo "[kzsa] patch: $(ls -l $PATCH 2>&1)"
+
+# 无条件建标记（不加任何 -d/-e 判断，避免 dpkg 环境下判断失败静默跳过）
+ln -sf "$PATCH" "$DL/KZSA.dylib.roothidepatch"
+echo "[kzsa] marker: $(ls -l $DL/KZSA.dylib.roothidepatch 2>&1)"
+
+chown mobile:wheel "$DL/KZSA.dylib" 2>/dev/null
+chmod 644 "$DL/KZSA.dylib" 2>/dev/null
+
+mkdir -p /var/jb/usr/bin 2>/dev/null
+cat > /var/jb/usr/bin/kzsa-check <<'CHK'
+#!/bin/sh
+echo "== KZSA 诊断 =="
+echo "-- 主目录 --"
+for d in /Library/MobileSubstrate/DynamicLibraries /var/jb/Library/MobileSubstrate/DynamicLibraries; do
+  [ -e "$d/KZSA.dylib" ] && ls -l "$d/KZSA.dylib"
+done
+echo "-- 主 dylib 内嵌版本 --"
+for d in /Library/MobileSubstrate/DynamicLibraries /var/jb/Library/MobileSubstrate/DynamicLibraries; do
+  [ -e "$d/KZSA.dylib" ] && grep -a -o 'ctor v[0-9.]*' "$d/KZSA.dylib" | tail -1
+done
+echo "-- 目录结构（是否为符号链接） --"
+ls -ld /usr/lib/TweakInject /Library/TweakInject 2>/dev/null
+echo "-- roothidepatch 标记 --"
+ls -l /Library/MobileSubstrate/DynamicLibraries/KZSA.dylib.roothidepatch 2>/dev/null || echo "缺失"
+echo "-- 运行的版本(ver) --"
+plutil -extract ver raw -o - /var/mobile/Library/Preferences/com.minis.kzprobe.plist 2>/dev/null || echo "未写入"
+echo "-- 安装版本 --"
+dpkg -s com.minis.kzsa 2>/dev/null | grep -E '^Version|^Status'
+CHK
+chmod 755 /var/jb/usr/bin/kzsa-check 2>/dev/null
+exit 0
