@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.54"
+#define KZ_VER "5.55"
 
 #pragma mark - 日志
 
@@ -1165,6 +1165,18 @@ static void kzCVSetFrame(id self, SEL _cmd, CGRect f) {
 
 static void kzCVLayout(id self, SEL _cmd) {
     @try { if (origCVLayout) origCVLayout(self, _cmd); } @catch (...) {}
+    @try {
+        UIView *v = (UIView *)self;
+        if (KZViewHasEye(v, 0)) {
+            CGRect f = v.frame;
+            if (f.size.width > 100.0 && f.size.width < 188.0) {
+                f.origin.x = CGRectGetMidX(f) - 95.0;
+                f.size.width = 190.0;
+                v.frame = f;
+                KZOnce(@"cvw", @"[cv] layoutSubviews 内改宽 190");
+            }
+        }
+    } @catch (...) {}
 }
 
 #pragma mark - 活动门槛诊断（5.31）
