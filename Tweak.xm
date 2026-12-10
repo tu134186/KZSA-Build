@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.58"
+#define KZ_VER "5.59"
 
 #pragma mark - 日志
 
@@ -1321,7 +1321,8 @@ static void KZMaybeDumpItem(void) {
 
 static BOOL gHooked = NO;
 static void KZInstall(void) {
-    if (gDump) [gDump setString:@""];
+    static BOOL gLogCleared = NO;
+    if (!gLogCleared) { gLogCleared = YES; if (gDump) [gDump setString:@""]; }
     PLog(@"[boot] loaded v%s", KZ_VER);
     if (gHooked) return;
     Class c = NSClassFromString(@"SBSystemApertureSceneElement");
