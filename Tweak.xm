@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.59"
+#define KZ_VER "5.60"
 
 #pragma mark - 日志
 
@@ -699,21 +699,6 @@ static NSInteger KZScanAccessories(void) {
             }
             continue;
         }
-        // 5.54：倒计时期间就先把胶囊撑开，等素材出来时宽度已经够，不会缺角
-        if (pill) {
-            CGFloat want = 190.0;
-            CGRect pf = pill.frame;
-            if (pf.size.width > 100.0 && pf.size.width < want - 2.0) {
-                CGFloat cx = CGRectGetMidX(pf);
-                pf.origin.x = cx - want / 2.0;
-                pf.size.width = want;
-                [UIView animateWithDuration:0.25 animations:^{
-                    pill.frame = pf;
-                }];
-                KZOnce(@"earlywiden", @"[cv] 提前撑开胶囊");
-            }
-        }
-        KZInjectInto(host, @"scan");
         if (pill && !alreadyHasEye) [gLeadingPills addObject:pill];
         found++;
     }
@@ -1146,23 +1131,6 @@ static BOOL KZViewHasEye(UIView *v, NSInteger depth) {
 // 5.48：只改 bounds 宽度（比 frame 温和，不动位置），目标是让胶囊变长
 static void (*origCVLayout)(id, SEL);
 // 5.50: hook container setFrame to widen
-static void (*origCVSetFrame)(id, SEL, CGRect);
-static void kzCVSetFrame(id self, SEL _cmd, CGRect f) {
-    @try {
-        UIView *v = (UIView *)self;
-        if (f.size.width > 100.0 && f.size.width < 300.0 && KZViewHasEye(v, 0)) {
-            CGFloat want = 190.0;
-            if (f.size.width < want - 2.0) {
-                CGFloat cx = CGRectGetMidX(f);
-                f.origin.x = cx - want / 2.0;
-                f.size.width = want;
-                KZOnce(@"cvf", @"[cv] setFrame wide");
-            }
-        }
-    } @catch (...) {}
-    if (origCVSetFrame) origCVSetFrame(self, _cmd, f);
-}
-
 static void kzCVLayout(id self, SEL _cmd) {
     @try { if (origCVLayout) origCVLayout(self, _cmd); } @catch (...) {}
     @try {
@@ -1342,11 +1310,6 @@ static void KZInstall(void) {
         SEL lv = NSSelectorFromString(@"layoutSubviews");
         if ([cvCls instancesRespondToSelector:lv]) {
             MSHookMessageEx(cvCls, lv, (IMP)kzCVLayout, (IMP *)&origCVLayout);
-            SEL sf2 = NSSelectorFromString(@"setFrame:");
-            if ([cvCls instancesRespondToSelector:sf2]) {
-                MSHookMessageEx(cvCls, sf2, (IMP)kzCVSetFrame, (IMP *)&origCVSetFrame);
-                PLog(@"[hook] 容器 setFrame 已接");
-            }
             n++;
             PLog(@"[cv] layoutSubviews 已接");
         }
