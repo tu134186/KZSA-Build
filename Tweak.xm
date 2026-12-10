@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.57"
+#define KZ_VER "5.58"
 
 #pragma mark - 日志
 
@@ -1169,8 +1169,8 @@ static void kzCVLayout(id self, SEL _cmd) {
         UIView *v = (UIView *)self;
         CGFloat w = CGRectGetWidth(v.bounds);
         if (w > 100.0) {
-            KZOnce([NSString stringWithFormat:@"w-%.0f", w],
-                   [NSString stringWithFormat:@"[cv] 容器宽 %.0f eye=%d", w, KZViewHasEye(v, 0) ? 1 : 0]);
+            PLog(@"[cv] 宽%.0f eye=%d", w, KZViewHasEye(v, 0) ? 1 : 0); /*
+                   */
         }
     } @catch (...) {}
     @try {
