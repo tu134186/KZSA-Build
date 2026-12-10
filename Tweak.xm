@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.50"
+#define KZ_VER "5.51"
 
 #pragma mark - 日志
 
@@ -739,7 +739,9 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     for (UIView *s in host.subviews) {
         if (s.tag == KZ_EYE_TAG && [s isKindOfClass:[KZEyeDot class]]) { eye = (KZEyeDot *)s; break; }
     }
+    BOOL isNew = NO;
     if (!eye) {
+        isNew = YES;
         eye = KZMakeEye(KZEyeSide());
         [host addSubview:eye];
         // 淡入 + 轻微放大，避免「蹦」出来
@@ -771,6 +773,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     if (pill) {
         if (!gLeadingPills) gLeadingPills = [NSHashTable weakObjectsHashTable];
         [gLeadingPills addObject:pill];
+        if (isNew) { [pill setFrame:pill.frame]; }
     }
 }
 
