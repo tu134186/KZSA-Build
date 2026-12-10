@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "5.64"
+#define KZ_VER "5.65"
 
 #pragma mark - 日志
 
@@ -1306,7 +1306,7 @@ static void KZMaybeDumpItem(void) {
             NSDictionary *dict = d1 ? object_getIvar(o, d1) : nil;
             if (dict.count > 0) {
                 gItemDumped = YES;
-                KZDumpRealItem();
+                // KZDumpRealItem();
                 return;
             }
         }
@@ -1502,16 +1502,16 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
     }
     for (int i = 1; i <= 3; i++) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            KZDumpActivityItems();
-            KZDumpRealItem();
+            // KZDumpActivityItems();
+            // KZDumpRealItem();
         });
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        KZDumpActivityKit();
+        // KZDumpActivityKit();
         KZFindAPIs();
         KZDumpAllMethods();
         KZInstall();
-        KZDumpRealItem();
+        // KZDumpRealItem();
         if (!gTimer || !gTimer.valid) {
             gTimer = [NSTimer scheduledTimerWithTimeInterval:0.12 repeats:YES block:^(NSTimer *t) {
                 @try { KZTick(); } @catch (NSException *e) { PLog(@"[tick] %@", e.reason); }
