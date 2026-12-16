@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.72"
+#define KZ_VER "1.73"
 
 #pragma mark - 日志
 
@@ -659,7 +659,8 @@ static void KZInjectPetPill(UIView *host) {
     if (k < 0.3) k = 0.3;
     if (k > 1.5) k = 1.5;
     CGFloat len = H * 0.92 * k;
-    CGFloat x = W * 0.06;
+    // 右槽优先（避开左侧的录屏写轮眼）；只有没开右侧显示时才靠左
+    CGFloat x = KZPrefBool(@"petRightOn", NO) ? (W - len - W * 0.04) : (W * 0.05);
     pet.frame = CGRectMake(x, (H - len) / 2.0, len, len);
     BOOL mirror = KZPrefBool(@"petMirrorLeft", NO);
     pet.transform = mirror ? CGAffineTransformMakeScale(-1, 1) : CGAffineTransformIdentity;
@@ -784,7 +785,6 @@ static id kzLeading(id self, SEL _cmd) {
     @try { v = origLeading ? origLeading(self, _cmd) : nil; } @catch (...) {}
     if ([v isKindOfClass:[UIView class]]) {
         if (KZIsRecording(self)) KZInjectInto((UIView *)v, @"leadingView");
-        else if (KZPetOn()) KZInjectPet((UIView *)v, 0);
     }
     return v;
 }
@@ -794,7 +794,6 @@ static id kzExpLeading(id self, SEL _cmd) {
     @try { v = origExpLeading ? origExpLeading(self, _cmd) : nil; } @catch (...) {}
     if ([v isKindOfClass:[UIView class]]) {
         if (KZIsRecording(self)) KZInjectInto((UIView *)v, @"expandedLeadingView");
-        else if (KZPetOn()) KZInjectPet((UIView *)v, 0);
     }
     return v;
 }
@@ -804,7 +803,7 @@ static id kzMinimal(id self, SEL _cmd) {
     @try { v = origMinimal ? origMinimal(self, _cmd) : nil; } @catch (...) {}
     if ([v isKindOfClass:[UIView class]]) {
         if (KZIsRecording(self)) KZInjectInto((UIView *)v, @"minimalView");
-        else if (KZPetOn()) KZInjectPet((UIView *)v, 0);
+        else if (KZPetOn() && !KZPrefBool(@"petRightOn", NO)) KZInjectPet((UIView *)v, 0);
     }
     return v;
 }
@@ -814,7 +813,7 @@ static id kzTrailing(id self, SEL _cmd) {
     id v = nil;
     @try { v = origTrailing ? origTrailing(self, _cmd) : nil; } @catch (...) {}
     if ([v isKindOfClass:[UIView class]] && KZPetOn() && KZPrefBool(@"petRightOn", NO)) {
-        KZInjectPet((UIView *)v, 1);
+        KZInjectPet((UIView *)v, 1);   // 右岛独立通道，和写轮眼互不干扰
     }
     return v;
 }
