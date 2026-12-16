@@ -627,6 +627,8 @@ static NSString *KZPetDir(void) {
 
 @end
 
+static BOOL KZPetOn(void);
+
 // 挂到药丸容器：靠左，避开中央挖孔
 static void KZInjectPetPill(UIView *host) {
     if (!host || !KZPetOn()) return;
@@ -713,14 +715,14 @@ static NSInteger KZScanPet(void) {
     @try {
         id app = [UIApplication sharedApplication];
         SEL cs = NSSelectorFromString(@"systemApertureControllerForMainDisplay");
-        if (![app respondsToSelector:cs]) return;
+        if (![app respondsToSelector:cs]) return 0;
         id vc = ((id (*)(id, SEL))objc_msgSend)(app, cs);
-        if (!vc) return;
+        if (!vc) return 0;
         id mgr = nil;
         Ivar iv = class_getInstanceVariable([vc class], "_systemApertureManager");
         if (iv) mgr = object_getIvar(vc, iv);
         if (!mgr) { @try { mgr = [vc valueForKey:@"systemApertureManager"]; } @catch (...) {} }
-        if (!mgr) return;
+        if (!mgr) return 0;
         SEL rg = NSSelectorFromString(@"registeredElements");
         if (![mgr respondsToSelector:rg]) return 0;
         NSArray *els = ((id (*)(id, SEL))objc_msgSend)(mgr, rg);
@@ -733,7 +735,9 @@ static NSInteger KZScanPet(void) {
                 }
             }
         }
+        return (NSInteger)els.count;
     } @catch (...) {}
+    return 0;
 }
 
 // 兜底：岛上没有任何 scene element 时（没开实时活动），直接挂到药丸容器上
