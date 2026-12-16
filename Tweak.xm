@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.71"
+#define KZ_VER "1.72"
 
 #pragma mark - 日志
 
@@ -627,6 +627,42 @@ static NSString *KZPetDir(void) {
 
 @end
 
+// 挂到药丸容器：靠左，避开中央挖孔
+static void KZInjectPetPill(UIView *host) {
+    if (!host || !KZPetOn()) return;
+    if (!KZPetDir()) {
+        KZOnce(@"pet-nodir", @"[pet] 找不到素材目录 /var/mobile/Library/Preferences/o2pet");
+        return;
+    }
+    KZPetView *pet = nil;
+    for (UIView *s in host.subviews) {
+        if (s.tag == KZ_PET_TAG) { pet = (KZPetView *)s; break; }
+    }
+    if (!pet) {
+        pet = [[KZPetView alloc] initWithFrame:CGRectZero];
+        pet.tag = KZ_PET_TAG;
+        pet.side = 0;
+        pet.contentMode = UIViewContentModeScaleAspectFit;
+        pet.userInteractionEnabled = NO;
+        pet.backgroundColor = [UIColor clearColor];
+        [host addSubview:pet];
+        [pet kzReloadFrames];
+        KZOnce(@"pet-pill", @"[pet] 已挂到药丸容器");
+    }
+    [host bringSubviewToFront:pet];
+    pet.hidden = NO;
+
+    CGFloat W = CGRectGetWidth(host.bounds), H = CGRectGetHeight(host.bounds);
+    CGFloat k = KZPrefNum(@"petScale", 1.0);
+    if (k < 0.3) k = 0.3;
+    if (k > 1.5) k = 1.5;
+    CGFloat len = H * 0.92 * k;
+    CGFloat x = W * 0.06;
+    pet.frame = CGRectMake(x, (H - len) / 2.0, len, len);
+    BOOL mirror = KZPrefBool(@"petMirrorLeft", NO);
+    pet.transform = mirror ? CGAffineTransformMakeScale(-1, 1) : CGAffineTransformIdentity;
+}
+
 static void KZInjectPet(UIView *host, NSInteger side) {
     if (!host || !KZPrefBool(@"petEnabled", NO)) return;
     if (!KZPetDir()) return;
@@ -672,8 +708,8 @@ static void KZInjectPet(UIView *host, NSInteger side) {
 static BOOL KZPetOn(void) { return KZPrefBool(@"petEnabled", NO); }
 
 // 常驻：主动问每个 element 要三个槽位视图，getter 里会走 hook 完成注入
-static void KZScanPet(void) {
-    if (!KZPetOn() || !KZPetDir()) return;
+static NSInteger KZScanPet(void) {
+    if (!KZPetOn() || !KZPetDir()) return 0;
     @try {
         id app = [UIApplication sharedApplication];
         SEL cs = NSSelectorFromString(@"systemApertureControllerForMainDisplay");
@@ -686,9 +722,9 @@ static void KZScanPet(void) {
         if (!mgr) { @try { mgr = [vc valueForKey:@"systemApertureManager"]; } @catch (...) {} }
         if (!mgr) return;
         SEL rg = NSSelectorFromString(@"registeredElements");
-        if (![mgr respondsToSelector:rg]) return;
+        if (![mgr respondsToSelector:rg]) return 0;
         NSArray *els = ((id (*)(id, SEL))objc_msgSend)(mgr, rg);
-        if (![els isKindOfClass:[NSArray class]]) return;
+        if (![els isKindOfClass:[NSArray class]]) return 0;
         for (id e in els) {
             for (NSString *name in @[ @"leadingView", @"expandedLeadingView", @"minimalView", @"trailingView" ]) {
                 SEL sel = NSSelectorFromString(name);
@@ -698,6 +734,29 @@ static void KZScanPet(void) {
             }
         }
     } @catch (...) {}
+}
+
+// 兜底：岛上没有任何 scene element 时（没开实时活动），直接挂到药丸容器上
+static NSInteger KZScanPetPill(void) {
+    NSInteger n = 0;
+    for (UIWindow *w in KZAllWindows()) {
+        NSMutableArray *stack = [NSMutableArray arrayWithObject:w];
+        NSInteger guard = 0;
+        while (stack.count && guard++ < 5000) {
+            UIView *v = [stack lastObject];
+            [stack removeLastObject];
+            NSString *cn = NSStringFromClass(v.class);
+            BOOL isPill = ([cn rangeOfString:@"SBSystemApertureContainerView"].location != NSNotFound)
+                       && ([cn rangeOfString:@"ContentView"].location == NSNotFound);
+            CGFloat bw = CGRectGetWidth(v.bounds), bh = CGRectGetHeight(v.bounds);
+            if (isPill && bw > 60 && bh > 22 && bh < 60) {
+                KZInjectPetPill(v);
+                n++;
+            }
+            for (UIView *s in v.subviews) [stack addObject:s];
+        }
+    }
+    return n;
 }
 
 static void KZRemovePet(void) {
@@ -720,8 +779,8 @@ static id kzLeading(id self, SEL _cmd) {
     id v = nil;
     @try { v = origLeading ? origLeading(self, _cmd) : nil; } @catch (...) {}
     if ([v isKindOfClass:[UIView class]]) {
-        if (KZPetOn()) KZInjectPet((UIView *)v, 0);
-        else if (KZIsRecording(self)) KZInjectInto((UIView *)v, @"leadingView");
+        if (KZIsRecording(self)) KZInjectInto((UIView *)v, @"leadingView");
+        else if (KZPetOn()) KZInjectPet((UIView *)v, 0);
     }
     return v;
 }
@@ -730,8 +789,8 @@ static id kzExpLeading(id self, SEL _cmd) {
     id v = nil;
     @try { v = origExpLeading ? origExpLeading(self, _cmd) : nil; } @catch (...) {}
     if ([v isKindOfClass:[UIView class]]) {
-        if (KZPetOn()) KZInjectPet((UIView *)v, 0);
-        else if (KZIsRecording(self)) KZInjectInto((UIView *)v, @"expandedLeadingView");
+        if (KZIsRecording(self)) KZInjectInto((UIView *)v, @"expandedLeadingView");
+        else if (KZPetOn()) KZInjectPet((UIView *)v, 0);
     }
     return v;
 }
@@ -740,8 +799,8 @@ static id kzMinimal(id self, SEL _cmd) {
     id v = nil;
     @try { v = origMinimal ? origMinimal(self, _cmd) : nil; } @catch (...) {}
     if ([v isKindOfClass:[UIView class]]) {
-        if (KZPetOn()) KZInjectPet((UIView *)v, 0);
-        else if (KZIsRecording(self)) KZInjectInto((UIView *)v, @"minimalView");
+        if (KZIsRecording(self)) KZInjectInto((UIView *)v, @"minimalView");
+        else if (KZPetOn()) KZInjectPet((UIView *)v, 0);
     }
     return v;
 }
@@ -849,7 +908,7 @@ static void KZTick(void) {
     static BOOL gPetWasOn = NO;
     BOOL petOn = KZPetOn();
     if (petOn) {
-        KZScanPet();
+        if (KZScanPet() == 0) KZScanPetPill();   // 没有 activity 时挂药丸容器
         gPetWasOn = YES;
     } else if (gPetWasOn) {
         gPetWasOn = NO;
