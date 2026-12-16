@@ -8,7 +8,89 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>基本设置</string>
+			<string>🐾 灵动岛宠物（o2 素材通用）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>petEnabled</string>
+			<key>label</key>
+			<string>在岛上养宠物</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>petRightOn</string>
+			<key>label</key>
+			<string>右侧再来一只（右岛）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>petMirrorLeft</string>
+			<key>label</key>
+			<string>左岛镜像（左右翻转）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>petMirrorRight</string>
+			<key>label</key>
+			<string>右岛镜像</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>0.09</real>
+			<key>key</key>
+			<string>petSpeed</string>
+			<key>label</key>
+			<string>动画速度（越小越快）</string>
+			<key>max</key>
+			<real>0.3</real>
+			<key>min</key>
+			<real>0.02</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>1.0</real>
+			<key>key</key>
+			<string>petScale</string>
+			<key>label</key>
+			<string>大小</string>
+			<key>max</key>
+			<real>1.3</real>
+			<key>min</key>
+			<real>0.3</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>label</key>
+			<string>素材目录：/var/mobile/Library/Preferences/o2pet/  （o2petleft1.png、o2petright1.png… 按编号自动连播）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -26,73 +108,23 @@
 			<key>default</key>
 			<true/>
 			<key>key</key>
-			<string>replaceMode</string>
+			<string>hideDot</string>
 			<key>label</key>
-			<string>替换系统槽位（推荐）</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>加长画布（实验）</string>
+			<string>隐藏红点</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
-			<false/>
+			<true/>
 			<key>key</key>
-			<string>canvasOn</string>
+			<string>breathe</string>
 			<key>label</key>
-			<string>启用加长画布</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>55.0</real>
-			<key>key</key>
-			<string>extraW</string>
-			<key>label</key>
-			<string>右加长</string>
-			<key>max</key>
-			<real>160.0</real>
-			<key>min</key>
-			<real>0.0</real>
-			<key>step</key>
-			<real>1.0</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>extraL</string>
-			<key>label</key>
-			<string>左加长</string>
-			<key>max</key>
-			<real>120.0</real>
-			<key>min</key>
-			<real>0.0</real>
-			<key>step</key>
-			<real>1.0</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>key</key>
-			<string>camPadOn</string>
-			<key>label</key>
-			<string>左遮挡</string>
+			<string>呼吸闪烁</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>素材</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -110,143 +142,11 @@
 			<key>cell</key>
 			<string>PSButtonCell</string>
 			<key>label</key>
-			<string>导入素材</string>
+			<string>替换素材</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>右侧素材</string>
-		</dict>
-
-
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>key</key>
-			<string>rightOn</string>
-			<key>label</key>
-			<string>启用右素材</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkCell</string>
-			<key>detail</key>
-			<string>KZPresetListController</string>
-			<key>label</key>
-			<string>右素材图</string>
-			<key>presetKey</key>
-			<string>eyePresetR</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>1.0</real>
-			<key>key</key>
-			<string>scaleR</string>
-			<key>label</key>
-			<string>右素材大小</string>
-			<key>max</key>
-			<real>3.0</real>
-			<key>min</key>
-			<real>0.3</real>
-			<key>step</key>
-			<real>0.05</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>offXR</string>
-			<key>label</key>
-			<string>右素材左右</string>
-			<key>max</key>
-			<real>120.0</real>
-			<key>min</key>
-			<real>-120.0</real>
-			<key>step</key>
-			<real>1.0</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>offYR</string>
-			<key>label</key>
-			<string>右素材上下</string>
-			<key>max</key>
-			<real>24.0</real>
-			<key>min</key>
-			<real>-24.0</real>
-			<key>step</key>
-			<real>0.5</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>独立岛素材（分离出来的小圆）</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>scaleS</string>
-			<key>label</key>
-			<string>小岛大小</string>
-			<key>max</key>
-			<real>3.0</real>
-			<key>min</key>
-			<real>0.0</real>
-			<key>step</key>
-			<real>0.05</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>offXS</string>
-			<key>label</key>
-			<string>小岛左右</string>
-			<key>max</key>
-			<real>24.0</real>
-			<key>min</key>
-			<real>-24.0</real>
-			<key>step</key>
-			<real>0.5</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>offYS</string>
-			<key>label</key>
-			<string>小岛上下</string>
-			<key>max</key>
-			<real>12.0</real>
-			<key>min</key>
-			<real>-12.0</real>
-			<key>step</key>
-			<real>0.5</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>动画与尺寸</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -262,7 +162,7 @@
 			<key>min</key>
 			<real>0.2</real>
 			<key>step</key>
-			<real>0.05</real>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -272,13 +172,13 @@
 			<key>key</key>
 			<string>scale</string>
 			<key>label</key>
-			<string>左素材大小</string>
+			<string>素材大小</string>
 			<key>max</key>
 			<real>3.0</real>
 			<key>min</key>
 			<real>0.3</real>
 			<key>step</key>
-			<real>0.05</real>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -288,13 +188,13 @@
 			<key>key</key>
 			<string>offX</string>
 			<key>label</key>
-			<string>左素材左右</string>
+			<string>水平位置</string>
 			<key>max</key>
 			<real>24.0</real>
 			<key>min</key>
 			<real>-24.0</real>
 			<key>step</key>
-			<real>0.5</real>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -304,27 +204,45 @@
 			<key>key</key>
 			<string>offY</string>
 			<key>label</key>
-			<string>左素材上下</string>
+			<string>垂直位置</string>
 			<key>max</key>
 			<real>12.0</real>
 			<key>min</key>
 			<real>-12.0</real>
 			<key>step</key>
+			<real>0.1</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
 			<real>0.5</real>
+			<key>key</key>
+			<string>breatheDur</string>
+			<key>label</key>
+			<string>呼吸快慢</string>
+			<key>max</key>
+			<real>1.5</real>
+			<key>min</key>
+			<real>0.2</real>
+			<key>step</key>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSGroupCell</string>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>0.3</real>
+			<key>key</key>
+			<string>breatheMin</string>
 			<key>label</key>
-			<string>诊断</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>dumpNow</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>导出图层（录屏时按）</string>
+			<string>闪到多暗</string>
+			<key>max</key>
+			<real>1.0</real>
+			<key>min</key>
+			<real>0.1</real>
+			<key>step</key>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>
