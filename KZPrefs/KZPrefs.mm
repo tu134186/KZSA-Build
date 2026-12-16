@@ -62,9 +62,8 @@ static void KZPost(void) { notify_post(KZ_NOTIFY); }
 
         _name = [[UILabel alloc] init];
         _name.font = [UIFont systemFontOfSize:17];
-        _name.adjustsFontSizeToFitWidth = YES;    // 名字长了自动缩，不裁剪
-        _name.minimumScaleFactor = 0.7;
-        _name.lineBreakMode = NSLineBreakByClipping;
+        _name.adjustsFontSizeToFitWidth = YES;
+        _name.minimumScaleFactor = 0.85;
         _name.text = [specifier propertyForKey:@"label"];
 
         _value = [[UILabel alloc] init];
@@ -129,6 +128,7 @@ static void KZPost(void) { notify_post(KZ_NOTIFY); }
 - (void)stepDown { [self write:[self cur] - _step]; }
 - (void)stepUp   { [self write:[self cur] + _step]; }
 
+// 一行式：名称 − 滑杆 + 数值（沿用 1.59 风格，只把名称和按钮的间距修开）
 - (void)layoutSubviews {
     [super layoutSubviews];
     self.titleLabel.hidden = YES;
@@ -138,16 +138,21 @@ static void KZPost(void) { notify_post(KZ_NOTIFY); }
     self.detailTextLabel.text = nil;
     CGRect b = self.contentView.bounds;
     CGFloat w = b.size.width, h = b.size.height;
-    CGFloat valueW = 56, gap = 10, btn = 22;
-    CGFloat valueX = w - 16 - valueW;
-    CGFloat plusX = valueX - gap - btn;
-    CGFloat sliderX = 96 + btn + gap;
-    CGFloat sliderW = plusX - gap - sliderX;
-    _name.frame = CGRectMake(16, (h - 21) / 2.0, 96 - 16 - 6, 21);   // 到减号前就结束，不能再压过去
-    _minus.frame = CGRectMake(96, (h - btn) / 2.0, btn, btn);
-    _slider.frame = CGRectMake(sliderX, (h - 30) / 2.0, MAX(sliderW, 40), 30);
+    CGFloat pad = 16, btn = 22;
+
+    CGFloat minusX = 94;
+    CGFloat plusX = w - 104;
+    CGFloat valueW = 56;
+
+    _name.frame = CGRectMake(pad, (h - 21) / 2.0, minusX - pad - 8, 21);
+    _minus.frame = CGRectMake(minusX, (h - btn) / 2.0, btn, btn);
+
+    CGFloat sx = minusX + btn + 8;
+    CGFloat sw = (plusX - 8) - sx;
+    _slider.frame = CGRectMake(sx, (h - 30) / 2.0, MAX(sw, 40), 30);
+
     _plus.frame = CGRectMake(plusX, (h - btn) / 2.0, btn, btn);
-    _value.frame = CGRectMake(valueX, (h - 20) / 2.0, valueW, 20);
+    _value.frame = CGRectMake(w - pad - valueW, (h - 20) / 2.0, valueW, 20);
 }
 
 @end
@@ -366,11 +371,6 @@ static BOOL gPresetEditMode = NO;
 
 @implementation KZPresetListController
 
-- (NSString *)pk {
-    NSString *k = [self.specifier propertyForKey:@"presetKey"];
-    return k.length ? k : @"eyePreset";
-}
-
 - (id)specifiers {
     if (_specifiers == nil) {
         NSMutableArray *arr = [NSMutableArray array];
@@ -378,7 +378,7 @@ static BOOL gPresetEditMode = NO;
 
         NSArray *customs = KZCustomList();
         NSInteger total = kKZPresetCount + (NSInteger)customs.count;
-        NSInteger cur = (NSInteger)[KZPrefStr([self pk]) integerValue];
+        NSInteger cur = (NSInteger)[KZPrefStr(@"eyePreset") integerValue];
 
         for (NSInteger i = 0; i < total; i++) {
             NSString *name = nil;
@@ -472,7 +472,7 @@ static BOOL gPresetEditMode = NO;
 }
 
 - (void)applyPreset:(NSInteger)i {
-    KZPrefSet([self pk], @(i));
+    KZPrefSet(@"eyePreset", @(i));
     KZPost();
     KZPresetInvalidateCache();
     _specifiers = nil;
@@ -486,9 +486,9 @@ static BOOL gPresetEditMode = NO;
     [list removeObjectAtIndex:ci];
     KZPrefSet(@"eyeCustoms", list);
 
-    NSInteger cur = (NSInteger)[KZPrefStr([self pk]) integerValue];
-    if (cur == i) KZPrefSet([self pk], @(0));
-    else if (cur > i) KZPrefSet([self pk], @(cur - 1));
+    NSInteger cur = (NSInteger)[KZPrefStr(@"eyePreset") integerValue];
+    if (cur == i) KZPrefSet(@"eyePreset", @(0));
+    else if (cur > i) KZPrefSet(@"eyePreset", @(cur - 1));
 
     KZPost();
     KZPresetInvalidateCache();
@@ -519,6 +519,78 @@ static BOOL gPresetEditMode = NO;
         }
         r = r.nextResponder;
     }
+}
+
+#pragma mark 宠物素材（左侧 / 右侧，多选后按编号落盘）
+
+- (void)importPetLeft { gPetImportSide = 0; [self pickPetFiles]; }
+- (void)importPetRight { gPetImportSide = 1; [self pickPetFiles]; }
+
+- (void)pickPetFiles {
+    UIDocumentPickerViewController *p =
+        [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.image" ]
+                                                               inMode:UIDocumentPickerModeImport];
+    if (@available(iOS 11.0, *)) p.allowsMultipleSelection = YES;
+    p.delegate = self;
+    [self presentViewController:p animated:YES completion:nil];
+}
+
+- (void)savePetFrames:(NSArray<NSURL *> *)urls side:(NSInteger)side {
+    NSString *dir = @"/var/mobile/Library/Preferences/o2pet";
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *prefix = (side == 0) ? @"o2petleft" : @"o2petright";
+
+    // 先清掉同侧旧帧，避免旧图混进新序列
+    for (NSString *f in [fm contentsOfDirectoryAtPath:dir error:nil]) {
+        if ([f hasPrefix:prefix]) [fm removeItemAtPath:[dir stringByAppendingPathComponent:f] error:nil];
+    }
+
+    NSInteger n = 1;
+    for (NSURL *u in urls) {
+        BOOL acc = [u startAccessingSecurityScopedResource];
+        NSData *d = [NSData dataWithContentsOfURL:u];
+        if (acc) [u stopAccessingSecurityScopedResource];
+        UIImage *img = d.length > 100 ? [UIImage imageWithData:d] : nil;
+        if (!img) continue;
+
+        CGFloat w = img.size.width, h = img.size.height;
+        CGFloat m = MAX(w, h);
+        CGFloat k = (m > 128.0) ? 128.0 / m : 1.0;
+        CGSize out = CGSizeMake(w * k, h * k);
+        if (out.width < 1 || out.height < 1) continue;
+        UIGraphicsBeginImageContextWithOptions(out, NO, 1.0);
+        [img drawInRect:CGRectMake(0, 0, out.width, out.height)];
+        UIImage *small = UIGraphicsGetImageFromCurrentImageContext();
+        UIGraphicsEndImageContext();
+        NSData *png = UIImagePNGRepresentation(small ?: img);
+        if (!png) continue;
+
+        NSString *dst = [dir stringByAppendingPathComponent:
+                         [NSString stringWithFormat:@"%@%ld.png", prefix, (long)n]];
+        [png writeToFile:dst atomically:YES];
+        n++;
+    }
+
+    KZPost();
+    [self alert:(n > 1)
+        ? [NSString stringWithFormat:@"已导入 %ld 帧到%@", (long)(n - 1), (side == 0 ? @"左岛" : @"右岛")]
+        : @"没读到图片，换几张试试"];
+}
+
+- (void)clearPet {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSArray *dirs = @[ @"/var/mobile/Library/Preferences/o2pet",
+                       @"/var/jb/var/mobile/Library/Preferences/o2pet" ];
+    for (NSString *dir in dirs) {
+        for (NSString *f in [fm contentsOfDirectoryAtPath:dir error:nil]) {
+            if ([f hasPrefix:@"o2pet"]) {
+                [fm removeItemAtPath:[dir stringByAppendingPathComponent:f] error:nil];
+            }
+        }
+    }
+    KZPost();
+    [self alert:@"宠物素材已清空"];
 }
 
 - (void)importPhoto { [self forwardTo:@"importPhoto"]; }
@@ -554,6 +626,8 @@ static BOOL gPresetEditMode = NO;
 @interface KZRootListController : PSListController <UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIDocumentPickerDelegate>
 @end
 
+static NSInteger gPetImportSide = -1;      // -1 非宠物导入 · 0 左岛 · 1 右岛
+
 @implementation KZRootListController
 
 - (id)specifiers {
@@ -566,6 +640,7 @@ static BOOL gPresetEditMode = NO;
             if ([s propertyForKey:@"step"] && stepper) {
                 [s setProperty:stepper forKey:@"cellClass"];
                 if ([s respondsToSelector:@selector(setCellClass:)]) [s setCellClass:stepper];
+
             }
             if ([s propertyForKey:@"presetPicker"] && preset) {
                 [s setProperty:preset forKey:@"cellClass"];
@@ -689,6 +764,12 @@ static BOOL gPresetEditMode = NO;
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    if (gPetImportSide >= 0) {
+        NSInteger side = gPetImportSide;
+        gPetImportSide = -1;
+        [self savePetFrames:urls side:side];
+        return;
+    }
     NSURL *u = urls.firstObject;
     if (!u) return;
     BOOL access = [u startAccessingSecurityScopedResource];
@@ -727,28 +808,15 @@ static BOOL gPresetEditMode = NO;
     KZPrefClear(@"duration");
     KZPrefClear(@"eyePreset");
     KZPrefClear(@"enabled");
-    KZPrefClear(@"canvasOn");
-    KZPrefClear(@"extraW");
-    KZPrefClear(@"camPad");
-    KZPrefClear(@"extraL");
-    KZPrefClear(@"scaleR");
-    KZPrefClear(@"offXR");
-    KZPrefClear(@"offYR");
+    KZPrefClear(@"breathe");
+    KZPrefClear(@"breatheDur");
+    KZPrefClear(@"breatheMin");
+    KZPrefClear(@"hideDot");
     KZPost();
     KZPresetInvalidateCache();
     [self reloadSpecifiers];
 }
 
 - (void)applyNow { KZPost(); }
-
-- (void)dumpNow {
-    KZPrefSet(@"dumpReq", @([[NSDate date] timeIntervalSince1970]));
-    KZPost();
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"已导出图层"
-                                                              message:@"回终端跑日志命令，看 [tree] 那段"
-                                                       preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:ac animated:YES completion:nil];
-}
 
 @end
