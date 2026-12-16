@@ -1,4 +1,6 @@
 #import <Foundation/Foundation.h>
+
+static NSInteger gPetImportSide = -1;   // -1 非宠物 · 0 左岛 · 1 右岛
 #import <UIKit/UIKit.h>
 #import <Preferences/PSListController.h>
 #import <Preferences/PSSpecifier.h>
@@ -521,78 +523,6 @@ static BOOL gPresetEditMode = NO;
     }
 }
 
-#pragma mark 宠物素材（左侧 / 右侧，多选后按编号落盘）
-
-- (void)importPetLeft { gPetImportSide = 0; [self pickPetFiles]; }
-- (void)importPetRight { gPetImportSide = 1; [self pickPetFiles]; }
-
-- (void)pickPetFiles {
-    UIDocumentPickerViewController *p =
-        [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.image" ]
-                                                               inMode:UIDocumentPickerModeImport];
-    if (@available(iOS 11.0, *)) p.allowsMultipleSelection = YES;
-    p.delegate = self;
-    [self presentViewController:p animated:YES completion:nil];
-}
-
-- (void)savePetFrames:(NSArray<NSURL *> *)urls side:(NSInteger)side {
-    NSString *dir = @"/var/mobile/Library/Preferences/o2pet";
-    NSFileManager *fm = [NSFileManager defaultManager];
-    [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
-    NSString *prefix = (side == 0) ? @"o2petleft" : @"o2petright";
-
-    // 先清掉同侧旧帧，避免旧图混进新序列
-    for (NSString *f in [fm contentsOfDirectoryAtPath:dir error:nil]) {
-        if ([f hasPrefix:prefix]) [fm removeItemAtPath:[dir stringByAppendingPathComponent:f] error:nil];
-    }
-
-    NSInteger n = 1;
-    for (NSURL *u in urls) {
-        BOOL acc = [u startAccessingSecurityScopedResource];
-        NSData *d = [NSData dataWithContentsOfURL:u];
-        if (acc) [u stopAccessingSecurityScopedResource];
-        UIImage *img = d.length > 100 ? [UIImage imageWithData:d] : nil;
-        if (!img) continue;
-
-        CGFloat w = img.size.width, h = img.size.height;
-        CGFloat m = MAX(w, h);
-        CGFloat k = (m > 128.0) ? 128.0 / m : 1.0;
-        CGSize out = CGSizeMake(w * k, h * k);
-        if (out.width < 1 || out.height < 1) continue;
-        UIGraphicsBeginImageContextWithOptions(out, NO, 1.0);
-        [img drawInRect:CGRectMake(0, 0, out.width, out.height)];
-        UIImage *small = UIGraphicsGetImageFromCurrentImageContext();
-        UIGraphicsEndImageContext();
-        NSData *png = UIImagePNGRepresentation(small ?: img);
-        if (!png) continue;
-
-        NSString *dst = [dir stringByAppendingPathComponent:
-                         [NSString stringWithFormat:@"%@%ld.png", prefix, (long)n]];
-        [png writeToFile:dst atomically:YES];
-        n++;
-    }
-
-    KZPost();
-    [self alert:(n > 1)
-        ? [NSString stringWithFormat:@"已导入 %ld 帧到%@", (long)(n - 1), (side == 0 ? @"左岛" : @"右岛")]
-        : @"没读到图片，换几张试试"];
-}
-
-- (void)clearPet {
-    NSFileManager *fm = [NSFileManager defaultManager];
-    NSArray *dirs = @[ @"/var/mobile/Library/Preferences/o2pet",
-                       @"/var/jb/var/mobile/Library/Preferences/o2pet" ];
-    for (NSString *dir in dirs) {
-        for (NSString *f in [fm contentsOfDirectoryAtPath:dir error:nil]) {
-            if ([f hasPrefix:@"o2pet"]) {
-                [fm removeItemAtPath:[dir stringByAppendingPathComponent:f] error:nil];
-            }
-        }
-    }
-    KZPost();
-    [self alert:@"宠物素材已清空"];
-}
-
 - (void)importPhoto { [self forwardTo:@"importPhoto"]; }
 - (void)deleteCustom { [self forwardTo:@"deleteCustom"]; }
 
@@ -625,8 +555,6 @@ static BOOL gPresetEditMode = NO;
 
 @interface KZRootListController : PSListController <UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIDocumentPickerDelegate>
 @end
-
-static NSInteger gPetImportSide = -1;      // -1 非宠物导入 · 0 左岛 · 1 右岛
 
 @implementation KZRootListController
 
@@ -756,6 +684,81 @@ static NSInteger gPetImportSide = -1;      // -1 非宠物导入 · 0 左岛 · 
     d.delegate = self;
     d.allowsMultipleSelection = NO;
     [self presentViewController:d animated:YES completion:nil];
+}
+
+#pragma mark 宠物素材（左侧 / 右侧，多选后按编号落盘）
+
+- (void)importPetLeft { gPetImportSide = 0; [self pickPetFiles]; }
+- (void)importPetRight { gPetImportSide = 1; [self pickPetFiles]; }
+
+- (void)pickPetFiles {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    UIDocumentPickerViewController *p =
+        [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.image" ]
+                                                               inMode:UIDocumentPickerModeImport];
+#pragma clang diagnostic pop
+    if (@available(iOS 11.0, *)) p.allowsMultipleSelection = YES;
+    p.delegate = self;
+    [self presentViewController:p animated:YES completion:nil];
+}
+
+- (void)savePetFrames:(NSArray<NSURL *> *)urls side:(NSInteger)side {
+    NSString *dir = @"/var/mobile/Library/Preferences/o2pet";
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *prefix = (side == 0) ? @"o2petleft" : @"o2petright";
+
+    // 先清掉同侧旧帧，避免旧图混进新序列
+    for (NSString *f in [fm contentsOfDirectoryAtPath:dir error:nil]) {
+        if ([f hasPrefix:prefix]) [fm removeItemAtPath:[dir stringByAppendingPathComponent:f] error:nil];
+    }
+
+    NSInteger n = 1;
+    for (NSURL *u in urls) {
+        BOOL acc = [u startAccessingSecurityScopedResource];
+        NSData *d = [NSData dataWithContentsOfURL:u];
+        if (acc) [u stopAccessingSecurityScopedResource];
+        UIImage *img = d.length > 100 ? [UIImage imageWithData:d] : nil;
+        if (!img) continue;
+
+        CGFloat w = img.size.width, h = img.size.height;
+        CGFloat m = MAX(w, h);
+        CGFloat k = (m > 128.0) ? 128.0 / m : 1.0;
+        CGSize out = CGSizeMake(w * k, h * k);
+        if (out.width < 1 || out.height < 1) continue;
+        UIGraphicsBeginImageContextWithOptions(out, NO, 1.0);
+        [img drawInRect:CGRectMake(0, 0, out.width, out.height)];
+        UIImage *small = UIGraphicsGetImageFromCurrentImageContext();
+        UIGraphicsEndImageContext();
+        NSData *png = UIImagePNGRepresentation(small ?: img);
+        if (!png) continue;
+
+        NSString *dst = [dir stringByAppendingPathComponent:
+                         [NSString stringWithFormat:@"%@%ld.png", prefix, (long)n]];
+        [png writeToFile:dst atomically:YES];
+        n++;
+    }
+
+    KZPost();
+    [self alert:(n > 1)
+        ? [NSString stringWithFormat:@"已导入 %ld 帧到%@", (long)(n - 1), (side == 0 ? @"左岛" : @"右岛")]
+        : @"没读到图片，换几张试试"];
+}
+
+- (void)clearPet {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSArray *dirs = @[ @"/var/mobile/Library/Preferences/o2pet",
+                       @"/var/jb/var/mobile/Library/Preferences/o2pet" ];
+    for (NSString *dir in dirs) {
+        for (NSString *f in [fm contentsOfDirectoryAtPath:dir error:nil]) {
+            if ([f hasPrefix:@"o2pet"]) {
+                [fm removeItemAtPath:[dir stringByAppendingPathComponent:f] error:nil];
+            }
+        }
+    }
+    KZPost();
+    [self alert:@"宠物素材已清空"];
 }
 
 - (void)importPhoto {
