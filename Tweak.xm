@@ -715,8 +715,6 @@ static void KZRemovePet(void) {
     }
 }
 
-static id (*origTrailing)(id, SEL);
-
 static id (*origLeading)(id, SEL);
 static id kzLeading(id self, SEL _cmd) {
     id v = nil;
