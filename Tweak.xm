@@ -12,7 +12,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "1.73"
+#define KZ_VER "1.74"
 
 #pragma mark - 日志
 
@@ -785,6 +785,7 @@ static id kzLeading(id self, SEL _cmd) {
     @try { v = origLeading ? origLeading(self, _cmd) : nil; } @catch (...) {}
     if ([v isKindOfClass:[UIView class]]) {
         if (KZIsRecording(self)) KZInjectInto((UIView *)v, @"leadingView");
+        else if (KZPetOn()) KZInjectPet((UIView *)v, 0);
     }
     return v;
 }
@@ -803,7 +804,7 @@ static id kzMinimal(id self, SEL _cmd) {
     @try { v = origMinimal ? origMinimal(self, _cmd) : nil; } @catch (...) {}
     if ([v isKindOfClass:[UIView class]]) {
         if (KZIsRecording(self)) KZInjectInto((UIView *)v, @"minimalView");
-        else if (KZPetOn() && !KZPrefBool(@"petRightOn", NO)) KZInjectPet((UIView *)v, 0);
+        else if (KZPetOn()) KZInjectPet((UIView *)v, 0);
     }
     return v;
 }
@@ -829,6 +830,13 @@ static NSInteger kzPref(id self, SEL _cmd) {
                [NSString stringWithFormat:@"[layout] preferred %ld -> %ld", (long)v, (long)out]);
         return out;
     }
+    if (KZPetOn() && KZPrefBool(@"petStretch", YES)) {
+        NSInteger want = (NSInteger)KZPrefNum(@"petStretchMode", 3);
+        NSInteger out = MAX(v, want);
+        KZOnce([NSString stringWithFormat:@"petpref-%ld", (long)out],
+               [NSString stringWithFormat:@"[layout] 宠物拉长 preferred %ld -> %ld", (long)v, (long)out]);
+        return out;
+    }
     return v;
 }
 static NSInteger (*origMax)(id, SEL);
@@ -839,6 +847,11 @@ static NSInteger kzMax(id self, SEL _cmd) {
         NSInteger out = MAX(v, 3);
         KZOnce([NSString stringWithFormat:@"max-%ld", (long)out],
                [NSString stringWithFormat:@"[layout] max %ld -> %ld", (long)v, (long)out]);
+        return out;
+    }
+    if (KZPetOn() && KZPrefBool(@"petStretch", YES)) {
+        NSInteger want = (NSInteger)KZPrefNum(@"petStretchMode", 3);
+        NSInteger out = MAX(v, MAX(3, want));
         return out;
     }
     return v;

@@ -64,6 +64,16 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
+			<true/>
+			<key>key</key>
+			<string>petStretch</string>
+			<key>label</key>
+			<string>岛加长</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
 			<false/>
 			<key>key</key>
 			<string>petMirrorLeft</string>
