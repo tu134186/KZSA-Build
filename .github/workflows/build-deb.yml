@@ -15,8 +15,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 30
+    runs-on: macos-15-intel
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -45,7 +45,12 @@ jobs:
         run: |
           git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
-          brew install ldid xz dpkg
+          # macos-15-intel 上 brew 最后会因 link 警告返回 1，但 ldid / xz / dpkg 实际已装好
+          brew install ldid xz dpkg || true
+          hash -r || true
+          command -v ldid
+          command -v xz
+          command -v dpkg-deb
           if ! find "$HOME/theos/sdks" -maxdepth 1 -name '*.sdk' -type d | grep -q .; then
             git clone --depth 1 https://github.com/theos/sdks.git "$RUNNER_TEMP/theos-sdks"
             cp -R "$RUNNER_TEMP/theos-sdks/"*.sdk "$HOME/theos/sdks/"
