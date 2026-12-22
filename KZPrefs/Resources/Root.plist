@@ -7,8 +7,6 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>功能开关</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -44,21 +42,11 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
-			<false/>
+			<true/>
 			<key>key</key>
-			<string>petEnabled</string>
+			<string>stretchOn</string>
 			<key>label</key>
-			<string>启用宠物</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>key</key>
-			<string>petRightOn</string>
-			<key>label</key>
-			<string>右侧显示</string>
+			<string>录屏加长</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -66,35 +54,69 @@
 			<key>default</key>
 			<true/>
 			<key>key</key>
-			<string>petStretch</string>
+			<string>danceOn</string>
 			<key>label</key>
-			<string>岛加长</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>key</key>
-			<string>petMirrorLeft</string>
-			<key>label</key>
-			<string>左岛镜像</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>key</key>
-			<string>petMirrorRight</string>
-			<key>label</key>
-			<string>右岛镜像</string>
+			<string>右侧跳舞</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>detail</key>
+			<string>KZPresetListController</string>
+			<key>key</key>
+			<string>eyePreset</string>
 			<key>label</key>
-			<string>外观调节</string>
+			<string>左岛素材</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>detail</key>
+			<string>KZDanceListController</string>
+			<key>key</key>
+			<string>danceSet</string>
+			<key>label</key>
+			<string>跳舞素材</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>openMaterialDir</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>素材目录</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>showFeatureHelp</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>功能说明</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>1.5</real>
+			<key>key</key>
+			<string>duration</string>
+			<key>label</key>
+			<string>动画速度</string>
+			<key>max</key>
+			<real>5.0</real>
+			<key>min</key>
+			<real>0.2</real>
+			<key>step</key>
+			<real>0.1</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -148,22 +170,6 @@
 			<key>cell</key>
 			<string>PSStaticTextCell</string>
 			<key>default</key>
-			<real>1.5</real>
-			<key>key</key>
-			<string>duration</string>
-			<key>label</key>
-			<string>动画速度</string>
-			<key>max</key>
-			<real>5.0</real>
-			<key>min</key>
-			<real>0.2</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
 			<real>0.5</real>
 			<key>key</key>
 			<string>breatheDur</string>
@@ -193,88 +199,12 @@
 			<real>0.1</real>
 		</dict>
 		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>1.0</real>
-			<key>key</key>
-			<string>petScale</string>
-			<key>label</key>
-			<string>宠物大小</string>
-			<key>max</key>
-			<real>1.3</real>
-			<key>min</key>
-			<real>0.3</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.09</real>
-			<key>key</key>
-			<string>petSpeed</string>
-			<key>label</key>
-			<string>动画间隔</string>
-			<key>max</key>
-			<real>0.3</real>
-			<key>min</key>
-			<real>0.02</real>
-			<key>step</key>
-			<real>0.01</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>素材管理</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkCell</string>
-			<key>detail</key>
-			<string>KZPresetListController</string>
-			<key>key</key>
-			<string>eyePreset</string>
-			<key>label</key>
-			<string>当前素材</string>
-		</dict>
-		<dict>
 			<key>action</key>
-			<string>importPhoto</string>
+			<string>resetAll</string>
 			<key>cell</key>
 			<string>PSButtonCell</string>
 			<key>label</key>
-			<string>替换素材</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>importPetLeft</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>导入左岛</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>importPetRight</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>导入右岛</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>clearPet</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>清空素材</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
+			<string>恢复默认</string>
 		</dict>
 	</array>
 	<key>title</key>

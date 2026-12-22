@@ -6,6 +6,6 @@ KZPrefs_FILES = KZPrefs.mm
 KZPrefs_INSTALL_PATH = /Library/PreferenceBundles
 KZPrefs_FRAMEWORKS = UIKit Foundation UniformTypeIdentifiers
 KZPrefs_CFLAGS = -fobjc-arc
-KZPrefs_LDFLAGS = -undefined dynamic_lookup
+KZPrefs_LDFLAGS = -undefined dynamic_lookup -lz
 
 include $(THEOS_MAKE_PATH)/bundle.mk

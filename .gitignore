@@ -1,5 +1,0 @@
-kuaidi/prod/
-kuaidi/out/
-kuaidi/*.xcodeproj/
-kuaidi/build.log
-.DS_Store
