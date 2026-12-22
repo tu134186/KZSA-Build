@@ -13,7 +13,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.0.20"
+#define KZ_VER "2.0.21"
 
 #pragma mark - 日志
 

@@ -70,6 +70,10 @@ jobs:
           assert subprocess.check_output(['dpkg-deb','-f',str(deb),'Version'],text=True).strip() == os.environ['DELIVERY_VERSION']
           dest = Path('_unpacked'); subprocess.run(['dpkg-deb','-x',str(deb),str(dest)], check=True)
           assert len(list(dest.rglob('KZSA.dylib'))) == 1
+          prefbin = next(dest.rglob('KZPrefs.bundle/KZPrefs'))
+          nmout = subprocess.check_output(['nm', '-u', str(prefbin)], text=True)
+          bad = [l.strip() for l in nmout.splitlines() if 'KZ' in l]
+          assert not bad, ('KZPrefs 里有未定义的 KZ 符号（ObjC/ObjC++ 符号名不一致）', bad)
           out = Path('_delivery'); out.mkdir(exist_ok=True)
           shutil.copy2(deb, out/(os.environ['DELIVERY_VERSION'] + '-KZSA.deb'))
           (out/'BUILD-VERIFICATION.txt').write_text('ok\n')
