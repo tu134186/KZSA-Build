@@ -6,7 +6,7 @@
 #import <notify.h>
 #import <objc/message.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
-#import <zlib.h>
+#import "KZZip.h"
 
 #define KZ_DOMAIN @"com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
@@ -261,7 +261,6 @@ static UIImage *KZNormalizeFrame(UIImage *img) {
 
 static BOOL KZDirWritable(NSString *dir);
 static BOOL KZIsImageExt(NSString *name);
-static NSArray<NSDictionary *> *KZUnzipData(NSData *data);
 
 static NSString *KZEyeRootExisting(void) {
     NSString *saved = KZPrefStr(kKZKeyEyeRoot);
@@ -664,6 +663,7 @@ static void KZEyeMigrateLegacy(void) {
 
     NSInteger ok = 0, ow = 0;
     NSString *lastName = nil;
+    NSString *firstZipErr = nil;
     for (NSURL *u in urls) {
         @autoreleasepool {
             BOOL access = [u startAccessingSecurityScopedResource];
@@ -672,7 +672,12 @@ static void KZEyeMigrateLegacy(void) {
             if (data.length < 100) continue;
 
             if ([u.pathExtension.lowercaseString isEqualToString:@"zip"]) {
-                NSArray<NSDictionary *> *entries = KZUnzipData(data);
+                NSString *zipErr = nil;
+                NSArray<NSDictionary *> *entries = KZUnzipDataWithError(data, &zipErr);
+                if (entries.count == 0 && zipErr.length) {
+                    if (!firstZipErr) firstZipErr = zipErr;
+                    continue;
+                }
                 NSMutableArray<NSDictionary *> *imgs = [NSMutableArray array];
                 for (NSDictionary *e in entries) {
                     NSString *en = e[@"name"];
@@ -715,7 +720,7 @@ static void KZEyeMigrateLegacy(void) {
     }
 
     if (ok == 0) {
-        KZShowAlert(self, @"没导进来", @"文件读不出图片（要 png / jpg 的图片；zip 里也要是图片），换一个试试");
+        KZShowAlert(self, @"没导进来", firstZipErr.length ? firstZipErr : @"文件读不出图片（要 png / jpg 的图片；zip 里也要是图片），换一个试试");
         return;
     }
     if (ok == 1 && lastName.length) KZPrefSet(kKZKeyEyeSet, lastName);   // 单张导入：自动选中它
@@ -730,98 +735,6 @@ static void KZEyeMigrateLegacy(void) {
 @end
 
 #pragma mark - 跳舞素材（zip 导入 + 目录切换）
-
-static uint16_t KZLe16(const uint8_t *p) { return (uint16_t)(p[0] | ((uint16_t)p[1] << 8)); }
-static uint32_t KZLe32(const uint8_t *p) {
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
-}
-
-// 纯 deflate 解压（zip 里 method=8 的条目）
-static NSData *KZInflateRaw(NSData *in, NSUInteger hint) {
-    if (!in.length) return nil;
-    z_stream zs;
-    memset(&zs, 0, sizeof(zs));
-    if (inflateInit2(&zs, -MAX_WBITS) != Z_OK) return nil;
-    NSUInteger cap = hint > 256 ? hint : 256;
-    if (cap > 64 * 1024 * 1024) cap = 64 * 1024 * 1024;
-    NSMutableData *out = [NSMutableData dataWithLength:cap];
-    zs.next_in = (Bytef *)in.bytes;
-    zs.avail_in = (uInt)in.length;
-    zs.next_out = (Bytef *)out.mutableBytes;
-    zs.avail_out = (uInt)out.length;
-    for (;;) {
-        int rc = inflate(&zs, Z_NO_FLUSH);
-        if (rc == Z_STREAM_END) break;
-        if (rc != Z_OK) { inflateEnd(&zs); return nil; }
-        if (zs.avail_out == 0) {
-            NSUInteger old = out.length;
-            if (old > 64 * 1024 * 1024) { inflateEnd(&zs); return nil; }
-            NSUInteger grow = old > 256 ? old : 256;
-            [out increaseLengthBy:grow];
-            zs.next_out = (Bytef *)out.mutableBytes + old;
-            zs.avail_out = (uInt)grow;
-        }
-    }
-    NSUInteger produced = zs.total_out;
-    inflateEnd(&zs);
-    [out setLength:produced];
-    return out;
-}
-
-// 读 zip 中央目录，返回 @[ @{@"name": NSString, @"data": NSData} ]（跳过目录/__MACOSX/.DS_Store）
-static NSArray<NSDictionary *> *KZUnzipData(NSData *data) {
-    NSMutableArray *out = [NSMutableArray array];
-    const uint8_t *b = (const uint8_t *)data.bytes;
-    NSUInteger len = data.length;
-    if (!b || len < 22) return out;
-
-    NSInteger eocd = -1;
-    NSUInteger scanStart = len > 65557 ? len - 65557 : 0;
-    for (NSInteger i = (NSInteger)len - 22; i >= (NSInteger)scanStart; i--) {
-        if (b[i] == 0x50 && b[i + 1] == 0x4b && b[i + 2] == 0x05 && b[i + 3] == 0x06) { eocd = i; break; }
-    }
-    if (eocd < 0) return out;
-    uint16_t count = KZLe16(b + eocd + 10);
-    uint32_t cdOff = KZLe32(b + eocd + 16);
-    NSUInteger p = cdOff;
-
-    for (uint16_t i = 0; i < count; i++) {
-        if (p + 46 > len) break;
-        if (!(b[p] == 0x50 && b[p + 1] == 0x4b && b[p + 2] == 0x01 && b[p + 3] == 0x02)) break;
-        uint16_t method = KZLe16(b + p + 10);
-        uint32_t compSize = KZLe32(b + p + 20);
-        uint32_t uncompSize = KZLe32(b + p + 24);
-        uint16_t nameLen = KZLe16(b + p + 28);
-        uint16_t extraLen = KZLe16(b + p + 30);
-        uint16_t commentLen = KZLe16(b + p + 32);
-        uint32_t localOff = KZLe32(b + p + 42);
-        if (p + 46 + nameLen > len) break;
-        NSData *nameData = [data subdataWithRange:NSMakeRange(p + 46, nameLen)];
-        NSString *name = [[NSString alloc] initWithData:nameData encoding:NSUTF8StringEncoding];
-        if (!name) name = [[NSString alloc] initWithData:nameData encoding:NSISOLatin1StringEncoding];
-        p += 46 + nameLen + extraLen + commentLen;
-        if (!name.length) continue;
-        if ([name hasSuffix:@"/"]) continue;
-        if ([name hasPrefix:@"__MACOSX/"]) continue;
-        NSString *base = [name lastPathComponent];
-        if ([base hasPrefix:@"._"]) continue;
-        if ([base isEqualToString:@".DS_Store"]) continue;
-
-        if ((NSUInteger)localOff + 30 > len) continue;
-        if (!(b[localOff] == 0x50 && b[localOff + 1] == 0x4b && b[localOff + 2] == 0x03 && b[localOff + 3] == 0x04)) continue;
-        uint16_t lNameLen = KZLe16(b + localOff + 26);
-        uint16_t lExtraLen = KZLe16(b + localOff + 28);
-        NSUInteger dataStart = (NSUInteger)localOff + 30 + lNameLen + lExtraLen;
-        if (dataStart + compSize > len) continue;
-        NSData *raw = [data subdataWithRange:NSMakeRange(dataStart, compSize)];
-        NSData *payload = nil;
-        if (method == 0) payload = raw;
-        else if (method == 8) payload = KZInflateRaw(raw, uncompSize);
-        if (!payload.length) continue;
-        [out addObject:@{@"name": name, @"data": payload}];
-    }
-    return out;
-}
 
 static BOOL KZIsImageExt(NSString *name) {
     static NSSet *exts = nil;
@@ -956,7 +869,12 @@ static NSArray<NSString *> *KZDanceSetNames(void) {
         return;
     }
 
-    NSArray<NSDictionary *> *entries = KZUnzipData(zip);
+    NSString *zipErr = nil;
+    NSArray<NSDictionary *> *entries = KZUnzipDataWithError(zip, &zipErr);
+    if (entries.count == 0 && zipErr.length) {
+        KZShowAlert(self, @"读不出这个 zip", zipErr);
+        return;
+    }
     NSMutableArray<NSDictionary *> *imgs = [NSMutableArray array];
     for (NSDictionary *e in entries) {
         NSString *en = e[@"name"];

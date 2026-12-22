@@ -35,6 +35,12 @@ jobs:
               f.write('DELIVERY_VERSION=' + version + '\n')
           PY
 
+      - name: Test zip parser
+        run: |
+          python3 tests/make_zips.py /tmp/kzsa-zips
+          clang -fobjc-arc -Wall -framework Foundation -I KZPrefs KZPrefs/KZZip.m tests/ziptest.m -lz -o /tmp/kzsaziptest
+          /tmp/kzsaziptest /tmp/kzsa-zips
+
       - name: Install build dependencies
         run: |
           git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
