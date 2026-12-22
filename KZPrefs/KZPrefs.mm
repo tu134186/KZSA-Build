@@ -32,6 +32,28 @@ static void KZPrefClear(NSString *key) {
 }
 static void KZPost(void) { notify_post(KZ_NOTIFY); }
 
+// 偏好键名集中管理（字符串值与原代码逐字一致）
+static NSString *const kKZKeyEnabled = @"enabled";
+static NSString *const kKZKeyHideDot = @"hideDot";
+static NSString *const kKZKeyBreathe = @"breathe";
+static NSString *const kKZKeyBreatheDur = @"breatheDur";
+static NSString *const kKZKeyBreatheMin = @"breatheMin";
+static NSString *const kKZKeyScale = @"scale";
+static NSString *const kKZKeyOffX = @"offX";
+static NSString *const kKZKeyOffY = @"offY";
+static NSString *const kKZKeyDuration = @"duration";
+static NSString *const kKZKeyEyeRoot = @"eyeRoot";
+static NSString *const kKZKeyEyeSet = @"eyeSet";
+static NSString *const kKZKeyEyeCustomItems = @"eyeCustomItems";
+static NSString *const kKZKeyEyeOrder = @"eyeOrder";
+static NSString *const kKZKeyEyePreset = @"eyePreset";
+static NSString *const kKZKeyDanceRoot = @"danceRoot";
+static NSString *const kKZKeyDanceSet = @"danceSet";
+static NSString *const kKZKeyDanceSpeed = @"danceSpeed";
+static NSString *const kKZKeyDanceOn = @"danceOn";
+static NSString *const kKZKeyStretchOn = @"stretchOn";
+
+
 static void KZShowAlert(UIViewController *vc, NSString *title, NSString *msg) {
     if (!vc) return;
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -242,7 +264,7 @@ static BOOL KZIsImageExt(NSString *name);
 static NSArray<NSDictionary *> *KZUnzipData(NSData *data);
 
 static NSString *KZEyeRootExisting(void) {
-    NSString *saved = KZPrefStr(@"eyeRoot");
+    NSString *saved = KZPrefStr(kKZKeyEyeRoot);
     NSFileManager *fm = [NSFileManager defaultManager];
     BOOL isDir = NO;
     if ([saved isKindOfClass:[NSString class]] && saved.length &&
@@ -258,7 +280,7 @@ static NSString *KZEyeRootExisting(void) {
 static NSString *KZEyeRootEnsure(void) {
     NSFileManager *fm = [NSFileManager defaultManager];
     NSMutableArray *cands = [NSMutableArray array];
-    NSString *saved = KZPrefStr(@"eyeRoot");
+    NSString *saved = KZPrefStr(kKZKeyEyeRoot);
     if ([saved isKindOfClass:[NSString class]] && saved.length) [cands addObject:saved];
     [cands addObject:@"/var/mobile/DynamicIsland/eye_sets"];
     [cands addObject:@"/var/jb/var/mobile/DynamicIsland/eye_sets"];
@@ -270,7 +292,7 @@ static NSString *KZEyeRootEnsure(void) {
             [fm createDirectoryAtPath:c withIntermediateDirectories:YES attributes:nil error:nil];
         }
         if (KZDirWritable(c)) {
-            if (!saved || ![c isEqualToString:saved]) KZPrefSet(@"eyeRoot", c);
+            if (!saved || ![c isEqualToString:saved]) KZPrefSet(kKZKeyEyeRoot, c);
             return c;
         }
     }
@@ -295,7 +317,7 @@ static NSArray<NSString *> *KZEyeFileNames(void) {
         if (!nm.length || [nm isEqualToString:KZ_EYE_BUILTIN]) continue;
         if (![names containsObject:nm]) [names addObject:nm];
     }
-    id order = KZPrefRaw(@"eyeOrder");
+    id order = KZPrefRaw(kKZKeyEyeOrder);
     if ([order isKindOfClass:[NSArray class]]) {
         NSMutableArray *sorted = [NSMutableArray array];
         for (id o in (NSArray *)order) {
@@ -312,7 +334,7 @@ static NSArray<NSString *> *KZEyeFileNames(void) {
 }
 
 static NSString *KZEyeSelName(void) {
-    NSString *n = KZPrefStr(@"eyeSet");
+    NSString *n = KZPrefStr(kKZKeyEyeSet);
     if (![n isKindOfClass:[NSString class]] || n.length == 0) return KZ_EYE_BUILTIN;
     return n;
 }
@@ -320,20 +342,20 @@ static NSString *KZEyeSelName(void) {
 static void KZEyeOrderAdd(NSString *name) {
     if (!name.length || [name isEqualToString:KZ_EYE_BUILTIN]) return;
     NSMutableArray *ord = [NSMutableArray array];
-    id cur = KZPrefRaw(@"eyeOrder");
+    id cur = KZPrefRaw(kKZKeyEyeOrder);
     if ([cur isKindOfClass:[NSArray class]]) [ord addObjectsFromArray:(NSArray *)cur];
     if (![ord containsObject:name]) {
         [ord addObject:name];
-        KZPrefSet(@"eyeOrder", ord);
+        KZPrefSet(kKZKeyEyeOrder, ord);
     }
 }
 
 static void KZEyeOrderRemove(NSString *name) {
-    id cur = KZPrefRaw(@"eyeOrder");
+    id cur = KZPrefRaw(kKZKeyEyeOrder);
     if (![cur isKindOfClass:[NSArray class]] || !name.length) return;
     NSMutableArray *o2 = [cur mutableCopy];
     [o2 removeObject:name];
-    KZPrefSet(@"eyeOrder", o2);
+    KZPrefSet(kKZKeyEyeOrder, o2);
 }
 
 // 写轮眼图片：保留透明底，最长边超过 320 就缩到 320，统一存 PNG
@@ -373,7 +395,7 @@ static void KZEyeMigrateLegacy(void) {
     static NSArray *oldNames = nil;
     if (!oldNames) oldNames = @[@"单勾玉", @"双勾玉", @"鼬", @"佐助", @"带土", @"止水", @"泉奈", @"斑"];
 
-    id items = KZPrefRaw(@"eyeCustomItems");
+    id items = KZPrefRaw(kKZKeyEyeCustomItems);
     NSMutableArray *namesByIdx = [NSMutableArray array];
     if ([items isKindOfClass:[NSArray class]] && [(NSArray *)items count]) {
         NSString *root = KZEyeRootEnsure();
@@ -397,45 +419,65 @@ static void KZEyeMigrateLegacy(void) {
                 NSString *path = [root stringByAppendingPathComponent:[nm stringByAppendingPathExtension:@"png"]];
                 if ([png writeToFile:path atomically:YES]) KZEyeOrderAdd(nm);
             }
-            KZPrefClear(@"eyeCustomItems");
+            KZPrefClear(kKZKeyEyeCustomItems);
         }
     }
 
-    id ep = KZPrefRaw(@"eyePreset");
+    id ep = KZPrefRaw(kKZKeyEyePreset);
     if (ep) {
         NSInteger idx = [ep integerValue];
         NSString *nm = nil;
         if (idx >= 0 && idx < 8) nm = oldNames[idx];
         else if (idx >= 8 && (idx - 8) < (NSInteger)namesByIdx.count) nm = namesByIdx[idx - 8];
         if ([nm isKindOfClass:[NSString class]] && nm.length) {
-            if ([nm isEqualToString:KZ_EYE_BUILTIN]) KZPrefClear(@"eyeSet");
-            else KZPrefSet(@"eyeSet", nm);
+            if ([nm isEqualToString:KZ_EYE_BUILTIN]) KZPrefClear(kKZKeyEyeSet);
+            else KZPrefSet(kKZKeyEyeSet, nm);
         }
-        KZPrefClear(@"eyePreset");
+        KZPrefClear(kKZKeyEyePreset);
     }
 }
 
-@interface KZPresetListController : PSListController <UIDocumentPickerDelegate> {
+#pragma mark - 素材列表公共基类（左岛素材 / 跳舞素材共用）
+
+// 两个列表页的操作完全一样（点一下切换 / 长按编辑 / 红减号删除 / 导入素材），
+// 这里只保留一份；子类只提供「名字从哪来、选中哪个键、删除怎么删、怎么导入」。
+@interface KZPickListController : PSListController <UIDocumentPickerDelegate> {
     BOOL _kzEditMode;
     BOOL _kzLongPressed;
 }
-- (void)kzExitEdit;
-- (void)kzDeleteRow:(UIButton *)b;
+- (NSString *)kzGroupTitle;
+- (void)kzPrepare;
+- (NSString *)kzBuiltinName;
+- (NSString *)kzSelectionKey;
+- (NSString *)kzCurrentName;
+- (NSArray<NSString *> *)kzCustomNames;
+- (void)kzDeleteCustomName:(NSString *)name;
+- (void)kzImport;
+- (void)kzHandlePickedURLs:(NSArray<NSURL *> *)urls;
 @end
 
-@implementation KZPresetListController
+@implementation KZPickListController
+
+- (NSString *)kzGroupTitle { return @""; }
+- (void)kzPrepare {}
+- (NSString *)kzBuiltinName { return @""; }
+- (NSString *)kzSelectionKey { return @""; }
+- (NSString *)kzCurrentName { return [self kzBuiltinName]; }
+- (NSArray<NSString *> *)kzCustomNames { return @[]; }
+- (void)kzDeleteCustomName:(NSString *)name { (void)name; }
+- (void)kzImport {}
+- (void)kzHandlePickedURLs:(NSArray<NSURL *> *)urls { (void)urls; }
 
 - (id)specifiers {
     if (_specifiers == nil) {
-        KZEyeMigrateLegacy();
+        [self kzPrepare];
         NSMutableArray *arr = [NSMutableArray array];
-        [arr addObject:[PSSpecifier groupSpecifierWithName:@"点一下即可切换（左岛 / 分离独立岛共用）"]];
+        [arr addObject:[PSSpecifier groupSpecifierWithName:[self kzGroupTitle]]];
 
-        NSArray<NSString *> *names = KZEyeFileNames();
-        NSString *cur = KZEyeSelName();
-        if (![cur isEqualToString:KZ_EYE_BUILTIN] && ![names containsObject:cur]) cur = KZ_EYE_BUILTIN;
+        NSArray<NSString *> *names = [self kzCustomNames];
+        NSString *cur = [self kzCurrentName];
 
-        NSMutableArray<NSString *> *all = [NSMutableArray arrayWithObject:KZ_EYE_BUILTIN];
+        NSMutableArray<NSString *> *all = [NSMutableArray arrayWithObject:[self kzBuiltinName]];
         [all addObjectsFromArray:names];
 
         for (NSInteger i = 0; i < (NSInteger)all.count; i++) {
@@ -444,7 +486,7 @@ static void KZEyeMigrateLegacy(void) {
             PSSpecifier *s = [PSSpecifier preferenceSpecifierNamed:title
                                                             target:self set:nil get:nil detail:nil
                                                               cell:PSButtonCell edit:nil];
-            [s setButtonAction:@selector(pickPreset:)];
+            [s setButtonAction:@selector(kzPickCell:)];
             [s setProperty:@(i) forKey:@"kzIndex"];
             [s setProperty:name forKey:@"kzName"];
             [arr addObject:s];
@@ -453,7 +495,7 @@ static void KZEyeMigrateLegacy(void) {
         PSSpecifier *imp = [PSSpecifier preferenceSpecifierNamed:@"导入素材"
                                                           target:self set:nil get:nil detail:nil
                                                             cell:PSButtonCell edit:nil];
-        [imp setButtonAction:@selector(kzImportEye)];
+        [imp setButtonAction:@selector(kzImport)];
         [arr addObject:imp];
 
         _specifiers = arr;
@@ -473,7 +515,7 @@ static void KZEyeMigrateLegacy(void) {
     [self reloadSpecifiers];
 }
 
-- (void)pickPreset:(id)sender {
+- (void)kzPickCell:(id)sender {
     NSString *name = nil;
     @try {
         if ([sender respondsToSelector:@selector(propertyForKey:)]) name = [sender propertyForKey:@"kzName"];
@@ -485,8 +527,8 @@ static void KZEyeMigrateLegacy(void) {
     } @catch (...) {}
     if (![name isKindOfClass:[NSString class]] || name.length == 0) return;
 
-    if ([name isEqualToString:KZ_EYE_BUILTIN]) KZPrefClear(@"eyeSet");
-    else KZPrefSet(@"eyeSet", name);
+    if ([name isEqualToString:[self kzBuiltinName]]) KZPrefClear([self kzSelectionKey]);
+    else KZPrefSet([self kzSelectionKey], name);
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];
@@ -497,8 +539,8 @@ static void KZEyeMigrateLegacy(void) {
     CGPoint pt = [g locationInView:self.table];
     NSIndexPath *ip = [self.table indexPathForRowAtPoint:pt];
     if (!ip) return;
-    NSArray<NSString *> *names = KZEyeFileNames();
-    if (ip.row <= 0) return;                          // row 0 = 内置「鼬」
+    NSArray<NSString *> *names = [self kzCustomNames];
+    if (ip.row <= 0) return;                          // row 0 = 内置素材，不能删
     if (ip.row > (NSInteger)names.count) return;      // 最后一行是「导入素材」
     _kzEditMode = YES;
     _specifiers = nil;
@@ -520,7 +562,7 @@ static void KZEyeMigrateLegacy(void) {
 
 - (void)tableView:(UITableView *)tv willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)ip {
     if (!_kzEditMode) { cell.accessoryView = nil; return; }
-    NSArray<NSString *> *names = KZEyeFileNames();
+    NSArray<NSString *> *names = [self kzCustomNames];
     if (ip.row <= 0) { cell.accessoryView = nil; return; }
     if (ip.row > (NSInteger)names.count) { cell.accessoryView = nil; return; }
     UIButton *minus = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -538,24 +580,51 @@ static void KZEyeMigrateLegacy(void) {
 
 - (void)kzDeleteRow:(UIButton *)b {
     NSInteger row = b.tag - 9000;
-    NSArray<NSString *> *names = KZEyeFileNames();
+    NSArray<NSString *> *names = [self kzCustomNames];
     NSInteger ci = row - 1;
     if (ci < 0 || ci >= (NSInteger)names.count) return;
     NSString *name = names[ci];
-    NSString *path = KZEyeFilePath(name);
-    if (path.length) [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
-    NSString *cur = KZEyeSelName();
-    if ([cur isEqualToString:name]) KZPrefClear(@"eyeSet");
-    KZEyeOrderRemove(name);
+    [self kzDeleteCustomName:name];
+    if ([[self kzCurrentName] isEqualToString:name]) KZPrefClear([self kzSelectionKey]);
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];
-    if (KZEyeFileNames().count == 0) [self kzExitEdit];
+    if ([self kzCustomNames].count == 0) [self kzExitEdit];
 }
 
-#pragma mark 导入左岛素材（图片 / zip，名字用文件名）
+- (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    [self kzHandlePickedURLs:urls];
+}
 
-- (void)kzImportEye {
+@end
+
+#pragma mark - 左岛素材列表
+
+@interface KZPresetListController : KZPickListController
+@end
+
+@implementation KZPresetListController
+
+- (NSString *)kzGroupTitle { return @"点一下即可切换（左岛 / 分离独立岛共用）"; }
+- (void)kzPrepare { KZEyeMigrateLegacy(); }
+- (NSString *)kzBuiltinName { return KZ_EYE_BUILTIN; }
+- (NSString *)kzSelectionKey { return kKZKeyEyeSet; }
+
+- (NSString *)kzCurrentName {
+    NSString *cur = KZEyeSelName();
+    if (![cur isEqualToString:KZ_EYE_BUILTIN] && ![KZEyeFileNames() containsObject:cur]) cur = KZ_EYE_BUILTIN;
+    return cur;
+}
+
+- (NSArray<NSString *> *)kzCustomNames { return KZEyeFileNames(); }
+
+- (void)kzDeleteCustomName:(NSString *)name {
+    NSString *path = KZEyeFilePath(name);
+    if (path.length) [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+    KZEyeOrderRemove(name);
+}
+
+- (void)kzImport {
     NSMutableArray *types = [NSMutableArray array];
     [types addObjectsFromArray:KZImagePickTypes()];
     [types addObjectsFromArray:KZZipPickTypes()];
@@ -585,7 +654,7 @@ static void KZEyeMigrateLegacy(void) {
     return YES;
 }
 
-- (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+- (void)kzHandlePickedURLs:(NSArray<NSURL *> *)urls {
     if (!urls.count) return;
     NSString *root = KZEyeRootEnsure();
     if (!root.length) {
@@ -649,7 +718,7 @@ static void KZEyeMigrateLegacy(void) {
         KZShowAlert(self, @"没导进来", @"文件读不出图片（要 png / jpg 的图片；zip 里也要是图片），换一个试试");
         return;
     }
-    if (ok == 1 && lastName.length) KZPrefSet(@"eyeSet", lastName);   // 单张导入：自动选中它
+    if (ok == 1 && lastName.length) KZPrefSet(kKZKeyEyeSet, lastName);   // 单张导入：自动选中它
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];
@@ -773,7 +842,7 @@ static BOOL KZDirWritable(NSString *dir) {
 static NSString *KZDanceRootEnsure(void) {
     NSFileManager *fm = [NSFileManager defaultManager];
     NSMutableArray *cands = [NSMutableArray array];
-    NSString *saved = KZPrefStr(@"danceRoot");
+    NSString *saved = KZPrefStr(kKZKeyDanceRoot);
     if ([saved isKindOfClass:[NSString class]] && saved.length) [cands addObject:saved];
     [cands addObject:@"/var/mobile/DynamicIsland/dance_sets"];
     [cands addObject:@"/var/jb/var/mobile/DynamicIsland/dance_sets"];
@@ -786,7 +855,7 @@ static NSString *KZDanceRootEnsure(void) {
             [fm createDirectoryAtPath:c withIntermediateDirectories:YES attributes:nil error:nil];
         }
         if (KZDirWritable(c)) {
-            if (!saved || ![c isEqualToString:saved]) KZPrefSet(@"danceRoot", c);
+            if (!saved || ![c isEqualToString:saved]) KZPrefSet(kKZKeyDanceRoot, c);
             return c;
         }
     }
@@ -794,7 +863,7 @@ static NSString *KZDanceRootEnsure(void) {
 }
 
 static NSArray<NSString *> *KZDanceSetNames(void) {
-    NSString *root = KZPrefStr(@"danceRoot");
+    NSString *root = KZPrefStr(kKZKeyDanceRoot);
     if (![root isKindOfClass:[NSString class]] || root.length == 0) return @[];
     NSFileManager *fm = [NSFileManager defaultManager];
     NSArray *items = [fm contentsOfDirectoryAtPath:root error:nil];
@@ -807,147 +876,36 @@ static NSArray<NSString *> *KZDanceSetNames(void) {
     return [a sortedArrayUsingSelector:@selector(compare:)];
 }
 
-@interface KZDanceListController : PSListController <UIDocumentPickerDelegate> {
-    BOOL _kzEditMode2;
-    BOOL _kzLongPressed2;
-}
-- (void)kzExitEdit2;
-- (void)kzDeleteDanceRow:(UIButton *)b;
+#pragma mark - 跳舞素材列表
+
+@interface KZDanceListController : KZPickListController
 @end
 
 @implementation KZDanceListController
 
-- (id)specifiers {
-    if (_specifiers == nil) {
-        NSMutableArray *arr = [NSMutableArray array];
-        [arr addObject:[PSSpecifier groupSpecifierWithName:@"点一下即可切换"]];
+- (NSString *)kzGroupTitle { return @"点一下即可切换"; }
+- (NSString *)kzBuiltinName { return KZ_DANCE_BUILTIN; }
+- (NSString *)kzSelectionKey { return kKZKeyDanceSet; }
 
-        NSString *cur = KZPrefStr(@"danceSet");
-        if (![cur isKindOfClass:[NSString class]] || cur.length == 0) cur = KZ_DANCE_BUILTIN;
-
-        NSMutableArray<NSString *> *names = [NSMutableArray arrayWithObject:KZ_DANCE_BUILTIN];
-        [names addObjectsFromArray:KZDanceSetNames()];
-
-        for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
-            NSString *name = names[i];
-            NSString *title = [name isEqualToString:cur] ? [@"✓  " stringByAppendingString:name] : name;
-            PSSpecifier *s = [PSSpecifier preferenceSpecifierNamed:title
-                                                            target:self set:nil get:nil detail:nil
-                                                              cell:PSButtonCell edit:nil];
-            [s setButtonAction:@selector(pickDance:)];
-            [s setProperty:@(i) forKey:@"kzIdx"];
-            [s setProperty:name forKey:@"kzName"];
-            [arr addObject:s];
-        }
-
-        PSSpecifier *imp = [PSSpecifier preferenceSpecifierNamed:@"导入素材"
-                                                          target:self set:nil get:nil detail:nil
-                                                            cell:PSButtonCell edit:nil];
-        [imp setButtonAction:@selector(kzImportDance)];
-        [arr addObject:imp];
-
-        _specifiers = arr;
-    }
-    if (!_kzLongPressed2) {
-        _kzLongPressed2 = YES;
-        UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(kzLongPress2:)];
-        lp.minimumPressDuration = 0.6;
-        [self.table addGestureRecognizer:lp];
-    }
-    return _specifiers;
+- (NSString *)kzCurrentName {
+    NSString *cur = KZPrefStr(kKZKeyDanceSet);
+    if (![cur isKindOfClass:[NSString class]] || cur.length == 0) cur = KZ_DANCE_BUILTIN;
+    return cur;
 }
 
-- (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated];
-    _specifiers = nil;
-    [self reloadSpecifiers];
-}
+- (NSArray<NSString *> *)kzCustomNames { return KZDanceSetNames(); }
 
-- (void)pickDance:(id)sender {
-    NSString *name = nil;
-    @try {
-        if ([sender respondsToSelector:@selector(propertyForKey:)]) name = [sender propertyForKey:@"kzName"];
-        if (![name isKindOfClass:[NSString class]] && [sender isKindOfClass:[UITableViewCell class]]) {
-            id sp = nil;
-            @try { sp = [(UITableViewCell *)sender valueForKey:@"specifier"]; } @catch (...) {}
-            if ([sp respondsToSelector:@selector(propertyForKey:)]) name = [sp propertyForKey:@"kzName"];
-        }
-    } @catch (...) {}
-    if (![name isKindOfClass:[NSString class]] || name.length == 0) return;
-
-    if ([name isEqualToString:KZ_DANCE_BUILTIN]) KZPrefClear(@"danceSet");
-    else KZPrefSet(@"danceSet", name);
-    KZPost();
-    _specifiers = nil;
-    [self reloadSpecifiers];
-}
-
-- (void)kzLongPress2:(UILongPressGestureRecognizer *)g {
-    if (g.state != UIGestureRecognizerStateBegan) return;
-    CGPoint pt = [g locationInView:self.table];
-    NSIndexPath *ip = [self.table indexPathForRowAtPoint:pt];
-    if (!ip) return;
-    NSArray<NSString *> *customs = KZDanceSetNames();
-    if (ip.row <= 0) return;                              // row 0 = 内置小狗跳舞，不能删
-    if (ip.row > (NSInteger)customs.count) return;        // 最后一行是导入素材
-    _kzEditMode2 = YES;
-    _specifiers = nil;
-    [self reloadSpecifiers];
-    if (!self.navigationItem.rightBarButtonItem) {
-        self.navigationItem.rightBarButtonItem =
-            [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
-                                                          target:self
-                                                          action:@selector(kzExitEdit2)];
-    }
-}
-
-- (void)kzExitEdit2 {
-    _kzEditMode2 = NO;
-    self.navigationItem.rightBarButtonItem = nil;
-    _specifiers = nil;
-    [self reloadSpecifiers];
-}
-
-- (void)tableView:(UITableView *)tv willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)ip {
-    if (!_kzEditMode2) { cell.accessoryView = nil; return; }
-    NSArray<NSString *> *customs = KZDanceSetNames();
-    if (ip.row <= 0) { cell.accessoryView = nil; return; }
-    if (ip.row > (NSInteger)customs.count) { cell.accessoryView = nil; return; }
-    UIButton *minus = [UIButton buttonWithType:UIButtonTypeCustom];
-    minus.frame = CGRectMake(0, 0, 26, 26);
-    minus.backgroundColor = [UIColor colorWithRed:1.0 green:0.23 blue:0.19 alpha:1.0];
-    minus.layer.cornerRadius = 13;
-    minus.clipsToBounds = YES;
-    [minus setTitle:@"\u2212" forState:UIControlStateNormal];
-    [minus setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    minus.titleLabel.font = [UIFont boldSystemFontOfSize:20];
-    minus.tag = 9100 + ip.row;
-    [minus addTarget:self action:@selector(kzDeleteDanceRow:) forControlEvents:UIControlEventTouchUpInside];
-    cell.accessoryView = minus;
-}
-
-- (void)kzDeleteDanceRow:(UIButton *)b {
-    NSInteger row = b.tag - 9100;
-    NSArray<NSString *> *customs = KZDanceSetNames();
-    NSInteger ci = row - 1;
-    if (ci < 0 || ci >= (NSInteger)customs.count) return;
-    NSString *name = customs[ci];
-    NSString *root = KZPrefStr(@"danceRoot");
+- (void)kzDeleteCustomName:(NSString *)name {
+    NSString *root = KZPrefStr(kKZKeyDanceRoot);
     if (root.length && name.length) {
         NSString *dir = [root stringByAppendingPathComponent:name];
         [[NSFileManager defaultManager] removeItemAtPath:dir error:nil];
     }
-    NSString *cur = KZPrefStr(@"danceSet");
-    if ([cur isKindOfClass:[NSString class]] && [cur isEqualToString:name]) KZPrefClear(@"danceSet");
-    KZPost();
-    _specifiers = nil;
-    [self reloadSpecifiers];
-    if (KZDanceSetNames().count == 0) [self kzExitEdit2];
 }
 
 #pragma mark 导入跳舞素材（zip）
 
-- (void)kzImportDance {
+- (void)kzImport {
     UIDocumentPickerViewController *d = KZMakeDocPicker(KZZipPickTypes());
     if (!d) {
         KZShowAlert(self, @"这个系统版本不支持从文件导入", nil);
@@ -958,7 +916,7 @@ static NSArray<NSString *> *KZDanceSetNames(void) {
     [self presentViewController:d animated:YES completion:nil];
 }
 
-- (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+- (void)kzHandlePickedURLs:(NSArray<NSURL *> *)urls {
     NSURL *u = urls.firstObject;
     if (!u) return;
     NSString *name = [[u.lastPathComponent stringByDeletingPathExtension]
@@ -1047,8 +1005,8 @@ static NSArray<NSString *> *KZDanceSetNames(void) {
         KZShowAlert(self, @"导入失败", @"zip 里的图片都读不出来，换一个 zip 试试");
         return;
     }
-    KZPrefSet(@"danceRoot", root);
-    KZPrefSet(@"danceSet", name);
+    KZPrefSet(kKZKeyDanceRoot, root);
+    KZPrefSet(kKZKeyDanceSet, name);
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];
@@ -1133,7 +1091,7 @@ static void KZPaintRed(UIView *v) {
     NSFileManager *fm = [NSFileManager defaultManager];
     BOOL isDir = NO;
     if (!([fm fileExistsAtPath:path isDirectory:&isDir] && isDir)) {
-        NSString *root = KZPrefStr(@"danceRoot");
+        NSString *root = KZPrefStr(kKZKeyDanceRoot);
         if ([root isKindOfClass:[NSString class]] && root.length &&
             [fm fileExistsAtPath:root isDirectory:&isDir] && isDir) path = root;
     }
@@ -1185,21 +1143,21 @@ static void KZPaintRed(UIView *v) {
 
 - (void)resetAll {
     // 只重置设置，不删导入的素材（左岛素材 / 跳舞素材都留着，只是切回默认）
-    KZPrefClear(@"eyePreset");
-    KZPrefClear(@"scale");
-    KZPrefClear(@"offX");
-    KZPrefClear(@"offY");
-    KZPrefClear(@"duration");
-    KZPrefClear(@"enabled");
-    KZPrefClear(@"breathe");
-    KZPrefClear(@"breatheDur");
-    KZPrefClear(@"breatheMin");
-    KZPrefClear(@"hideDot");
-    KZPrefClear(@"stretchOn");
-    KZPrefClear(@"danceOn");
-    KZPrefClear(@"danceSpeed");
-    KZPrefClear(@"danceSet");
-    KZPrefClear(@"eyeSet");
+    KZPrefClear(kKZKeyEyePreset);
+    KZPrefClear(kKZKeyScale);
+    KZPrefClear(kKZKeyOffX);
+    KZPrefClear(kKZKeyOffY);
+    KZPrefClear(kKZKeyDuration);
+    KZPrefClear(kKZKeyEnabled);
+    KZPrefClear(kKZKeyBreathe);
+    KZPrefClear(kKZKeyBreatheDur);
+    KZPrefClear(kKZKeyBreatheMin);
+    KZPrefClear(kKZKeyHideDot);
+    KZPrefClear(kKZKeyStretchOn);
+    KZPrefClear(kKZKeyDanceOn);
+    KZPrefClear(kKZKeyDanceSpeed);
+    KZPrefClear(kKZKeyDanceSet);
+    KZPrefClear(kKZKeyEyeSet);
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];

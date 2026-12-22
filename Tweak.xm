@@ -13,7 +13,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.0.17"
+#define KZ_VER "2.0.18"
 
 #pragma mark - 日志
 
@@ -63,7 +63,27 @@ static NSString *KZPrefStr(NSString *key) {
     return [v isKindOfClass:[NSString class]] ? v : nil;
 }
 
-#pragma mark - 素材（8 套内置 + 自定义导入）
+#pragma mark - 写轮眼素材（内置「鼬」+ eye_sets 文件式）
+
+// 偏好键名集中管理（字符串值与原代码逐字一致）
+static NSString *const kKZKeyEnabled = @"enabled";
+static NSString *const kKZKeyHideDot = @"hideDot";
+static NSString *const kKZKeyBreathe = @"breathe";
+static NSString *const kKZKeyBreatheDur = @"breatheDur";
+static NSString *const kKZKeyBreatheMin = @"breatheMin";
+static NSString *const kKZKeyScale = @"scale";
+static NSString *const kKZKeyOffX = @"offX";
+static NSString *const kKZKeyOffY = @"offY";
+static NSString *const kKZKeyDuration = @"duration";
+static NSString *const kKZKeyEyeRoot = @"eyeRoot";
+static NSString *const kKZKeyEyeSet = @"eyeSet";
+static NSString *const kKZKeyDanceRoot = @"danceRoot";
+static NSString *const kKZKeyDanceSet = @"danceSet";
+static NSString *const kKZKeyDanceSpeed = @"danceSpeed";
+static NSString *const kKZKeyDanceOn = @"danceOn";
+static NSString *const kKZKeyStretchOn = @"stretchOn";
+
+#pragma mark - 素材加载
 
 static UIImage *KZBase64Image(const char *b64) {
     if (!b64) return nil;
@@ -77,7 +97,7 @@ static UIImage *KZBase64Image(const char *b64) {
 #define KZ_EYE_BUILTIN @"鼬"
 
 static NSString *KZEyeRoot(void) {
-    NSString *root = KZPrefStr(@"eyeRoot");
+    NSString *root = KZPrefStr(kKZKeyEyeRoot);
     NSFileManager *fm = [NSFileManager defaultManager];
     BOOL isDir = NO;
     if ([root isKindOfClass:[NSString class]] && root.length &&
@@ -91,7 +111,7 @@ static NSString *KZEyeRoot(void) {
 }
 
 static NSString *KZEyeSelName(void) {
-    NSString *n = KZPrefStr(@"eyeSet");
+    NSString *n = KZPrefStr(kKZKeyEyeSet);
     if (![n isKindOfClass:[NSString class]] || n.length == 0) return KZ_EYE_BUILTIN;
     return n;
 }
@@ -197,12 +217,12 @@ static BOOL KZEyeAllowed(void) {
 // 如果原生红点没被藏掉（hideDot=NO），就只能让图案呼吸、黑底保持不透明，
 // 否则底下系统的红点会透上来，出现「两种颜色」。
 - (void)kzBreatheSync {
-    BOOL on = KZPrefBool(@"breathe", YES);
-    BOOL whole = KZPrefBool(@"hideDot", YES) && self.dotHidden;
-    double dur = KZPrefNum(@"breatheDur", 0.5);
+    BOOL on = KZPrefBool(kKZKeyBreathe, YES);
+    BOOL whole = KZPrefBool(kKZKeyHideDot, YES) && self.dotHidden;
+    double dur = KZPrefNum(kKZKeyBreatheDur, 0.5);
     if (dur < 0.10) dur = 0.10;
     if (dur > 3.00) dur = 3.00;
-    double minA = KZPrefNum(@"breatheMin", 0.30);
+    double minA = KZPrefNum(kKZKeyBreatheMin, 0.30);
     if (minA < 0.02) minA = 0.02;
     if (minA > 1.00) minA = 1.00;
 
@@ -262,7 +282,7 @@ static BOOL KZHasLabelInside(UIView *v, NSInteger depth) {
 static NSInteger KZHideSystemContent(UIView *host, UIView *eye) {
     if (!host) return 0;
     if (!gHiddenByUs) gHiddenByUs = [NSHashTable weakObjectsHashTable];
-    BOOL want = KZPrefBool(@"hideDot", YES);
+    BOOL want = KZPrefBool(kKZKeyHideDot, YES);
     NSInteger n = 0;
     for (UIView *s in [host.subviews copy]) {
         if (s == eye || s.tag == KZ_EYE_TAG) continue;
@@ -289,7 +309,7 @@ static void KZRestoreHiddenContent(void) {
 
 // 尺寸：不再受宿主高度限制（1.42 实测证明祖先不裁剪），允许溢出到岛外
 static CGFloat KZEyeSide(void) {
-    double sc = KZPrefNum(@"scale", 1.0);
+    double sc = KZPrefNum(kKZKeyScale, 1.0);
     if (sc < 0.05) sc = 1.0;
     if (sc > 3.0) sc = 3.0;
     CGFloat side = 24.0 * sc;
@@ -317,7 +337,7 @@ static KZEyeDot *KZMakeEye(CGFloat side) {
     v.img = iv;
     [v addSubview:iv];
 
-    double dur = KZPrefNum(@"duration", 1.5);
+    double dur = KZPrefNum(kKZKeyDuration, 1.5);
     if (dur < 0.05) dur = 1.5;
     v.spinDur = dur;
     [v kzApplyImage];
@@ -330,8 +350,8 @@ static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
     if (!eye || !host) return;
     CGRect b = host.bounds;
     CGFloat side = KZEyeSide();
-    double offx = KZPrefNum(@"offX", 0.0);
-    double offy = KZPrefNum(@"offY", 0.0);
+    double offx = KZPrefNum(kKZKeyOffX, 0.0);
+    double offy = KZPrefNum(kKZKeyOffY, 0.0);
 
     eye.frame = CGRectMake((CGRectGetWidth(b) - side) / 2.0 + offx,
                            (CGRectGetHeight(b) - side) / 2.0 + offy, side, side);
@@ -345,7 +365,7 @@ static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
         [eye kzApplyImage];
     }
 
-    double dur = KZPrefNum(@"duration", 1.5);
+    double dur = KZPrefNum(kKZKeyDuration, 1.5);
     if (dur < 0.05) dur = 1.5;
     if (fabs(dur - eye.spinDur) > 0.001) {
         eye.spinDur = dur;
@@ -524,7 +544,7 @@ static void KZTrack(UIView *v) {
 static void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
     KZTrack(host);
-    if (!KZPrefBool(@"enabled", YES)) return;
+    if (!KZPrefBool(kKZKeyEnabled, YES)) return;
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
     KZEyeDot *eye = nil;
@@ -554,7 +574,7 @@ static void KZInjectInto(UIView *host, NSString *slot) {
     eye.hidden = NO;
     KZLayoutEye(eye, host);
     NSInteger hiddenN = KZHideSystemContent(host, eye);
-    if (!KZPrefBool(@"hideDot", YES)) eye.dotHidden = NO;
+    if (!KZPrefBool(kKZKeyHideDot, YES)) eye.dotHidden = NO;
     else if (hiddenN > 0) eye.dotHidden = YES;
     // 藏不到红点就自动退回「只闪图案」，保证永远不会串色
     [eye kzBreatheSync];
@@ -590,14 +610,14 @@ static NSString *KZDanceBuiltinDir(void) {
 }
 
 static NSString *KZDanceSelName(void) {
-    NSString *n = KZPrefStr(@"danceSet");
+    NSString *n = KZPrefStr(kKZKeyDanceSet);
     if (![n isKindOfClass:[NSString class]] || n.length == 0) return @"小狗跳舞";
     return n;
 }
 
 static NSString *KZDanceDirForSet(NSString *name) {
     if (name.length == 0 || [name isEqualToString:@"小狗跳舞"]) return KZDanceBuiltinDir();
-    NSString *root = KZPrefStr(@"danceRoot");
+    NSString *root = KZPrefStr(kKZKeyDanceRoot);
     if ([root isKindOfClass:[NSString class]] && root.length) {
         NSString *d = [root stringByAppendingPathComponent:name];
         BOOL isDir = NO;
@@ -634,7 +654,7 @@ static NSArray<UIImage *> *KZDanceFrames(void) {
     if (!gDanceDirty) return gDanceFrames;
     gDanceDirty = NO;
     NSString *name = KZDanceSelName();
-    NSString *root = KZPrefStr(@"danceRoot");
+    NSString *root = KZPrefStr(kKZKeyDanceRoot);
     NSString *key = [NSString stringWithFormat:@"%@|%@", name,
                      [root isKindOfClass:[NSString class]] ? root : @""];
     if (![key isEqualToString:gDanceLoadedKey ?: @""]) {
@@ -710,7 +730,7 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     double now = CACurrentMediaTime();
     if (gPrefAt <= 0 || now - gPrefAt > 0.5) {
         gPrefAt = now;
-        gPrefOn = KZPrefBool(@"enabled", YES) && KZPrefBool(@"danceOn", YES);
+        gPrefOn = KZPrefBool(kKZKeyEnabled, YES) && KZPrefBool(kKZKeyDanceOn, YES);
     }
     // 2.0.15：只在「已经长到最终 193 大小」时才显示（范围收紧），
     // 之前 168 就显示 → 岛还在长，狗的 x 跟着右帽从 150 滑到 174 → 看着像“往右飞奔”。
@@ -737,7 +757,7 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
         v.backgroundColor = [UIColor clearColor];
         v.contentMode = UIViewContentModeScaleAspectFit;
         v.animationImages = frames;
-        double per = KZPrefNum(@"danceSpeed", 0.10);
+        double per = KZPrefNum(kKZKeyDanceSpeed, 0.10);
         if (per < 0.02) per = 0.02;
         if (per > 0.5) per = 0.5;
         v.animationDuration = frames.count * per;
@@ -750,7 +770,7 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
         // 2.0.17：换了跳舞素材（或刚导入）→ 换帧继续跳
         v.gen = gDanceGen;
         v.animationImages = frames;
-        double per = KZPrefNum(@"danceSpeed", 0.10);
+        double per = KZPrefNum(kKZKeyDanceSpeed, 0.10);
         if (per < 0.02) per = 0.02;
         if (per > 0.5) per = 0.5;
         v.animationDuration = frames.count * per;
@@ -790,7 +810,7 @@ static BOOL KZStretchEnabled(void) {
     double now = CACurrentMediaTime();
     if (gCVCheckAt <= 0 || now - gCVCheckAt > 0.5) {
         gCVCheckAt = now;
-        gCVOn = KZPrefBool(@"enabled", YES) && KZPrefBool(@"stretchOn", YES);
+        gCVOn = KZPrefBool(kKZKeyEnabled, YES) && KZPrefBool(kKZKeyStretchOn, YES);
     }
     return gCVOn;
 }
@@ -854,7 +874,7 @@ static void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                         act = @"to193";
                     }
                     NSString *tail = aid.length > 46 ? [aid substringFromIndex:aid.length - 46] : aid;
-                    KZCVLog([NSString stringWithFormat:@"v2.0.17 w=%.1f x=%.1f h=%.1f c=%ld %@ | %@",
+                    KZCVLog([NSString stringWithFormat:@"v" KZ_VER " w=%.1f x=%.1f h=%.1f c=%ld %@ | %@",
                              ow, ox, oh, (long)KZCountContainers(), act, tail]);
                 }
                 // 容器级跳舞同步（每次 setFrame 都跟手，变形时不会跑出岛）
@@ -975,7 +995,7 @@ static void KZTick(void) {
 
     // 总开关：关掉立刻清除；重新打开立刻重扫注入
     static BOOL gSwitchWasOn = YES;
-    BOOL on = KZPrefBool(@"enabled", YES);
+    BOOL on = KZPrefBool(kKZKeyEnabled, YES);
     if (!on) {
         if (gSwitchWasOn) {
             gSwitchWasOn = NO;
@@ -1058,7 +1078,7 @@ static void KZReapply(void) {
         gSeen = nil;
         KZInvalidateDanceFrames();
         KZInvalidateEyeMaterial();
-        if (!KZPrefBool(@"enabled", YES)) {
+        if (!KZPrefBool(kKZKeyEnabled, YES)) {
             KZRemoveAllEyes();
             PLog(@"[switch] 通知：总开关关闭，已移除全部素材");
             return;
@@ -1070,13 +1090,13 @@ static void KZReapply(void) {
         }
         static NSString *lastApply = nil;
         NSString *curApply = [NSString stringWithFormat:@"%.2f|%.1f|%.1f|%.2f|%@",
-                              KZPrefNum(@"scale", 1.0), KZPrefNum(@"offX", 0.0), KZPrefNum(@"offY", 0.0),
-                              KZPrefNum(@"duration", 1.5), KZEyeSelName()];
+                              KZPrefNum(kKZKeyScale, 1.0), KZPrefNum(kKZKeyOffX, 0.0), KZPrefNum(kKZKeyOffY, 0.0),
+                              KZPrefNum(kKZKeyDuration, 1.5), KZEyeSelName()];
         if (![curApply isEqualToString:lastApply ?: @""]) {
             lastApply = curApply;
         PLog(@"[apply] scale=%.2f offX=%.1f offY=%.1f dur=%.2f preset=%@",
-             KZPrefNum(@"scale", 1.0), KZPrefNum(@"offX", 0.0), KZPrefNum(@"offY", 0.0),
-             KZPrefNum(@"duration", 1.5), KZEyeSelName());
+             KZPrefNum(kKZKeyScale, 1.0), KZPrefNum(kKZKeyOffX, 0.0), KZPrefNum(kKZKeyOffY, 0.0),
+             KZPrefNum(kKZKeyDuration, 1.5), KZEyeSelName());
         }
     });
 }
