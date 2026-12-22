@@ -34,6 +34,7 @@ jobs:
           with open(os.environ['GITHUB_ENV'], 'a') as f:
               f.write('DELIVERY_VERSION=' + version + '\n')
           PY
+          python3 tests/check_prefs.py
 
       - name: Test zip parser
         run: |

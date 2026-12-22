@@ -13,7 +13,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.0.21"
+#define KZ_VER "2.0.22"
 
 #pragma mark - 日志
 
@@ -42,29 +42,6 @@ static void KZOnce(NSString *key, NSString *msg) {
 
 #pragma mark - 偏好
 
-static id KZPrefRaw(NSString *key) {
-    CFPropertyListRef v = CFPreferencesCopyAppValue((__bridge CFStringRef)key, CFSTR(KZ_PREF_DOMAIN));
-    return v ? (__bridge_transfer id)v : nil;
-}
-static double KZPrefNum(NSString *key, double dflt) {
-    id v = KZPrefRaw(key);
-    if ([v isKindOfClass:[NSNumber class]]) return [v doubleValue];
-    if ([v isKindOfClass:[NSString class]]) return [(NSString *)v doubleValue];
-    return dflt;
-}
-static BOOL KZPrefBool(NSString *key, BOOL dflt) {
-    id v = KZPrefRaw(key);
-    if ([v isKindOfClass:[NSNumber class]]) return [v boolValue];
-    if ([v isKindOfClass:[NSString class]]) return [v boolValue];
-    return dflt;
-}
-static NSString *KZPrefStr(NSString *key) {
-    id v = KZPrefRaw(key);
-    return [v isKindOfClass:[NSString class]] ? v : nil;
-}
-
-#pragma mark - 写轮眼素材（内置「鼬」+ eye_sets 文件式）
-
 // 偏好键名集中管理（字符串值与原代码逐字一致）
 static NSString *const kKZKeyEnabled = @"enabled";
 static NSString *const kKZKeyHideDot = @"hideDot";
@@ -82,6 +59,60 @@ static NSString *const kKZKeyDanceSet = @"danceSet";
 static NSString *const kKZKeyDanceSpeed = @"danceSpeed";
 static NSString *const kKZKeyDanceOn = @"danceOn";
 static NSString *const kKZKeyStretchOn = @"stretchOn";
+
+// 2.0.22：偏好快照缓存（0.5 秒 TTL；收到设置变更通知立刻清空，立即生效）
+static NSDictionary *gPrefSnap = nil;
+static double gPrefSnapAt = 0;
+static void KZPrefCacheClear(void) { gPrefSnap = nil; gPrefSnapAt = 0; }
+
+static NSString **KZPrefSnapKeys(NSUInteger *count) {
+    static NSString *keys[16];
+    static BOOL init = NO;
+    if (!init) {
+        init = YES;
+        keys[0] = kKZKeyEnabled; keys[1] = kKZKeyHideDot; keys[2] = kKZKeyBreathe;
+        keys[3] = kKZKeyBreatheDur; keys[4] = kKZKeyBreatheMin; keys[5] = kKZKeyScale;
+        keys[6] = kKZKeyOffX; keys[7] = kKZKeyOffY; keys[8] = kKZKeyDuration;
+        keys[9] = kKZKeyEyeRoot; keys[10] = kKZKeyEyeSet; keys[11] = kKZKeyDanceRoot;
+        keys[12] = kKZKeyDanceSet; keys[13] = kKZKeyDanceSpeed; keys[14] = kKZKeyDanceOn;
+        keys[15] = kKZKeyStretchOn;
+    }
+    *count = 16;
+    return keys;
+}
+static id KZPrefRaw(NSString *key) {
+    double now = CACurrentMediaTime();
+    if (!gPrefSnap || now - gPrefSnapAt > 0.5) {
+        NSMutableDictionary *d = [NSMutableDictionary dictionary];
+        NSUInteger n = 0;
+        NSString **keys = KZPrefSnapKeys(&n);
+        for (NSUInteger i = 0; i < n; i++) {
+            CFPropertyListRef v = CFPreferencesCopyAppValue((__bridge CFStringRef)keys[i], CFSTR(KZ_PREF_DOMAIN));
+            if (v) d[keys[i]] = (__bridge_transfer id)v;
+        }
+        gPrefSnap = d;
+        gPrefSnapAt = now;
+    }
+    return gPrefSnap[key];
+}
+static double KZPrefNum(NSString *key, double dflt) {
+    id v = KZPrefRaw(key);
+    if ([v isKindOfClass:[NSNumber class]]) return [v doubleValue];
+    if ([v isKindOfClass:[NSString class]]) return [(NSString *)v doubleValue];
+    return dflt;
+}
+static BOOL KZPrefBool(NSString *key, BOOL dflt) {
+    id v = KZPrefRaw(key);
+    if ([v isKindOfClass:[NSNumber class]]) return [v boolValue];
+    if ([v isKindOfClass:[NSString class]]) return [(NSString *)v boolValue];
+    return dflt;
+}
+static NSString *KZPrefStr(NSString *key) {
+    id v = KZPrefRaw(key);
+    return [v isKindOfClass:[NSString class]] ? v : nil;
+}
+
+#pragma mark - 写轮眼素材（内置「鼬」+ eye_sets 文件式）
 
 #pragma mark - 素材加载
 
@@ -177,7 +208,6 @@ static BOOL KZEyeAllowed(void) {
 
 @interface KZEyeDot : UIView
 @property (nonatomic, strong) UIImageView *img;
-@property (nonatomic) CGFloat side;
 @property (nonatomic) double spinDur;
 @property (nonatomic, copy) NSString *matName;
 @property (nonatomic) NSUInteger matGen;
@@ -321,7 +351,6 @@ static CGFloat KZEyeSide(void) {
 static KZEyeDot *KZMakeEye(CGFloat side) {
     KZEyeDot *v = [[KZEyeDot alloc] initWithFrame:CGRectMake(0, 0, side, side)];
     v.tag = KZ_EYE_TAG;
-    v.side = side;
     v.matName = KZEyeSelName();
     v.matGen = gEyeMatGen;
     v.backgroundColor = [UIColor blackColor];
@@ -1107,6 +1136,7 @@ static void KZTick(void) {
 // 改设置：原地刷新（不销毁，避免素材消失）
 static void KZReapply(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
+        KZPrefCacheClear();
         gSeen = nil;
         KZInvalidateDanceFrames();
         KZInvalidateEyeMaterial();
