@@ -77,7 +77,7 @@ jobs:
           assert len(list(dest.rglob('KZSA.dylib'))) == 1
           prefbin = next(dest.rglob('KZPrefs.bundle/KZPrefs'))
           nmout = subprocess.check_output(['nm', '-u', str(prefbin)], text=True)
-          bad = [l.strip() for l in nmout.splitlines() if 'KZ' in l]
+          bad = [l.strip() for l in nmout.splitlines() if 'KZ' in l and not l.strip().endswith(':')]
           assert not bad, ('KZPrefs 里有未定义的 KZ 符号（ObjC/ObjC++ 符号名不一致）', bad)
           out = Path('_delivery'); out.mkdir(exist_ok=True)
           shutil.copy2(deb, out/(os.environ['DELIVERY_VERSION'] + '-KZSA.deb'))
