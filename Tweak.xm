@@ -13,7 +13,7 @@
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
-#define KZ_VER "2.0.18"
+#define KZ_VER "2.0.19"
 
 #pragma mark - 日志
 
@@ -816,18 +816,32 @@ static BOOL KZStretchEnabled(void) {
 }
 static NSString *gCVLogLast = nil;
 static NSMutableString *gCVLogBuf = nil;
-static void KZCVLog(NSString *line) {
-    if (gCVLogLast && [gCVLogLast isEqualToString:line]) return;
-    gCVLogLast = line;
-    if (!gCVLogBuf) gCVLogBuf = [NSMutableString string];
-    [gCVLogBuf appendFormat:@"%@\n", line];
-    if (gCVLogBuf.length > 1500) [gCVLogBuf deleteCharactersInRange:NSMakeRange(0, gCVLogBuf.length - 1200)];
+static BOOL gCVLogDirty = NO;
+static double gCVLogFlushedAt = 0;
+
+// 2.0.19：日志先攒在内存里，最多每 0.5 秒落盘一次（原来每次 setFrame 都写偏好 + 写文件）
+static void KZCVLogFlush(BOOL force) {
+    if (!gCVLogDirty) return;
+    double now = CACurrentMediaTime();
+    if (!force && gCVLogFlushedAt > 0 && now - gCVLogFlushedAt < 0.5) return;
+    gCVLogDirty = NO;
+    gCVLogFlushedAt = now;
+    if (!gCVLogBuf) return;
     CFPreferencesSetAppValue(CFSTR("cvlog"), (__bridge CFStringRef)[gCVLogBuf copy], CFSTR(KZ_DOMAIN));
     CFPreferencesAppSynchronize(CFSTR(KZ_DOMAIN));
     @try {
         [gCVLogBuf writeToFile:@"/var/mobile/DynamicIsland/cvlog.txt" atomically:YES
                       encoding:NSUTF8StringEncoding error:nil];
     } @catch (...) {}
+}
+static void KZCVLog(NSString *line) {
+    if (gCVLogLast && [gCVLogLast isEqualToString:line]) return;
+    gCVLogLast = line;
+    if (!gCVLogBuf) gCVLogBuf = [NSMutableString string];
+    [gCVLogBuf appendFormat:@"%@\n", line];
+    if (gCVLogBuf.length > 1500) [gCVLogBuf deleteCharactersInRange:NSMakeRange(0, gCVLogBuf.length - 1200)];
+    gCVLogDirty = YES;
+    KZCVLogFlush(NO);
 }
 
 static NSInteger KZCountContainers(void) {
@@ -845,6 +859,18 @@ static NSInteger KZCountContainers(void) {
         }
     }
     return n;
+}
+
+// 2.0.19：容器计数只给诊断日志用，最多 0.5 秒扫一次（不再每帧扫全屏视图树）
+static NSInteger gCVCachedCount = 0;
+static double gCVCachedAt = 0;
+static NSInteger KZCachedContainerCount(void) {
+    double now = CACurrentMediaTime();
+    if (gCVCachedAt <= 0 || now - gCVCachedAt > 0.5) {
+        gCVCachedAt = now;
+        gCVCachedCount = KZCountContainers();
+    }
+    return gCVCachedCount;
 }
 
 static void (*origCVSetFrame)(id, SEL, CGRect);
@@ -867,6 +893,9 @@ static void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                                 gSW = CGRectGetWidth(w.bounds);
                                 if (gSW > 0) break;
                             }
+                            if (gSW <= 0) {
+                                @try { gSW = CGRectGetWidth([UIScreen mainScreen].bounds); } @catch (...) {}
+                            }
                             if (gSW <= 0) gSW = 393.0;
                         }
                         r.size.width = 193.0;
@@ -875,7 +904,7 @@ static void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     }
                     NSString *tail = aid.length > 46 ? [aid substringFromIndex:aid.length - 46] : aid;
                     KZCVLog([NSString stringWithFormat:@"v" KZ_VER " w=%.1f x=%.1f h=%.1f c=%ld %@ | %@",
-                             ow, ox, oh, (long)KZCountContainers(), act, tail]);
+                             ow, ox, oh, (long)KZCachedContainerCount(), act, tail]);
                 }
                 // 容器级跳舞同步（每次 setFrame 都跟手，变形时不会跑出岛）
                 KZContainerDanceSync(self, r.size);
@@ -991,6 +1020,7 @@ static void KZRemoveAllEyes(void) {
 }
 
 static void KZTick(void) {
+    KZCVLogFlush(NO);
     KZInstall();
 
     // 总开关：关掉立刻清除；重新打开立刻重扫注入
@@ -1001,6 +1031,7 @@ static void KZTick(void) {
             gSwitchWasOn = NO;
             KZStopDanceLink();
             KZRemoveAllEyes();
+            KZCVLogFlush(YES);
             PLog(@"[switch] 总开关关闭，已移除全部素材");
         }
         return;
@@ -1033,6 +1064,7 @@ static void KZTick(void) {
         if ((now - gLastActiveAt) > 0.2) {
             gWasActive = NO;
             gActiveSince = 0;
+            KZCVLogFlush(YES);
             KZStopDanceLink();
             gSeen = nil;
             if (gHosts && gHosts.count) {
