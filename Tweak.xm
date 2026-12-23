@@ -65,30 +65,23 @@ static NSDictionary *gPrefSnap = nil;
 static double gPrefSnapAt = 0;
 static void KZPrefCacheClear(void) { gPrefSnap = nil; gPrefSnapAt = 0; }
 
-static NSString **KZPrefSnapKeys(NSUInteger *count) {
-    static NSString *keys[16];
-    static BOOL init = NO;
-    if (!init) {
-        init = YES;
-        keys[0] = kKZKeyEnabled; keys[1] = kKZKeyHideDot; keys[2] = kKZKeyBreathe;
-        keys[3] = kKZKeyBreatheDur; keys[4] = kKZKeyBreatheMin; keys[5] = kKZKeyScale;
-        keys[6] = kKZKeyOffX; keys[7] = kKZKeyOffY; keys[8] = kKZKeyDuration;
-        keys[9] = kKZKeyEyeRoot; keys[10] = kKZKeyEyeSet; keys[11] = kKZKeyDanceRoot;
-        keys[12] = kKZKeyDanceSet; keys[13] = kKZKeyDanceSpeed; keys[14] = kKZKeyDanceOn;
-        keys[15] = kKZKeyStretchOn;
+static NSArray<NSString *> *KZPrefSnapKeys(void) {
+    static NSArray<NSString *> *keys = nil;
+    if (!keys) {
+        keys = @[ kKZKeyEnabled, kKZKeyHideDot, kKZKeyBreathe, kKZKeyBreatheDur,
+                  kKZKeyBreatheMin, kKZKeyScale, kKZKeyOffX, kKZKeyOffY,
+                  kKZKeyDuration, kKZKeyEyeRoot, kKZKeyEyeSet, kKZKeyDanceRoot,
+                  kKZKeyDanceSet, kKZKeyDanceSpeed, kKZKeyDanceOn, kKZKeyStretchOn ];
     }
-    *count = 16;
     return keys;
 }
 static id KZPrefRaw(NSString *key) {
     double now = CACurrentMediaTime();
     if (!gPrefSnap || now - gPrefSnapAt > 0.5) {
         NSMutableDictionary *d = [NSMutableDictionary dictionary];
-        NSUInteger n = 0;
-        NSString **keys = KZPrefSnapKeys(&n);
-        for (NSUInteger i = 0; i < n; i++) {
-            CFPropertyListRef v = CFPreferencesCopyAppValue((__bridge CFStringRef)keys[i], CFSTR(KZ_PREF_DOMAIN));
-            if (v) d[keys[i]] = (__bridge_transfer id)v;
+        for (NSString *k in KZPrefSnapKeys()) {
+            CFPropertyListRef v = CFPreferencesCopyAppValue((__bridge CFStringRef)k, CFSTR(KZ_PREF_DOMAIN));
+            if (v) d[k] = (__bridge_transfer id)v;
         }
         gPrefSnap = d;
         gPrefSnapAt = now;
