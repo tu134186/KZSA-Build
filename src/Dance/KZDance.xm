@@ -144,12 +144,31 @@ void KZStopDanceLink(void) {
     gDanceLinker = nil;
 }
 
+static BOOL KZIsNormalIslandSize(CGSize s) {
+    return (s.width >= 188.0 && s.width <= 210.0 && s.height >= 32.0 && s.height <= 50.0);
+}
+
 static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     (void)passedSize;
     if (!cont) return;
-    // 2.0.14：一律读容器 presentation layer 的「当前视觉尺寸」——
+    // 2.0.26.5：先看 model 目标尺寸（cont.bounds）。点暂停时系统把岛变形到 231x45 或更大，
+    // presentation 动画刚开始还是 193x38，只按 presentation 判断会让小狗在暂停卡片上留一小会残影。
+    // 目标尺寸已经不是普通胶囊 → 立刻隐藏并停动画；正常 176→193 拉长时目标仍是 193，照旧。
+    CGSize modelSize = cont.bounds.size;
+    KZDanceView *mv = nil;
+    for (UIView *s in cont.subviews) {
+        if (s.tag == KZ_DANCE_TAG) { mv = (KZDanceView *)s; break; }
+    }
+    if (!KZIsNormalIslandSize(modelSize)) {
+        if (mv && (!mv.hidden || mv.isAnimating)) {
+            mv.hidden = YES;
+            [mv stopAnimating];
+        }
+        return;
+    }
+    // 2.0.14：读容器 presentation layer 的「当前视觉尺寸」——
     // 变形动画中间帧只有 presention 是准的；tick/setFrame 传的 model 尺寸会把狗又拉出岛外。
-    CGSize size = cont.bounds.size;
+    CGSize size = modelSize;
     @try {
         CALayer *pl = cont.layer.presentationLayer;
         if (pl) size = pl.bounds.size;
@@ -165,20 +184,16 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     }
     // 2.0.15：只在「已经长到最终 193 大小」时才显示（范围收紧），
     // 之前 168 就显示 → 岛还在长，狗的 x 跟着右帽从 150 滑到 174 → 看着像“往右飞奔”。
-    BOOL inNormal = (size.width >= 188.0 && size.width <= 210.0 &&
-                     size.height >= 32.0 && size.height <= 50.0);
+    BOOL inNormal = KZIsNormalIslandSize(size);
     BOOL ok = inNormal && gPrefOn && KZEyeAllowed();
 
-    KZDanceView *v = nil;
-    for (UIView *s in cont.subviews) {
-        if (s.tag == KZ_DANCE_TAG) { v = (KZDanceView *)s; break; }
-    }
+    KZDanceView *v = mv;
     if (!ok) {
-        if (v && !v.hidden) v.hidden = YES;
+        if (v && (!v.hidden || v.isAnimating)) { v.hidden = YES; [v stopAnimating]; }
         return;
     }
     NSArray<UIImage *> *frames = KZDanceFrames();
-    if (!frames.count) { if (v) v.hidden = YES; return; }
+    if (!frames.count) { if (v) { v.hidden = YES; [v stopAnimating]; } return; }
 
     if (!v) {
         v = [[KZDanceView alloc] initWithFrame:CGRectZero];
