@@ -33,65 +33,11 @@ static NSString *KZEyeRoot(void) {
     return nil;
 }
 
-static NSString *gRandomEyeName = nil;
-
 NSString *KZEyeSelName(void) {
-    if (gRandomEyeName.length) return gRandomEyeName;
     NSString *n = KZPrefStr(kKZKeyEyeSet);
     if (![n isKindOfClass:[NSString class]] || n.length == 0) return KZ_EYE_BUILTIN;
     return n;
 }
-
-// 2.0.27：动态写轮眼（多帧素材）：<eyeRoot>/<名字>/frame1.png ...
-static NSArray<UIImage *> *KZEyeFramesForName(NSString *name) {
-    if (![name isKindOfClass:[NSString class]] || !name.length) return nil;
-    if ([name isEqualToString:KZ_EYE_BUILTIN]) return nil;
-    NSString *root = KZEyeRoot();
-    if (!root.length) return nil;
-    NSString *dir = [root stringByAppendingPathComponent:name];
-    BOOL isDir = NO;
-    if (![[NSFileManager defaultManager] fileExistsAtPath:dir isDirectory:&isDir] || !isDir) return nil;
-    NSMutableArray<UIImage *> *arr = [NSMutableArray array];
-    for (NSInteger i = 1; i <= 200; i++) {
-        NSString *f = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"frame%ld.png", (long)i]];
-        UIImage *img = [UIImage imageWithContentsOfFile:f];
-        if (!img) { if (arr.count > 0) break; continue; }
-        [arr addObject:img];
-    }
-    return arr.count ? arr : nil;
-}
-
-static NSArray<NSString *> *KZAvailableEyeNames(void) {
-    NSMutableArray<NSString *> *names = [NSMutableArray arrayWithObject:KZ_EYE_BUILTIN];
-    NSString *root = KZEyeRoot();
-    if (!root.length) return names;
-    NSFileManager *fm = [NSFileManager defaultManager];
-    NSArray *items = [fm contentsOfDirectoryAtPath:root error:nil];
-    for (NSString *f in items) {
-        if ([f hasPrefix:@"."]) continue;
-        NSString *full = [root stringByAppendingPathComponent:f];
-        BOOL isDir = NO;
-        if (![fm fileExistsAtPath:full isDirectory:&isDir]) continue;
-        if (isDir) {
-            if ([fm fileExistsAtPath:[full stringByAppendingPathComponent:@"frame1.png"]] && ![names containsObject:f]) [names addObject:f];
-            continue;
-        }
-        NSString *ext = [f pathExtension].lowercaseString;
-        if (![ext isEqualToString:@"png"] && ![ext isEqualToString:@"jpg"] && ![ext isEqualToString:@"jpeg"]) continue;
-        NSString *nm = [f stringByDeletingPathExtension];
-        if (!nm.length || [nm isEqualToString:KZ_EYE_BUILTIN] || [names containsObject:nm]) continue;
-        [names addObject:nm];
-    }
-    return names;
-}
-
-void KZRandomizeEyeIfNeeded(void) {
-    if (!KZPrefBool(kKZKeyRandomEye, NO)) { gRandomEyeName = nil; return; }
-    NSArray<NSString *> *names = KZAvailableEyeNames();
-    if (!names.count) { gRandomEyeName = nil; return; }
-    gRandomEyeName = names[arc4random_uniform((uint32_t)names.count)];
-}
-void KZClearRandomEye(void) { gRandomEyeName = nil; }
 
 static UIImage *KZEyeImageForName(NSString *name) {
     if (![name isKindOfClass:[NSString class]] || name.length == 0) name = KZ_EYE_BUILTIN;
@@ -139,18 +85,6 @@ void KZInvalidateEyeMaterial(void) { gEyeMatGen++; }
 }
 - (void)kzApplyImage {
     NSString *nm = self.matName.length ? self.matName : KZEyeSelName();
-    NSArray<UIImage *> *frames = KZEyeFramesForName(nm);
-    if (frames.count > 1) {
-        self.img.image = frames.firstObject;
-        self.img.animationImages = frames;
-        self.img.animationDuration = frames.count * 0.08;
-        self.img.animationRepeatCount = 0;
-        [self.img startAnimating];
-        self.backgroundColor = [UIColor blackColor];
-        return;
-    }
-    [self.img stopAnimating];
-    self.img.animationImages = nil;
     UIImage *img = KZEyeImageForName(nm);
     self.img.image = img;
     self.backgroundColor = img ? [UIColor blackColor] : [UIColor redColor];
@@ -348,17 +282,6 @@ BOOL KZIsRecording(id elem) {
     return s.length > 0 && [s.lowercaseString containsString:@"screenrecording"];
 }
 
-// 2.0.27：音乐播放元素（NowPlaying）——「音乐写轮」开关打开时也注入写轮眼
-BOOL KZIsNowPlaying(id elem) {
-    NSString *s = KZElemIdent(elem);
-    return s.length > 0 && [s.lowercaseString containsString:@"nowplaying"];
-}
-BOOL KZEyeMusicOn(void) { return KZPrefBool(kKZKeyMusicEye, NO); }
-BOOL KZEyeElementActive(id elem) {
-    if (KZIsRecording(elem)) return YES;
-    return KZEyeMusicOn() && KZIsNowPlaying(elem);
-}
-
 #pragma mark - 主动扫描：不依赖系统再次调用 getter
 
 
@@ -458,7 +381,7 @@ static NSInteger KZScanAccessories(void) {
     for (UIView *host in hosts) {
         if (!host.window) continue;
         id provider = KZProviderOf(host);
-        if (!KZEyeElementActive(provider)) continue;
+        if (!KZIsRecording(provider)) continue;
         if (!gLeadingPills) gLeadingPills = [NSHashTable weakObjectsHashTable];
         UIView *pill = KZPillAncestor(host);
 
@@ -497,25 +420,22 @@ void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
     KZTrack(host);
     if (!KZPrefBool(kKZKeyEnabled, YES)) return;
-    if (KZRecordingActive()) {
-        if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
-    } else if (!KZEyeMusicOn()) {
-        return;                         // 没录屏时只有「音乐写轮」打开才注入
-    }
+    if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
     KZEyeDot *eye = nil;
     for (UIView *s in host.subviews) {
         if (s.tag == KZ_EYE_TAG && [s isKindOfClass:[KZEyeDot class]]) { eye = (KZEyeDot *)s; break; }
     }
     if (!eye) {
+        // 2.0.26.1：先隐藏系统原内容（红点），再放上不透明的黑底圆；只在圆里淡入图案
+        KZHideSystemContent(host, nil);
         eye = KZMakeEye(KZEyeSide());
+        eye.alpha = 1.0;
+        eye.img.alpha = 0.0;
         [host addSubview:eye];
-        // 淡入 + 轻微放大，避免「蹦」出来
-        eye.alpha = 0.0;
-        eye.transform = CGAffineTransformMakeScale(0.82, 0.82);
         [UIView animateWithDuration:0.18 delay:0
                             options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
-                         animations:^{ eye.alpha = 1.0; eye.transform = CGAffineTransformIdentity; }
+                         animations:^{ eye.img.alpha = 1.0; }
                          completion:nil];
         if (KZDiagOn()) {
             KZOnce([NSString stringWithFormat:@"inj-%@", slot],

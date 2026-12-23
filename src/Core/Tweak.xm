@@ -8,7 +8,7 @@ static id (*origLeading)(id, SEL);
 static id kzLeading(id self, SEL _cmd) {
     id v = nil;
     @try { v = origLeading ? origLeading(self, _cmd) : nil; } @catch (id e) { KZCaught(@"Tweak.xm:kzLeading", e); }
-    if (KZEyeElementActive(self)) {
+    if (KZIsRecording(self)) {
         if ([v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"leadingView");
     }
     return v;
@@ -17,7 +17,7 @@ static id (*origExpLeading)(id, SEL);
 static id kzExpLeading(id self, SEL _cmd) {
     id v = nil;
     @try { v = origExpLeading ? origExpLeading(self, _cmd) : nil; } @catch (id e) { KZCaught(@"Tweak.xm:kzExpLeading", e); }
-    if (KZEyeElementActive(self)) {
+    if (KZIsRecording(self)) {
         if ([v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"expandedLeadingView");
     }
     return v;
@@ -26,7 +26,7 @@ static id (*origMinimal)(id, SEL);
 static id kzMinimal(id self, SEL _cmd) {
     id v = nil;
     @try { v = origMinimal ? origMinimal(self, _cmd) : nil; } @catch (id e) { KZCaught(@"Tweak.xm:kzMinimal", e); }
-    if (KZEyeElementActive(self)) {
+    if (KZIsRecording(self)) {
         if ([v isKindOfClass:[UIView class]]) KZInjectInto((UIView *)v, @"minimalView");
     }
     return v;
@@ -94,7 +94,6 @@ static void KZInstall(void) {
 static NSTimer *gTimer = nil;
 static BOOL gWasActive = NO;
 static double gLastActiveAt = 0;
-static int gMusicEyePrev = -1;
 
 // 递归扫全窗口，把所有 tag==KZ_EYE_TAG 的视图摘掉（不依赖 gHosts 记录）
 static void KZRemoveAllEyes(void) {
@@ -129,8 +128,6 @@ static void KZTick(void) {
             KZStopDanceLink();
             KZRemoveAllEyes();
             KZReleaseDanceFrames();
-            KZClearRandomEye();
-            KZClearRandomDance();
             KZCVLogFlush(YES);
             PLog(@"[switch] 总开关关闭，已移除全部素材");
         }
@@ -155,9 +152,6 @@ static void KZTick(void) {
             KZInvalidateDanceFrames();
             KZOnceReset();
             KZEyeResetPills();
-            KZRandomizeEyeIfNeeded();
-            KZRandomizeDanceIfNeeded();
-            if (KZPrefBool(kKZKeyRecVibrate, NO)) KZVibrate();
             PLog(@"[state] 录屏开始 cap=%d rec=%d gate=%.1f/0.35", (int)KZCaptured(), (int)KZRecorderRecording(), KZEyeGate());
         }
     } else if (gWasActive) {
@@ -178,9 +172,6 @@ static void KZTick(void) {
                 KZReleaseDanceFrames();
                 KZOnce(@"clean", @"[inject] 录屏结束，已移除素材");
             }
-            KZClearRandomEye();
-            KZClearRandomDance();
-            if (KZPrefBool(kKZKeyRecVibrate, NO)) KZVibrate();
             if (recDur > 0) {
                 NSString *recStr = [NSString stringWithFormat:@"%02ld:%02ld 已清理",
                                     (long)((long)recDur / 60), (long)((long)recDur % 60)];
@@ -193,18 +184,7 @@ static void KZTick(void) {
         return;
     }
 
-    if (!gWasActive) {
-        // 2.0.27：音乐写轮 —— 不录屏时，音乐岛的左槽也显示写轮眼（0.5s 扫描一次）
-        if (KZEyeMusicOn()) {
-            static double gMusicScanAt = 0;
-            if (now - gMusicScanAt > 0.5) {
-                gMusicScanAt = now;
-                KZRescanInject();
-            }
-            KZEyeRelayoutAll(@"music", YES);
-        }
-        return;
-    }
+    if (!gWasActive) return;
 
     // 倒计时没走完，什么都不做（但 host 已经在 KZInjectInto 里登记过了）
     if (!KZEyeAllowed()) return;
@@ -225,17 +205,9 @@ static void KZReapply(void) {
         if (!KZPrefBool(kKZKeyEnabled, YES)) {
             KZRemoveAllEyes();
             KZReleaseDanceFrames();
-            KZClearRandomEye();
-            KZClearRandomDance();
             PLog(@"[switch] 通知：总开关关闭，已移除全部素材");
             return;
         }
-        BOOL musicOn = KZPrefBool(kKZKeyMusicEye, NO);
-        if (gMusicEyePrev < 0) gMusicEyePrev = musicOn ? 1 : 0;
-        if (gMusicEyePrev == 1 && !musicOn && !KZRecordingActive()) {
-            KZRemoveAllEyes();
-        }
-        gMusicEyePrev = musicOn ? 1 : 0;
         if (KZEyeTrackedCount() > 0 && KZEyeAllowed()) {
             KZEyeRelayoutAll(@"reapply", NO);
         }

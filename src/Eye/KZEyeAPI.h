@@ -19,10 +19,5 @@ void KZEyeRelayoutAll(NSString *slot, BOOL onlyInWindow);
 void KZEyeClearTracked(void);
 void KZEyeResetPills(void);
 void KZEyeRemoveAll(void);
-void KZRandomizeEyeIfNeeded(void);
-void KZClearRandomEye(void);
-BOOL KZEyeMusicOn(void);
-BOOL KZEyeElementActive(id elem);
-BOOL KZIsNowPlaying(id elem);
 
 #endif
