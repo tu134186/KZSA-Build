@@ -142,44 +142,6 @@ static void KZPaintRed(UIView *v) {
     for (UIView *s in v.subviews) KZPaintRed(s);
 }
 
-// 2.0.27：可折叠分组标题行（左对齐标题 + 右侧 "N 项"）
-@interface KZFoldButtonCell : PSButtonCell
-@end
-
-@implementation KZFoldButtonCell
-
-- (instancetype)initWithStyle:(UITableViewCellStyle)style
-              reuseIdentifier:(NSString *)reuseIdentifier
-                    specifier:(PSSpecifier *)specifier {
-    self = [super initWithStyle:style reuseIdentifier:reuseIdentifier specifier:specifier];
-    if (self) {
-        self.textLabel.textAlignment = NSTextAlignmentLeft;
-        self.textLabel.textColor = [UIColor labelColor];
-        self.textLabel.font = [UIFont systemFontOfSize:17];
-    }
-    return self;
-}
-
-- (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
-    [super refreshCellContentsWithSpecifier:specifier];
-    self.textLabel.textAlignment = NSTextAlignmentLeft;
-    self.textLabel.textColor = [UIColor labelColor];
-    self.textLabel.font = [UIFont systemFontOfSize:17];
-    NSString *cnt = [specifier propertyForKey:@"kzFoldCount"];
-    if ([cnt isKindOfClass:[NSString class]]) {
-        UILabel *l = [[UILabel alloc] init];
-        l.text = cnt;
-        l.font = [UIFont systemFontOfSize:14];
-        l.textColor = [UIColor secondaryLabelColor];
-        [l sizeToFit];
-        self.accessoryView = l;
-    } else {
-        self.accessoryView = nil;
-    }
-}
-
-@end
-
 @interface KZRootListController : PSListController {
     NSMutableSet *_kzFolded;
 }
@@ -221,7 +183,7 @@ static void KZPaintRed(UIView *v) {
                         PSSpecifier *grp = [PSSpecifier groupSpecifierWithName:@""];
                         if (grp) [arr addObject:grp];
                         PSSpecifier *h = [PSSpecifier preferenceSpecifierNamed:[NSString stringWithFormat:@"%@ %@", folded ? @"▸" : @"▾", label]
-                                                                        target:self set:nil get:nil detail:nil cell:[KZFoldButtonCell class] edit:nil];
+                                                                        target:self set:nil get:nil detail:nil cell:PSButtonCell edit:nil];
                         [h setButtonAction:@selector(kzToggleFold:)];
                         [h setProperty:label forKey:@"kzFoldId"];
                         [h setProperty:@YES forKey:@"kzFoldHeader"];
@@ -282,13 +244,30 @@ static void KZPaintRed(UIView *v) {
     return v;
 }
 
-// 「恢复默认」显示红色
+// 折叠分组标题样式 + 「恢复默认」显示红色
 - (void)tableView:(UITableView *)tv willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)ip {
+    id sp = nil;
     NSString *act = nil;
     @try {
-        id sp = [cell valueForKey:@"specifier"];
+        sp = [cell valueForKey:@"specifier"];
         if ([sp respondsToSelector:@selector(propertyForKey:)]) act = [sp propertyForKey:@"action"];
     } @catch (...) {}
+    if ([sp respondsToSelector:@selector(propertyForKey:)] && [sp propertyForKey:@"kzFoldHeader"]) {
+        cell.textLabel.textAlignment = NSTextAlignmentLeft;
+        cell.textLabel.textColor = [UIColor labelColor];
+        cell.textLabel.font = [UIFont systemFontOfSize:17];
+        NSString *cnt = [sp propertyForKey:@"kzFoldCount"];
+        if ([cnt isKindOfClass:[NSString class]]) {
+            UILabel *l = [[UILabel alloc] init];
+            l.text = cnt;
+            l.font = [UIFont systemFontOfSize:14];
+            l.textColor = [UIColor secondaryLabelColor];
+            [l sizeToFit];
+            cell.accessoryView = l;
+        }
+        return;
+    }
+    cell.accessoryView = nil;
     if ([act isKindOfClass:[NSString class]] && [act isEqualToString:@"resetAll"]) KZPaintRed(cell);
 }
 
