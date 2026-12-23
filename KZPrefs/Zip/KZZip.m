@@ -2,19 +2,26 @@
 #import <zlib.h>
 #import <string.h>
 
+// 2.0.25：ZIP 解压安全限额（正常素材 zip 远小于这些值）
+#define KZZIP_MAX_ENTRY_BYTES (16u * 1024u * 1024u)   // 单条解压后上限 16MB
+#define KZZIP_MAX_TOTAL_BYTES (64u * 1024u * 1024u)   // 整包解压后总量上限 64MB
+#define KZZIP_MAX_ENTRIES 2000                         // 中央目录条目数上限
+#define KZZIP_MAX_RATIO 500                            // deflate 条目压缩比上限（解压后/压缩后 > 500 判异常）
+
 static uint16_t KZLe16(const uint8_t *p) { return (uint16_t)(p[0] | ((uint16_t)p[1] << 8)); }
 static uint32_t KZLe32(const uint8_t *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
 // 纯 deflate 解压（zip 里 method=8 的条目）
-static NSData *KZInflateRaw(NSData *in, NSUInteger hint) {
+static NSData *KZInflateRaw(NSData *in, NSUInteger hint, BOOL *overLimit) {
+    if (overLimit) *overLimit = NO;
     if (!in.length) return nil;
     z_stream zs;
     memset(&zs, 0, sizeof(zs));
     if (inflateInit2(&zs, -MAX_WBITS) != Z_OK) return nil;
     NSUInteger cap = hint > 256 ? hint : 256;
-    if (cap > 64 * 1024 * 1024) cap = 64 * 1024 * 1024;
+    if (cap > KZZIP_MAX_ENTRY_BYTES) cap = KZZIP_MAX_ENTRY_BYTES;
     NSMutableData *out = [NSMutableData dataWithLength:cap];
     zs.next_in = (Bytef *)in.bytes;
     zs.avail_in = (uInt)in.length;
@@ -26,8 +33,14 @@ static NSData *KZInflateRaw(NSData *in, NSUInteger hint) {
         if (rc != Z_OK) { inflateEnd(&zs); return nil; }
         if (zs.avail_out == 0) {
             NSUInteger old = out.length;
-            if (old > 64 * 1024 * 1024) { inflateEnd(&zs); return nil; }
-            NSUInteger grow = old > 256 ? old : 256;
+            // 2.0.25：旧写法 old > 64MB 才拒，会在 64MB 时又 +64MB 临时扩到 128MB；改为到顶即拒
+            if (old >= KZZIP_MAX_ENTRY_BYTES) {
+                if (overLimit) *overLimit = YES;
+                inflateEnd(&zs);
+                return nil;
+            }
+            NSUInteger grow = old > 4096 ? old : 4096;
+            if (grow > KZZIP_MAX_ENTRY_BYTES - old) grow = KZZIP_MAX_ENTRY_BYTES - old;
             [out increaseLengthBy:grow];
             zs.next_out = (Bytef *)out.mutableBytes + old;
             zs.avail_out = (uInt)grow;
@@ -75,9 +88,14 @@ NSArray<NSDictionary *> *KZUnzipDataWithError(NSData *data, NSString **outError)
         KZZipSetErr(outError, @"这个 zip 用了 zip64 格式，不支持导入，重新压缩一次再试");
         return out;
     }
+    if (count > KZZIP_MAX_ENTRIES) {
+        KZZipSetErr(outError, @"zip 里文件太多（超过 2000 个），不支持导入");
+        return [NSMutableArray array];
+    }
     NSUInteger p = cdOff;
 
     NSInteger corruptCount = 0;
+    NSUInteger totalOut = 0;
     BOOL encrypted = NO;
     for (uint16_t i = 0; i < count; i++) {
         if (p + 46 > len) { corruptCount++; break; }
@@ -108,6 +126,27 @@ NSArray<NSDictionary *> *KZUnzipDataWithError(NSData *data, NSString **outError)
         if ([base hasPrefix:@"._"]) continue;
         if ([base isEqualToString:@".DS_Store"]) continue;
 
+        // 2.0.25：单条体积 / 压缩比 / 整包总量限额（放在真正解压前）
+        if (method == 8 && compSize == 0 && uncompSize > 0) {
+            KZZipSetErr(outError, @"zip 里有文件压缩比异常（可能损坏），不支持导入");
+            return [NSMutableArray array];
+        }
+        if ((uint64_t)uncompSize > (uint64_t)KZZIP_MAX_ENTRY_BYTES ||
+            (method == 0 && (uint64_t)compSize > (uint64_t)KZZIP_MAX_ENTRY_BYTES)) {
+            KZZipSetErr(outError, @"zip 里有文件太大（解压后超过 16MB），不支持导入");
+            return [NSMutableArray array];
+        }
+        if (method == 8 && compSize > 0 &&
+            (uint64_t)uncompSize > (uint64_t)compSize * (uint64_t)KZZIP_MAX_RATIO) {
+            KZZipSetErr(outError, @"zip 里有文件压缩比异常（可能损坏），不支持导入");
+            return [NSMutableArray array];
+        }
+        NSUInteger need = (method == 8) ? (NSUInteger)uncompSize : (NSUInteger)compSize;
+        if (need > 0 && totalOut + need > KZZIP_MAX_TOTAL_BYTES) {
+            KZZipSetErr(outError, @"zip 解压后总大小超过 64MB，不支持导入");
+            return [NSMutableArray array];
+        }
+
         if ((NSUInteger)localOff + 30 > len) { corruptCount++; continue; }
         if (!(b[localOff] == 0x50 && b[localOff + 1] == 0x4b && b[localOff + 2] == 0x03 && b[localOff + 3] == 0x04)) { corruptCount++; continue; }
         uint16_t lNameLen = KZLe16(b + localOff + 26);
@@ -116,10 +155,20 @@ NSArray<NSDictionary *> *KZUnzipDataWithError(NSData *data, NSString **outError)
         if (dataStart + compSize > len) { corruptCount++; continue; }
         NSData *raw = [data subdataWithRange:NSMakeRange(dataStart, compSize)];
         NSData *payload = nil;
+        BOOL overLimit = NO;
         if (method == 0) payload = raw;
-        else if (method == 8) payload = KZInflateRaw(raw, uncompSize);
+        else if (method == 8) payload = KZInflateRaw(raw, uncompSize, &overLimit);
+        if (overLimit) {
+            KZZipSetErr(outError, @"zip 里有文件解压后太大（超过 16MB），不支持导入");
+            return [NSMutableArray array];
+        }
         if (method == 8 && !payload.length) { corruptCount++; continue; }
         if (!payload.length) continue;
+        totalOut += payload.length;
+        if (totalOut > KZZIP_MAX_TOTAL_BYTES) {
+            KZZipSetErr(outError, @"zip 解压后总大小超过 64MB，不支持导入");
+            return [NSMutableArray array];
+        }
         // 2.0.20：校验 CRC32（坏包不再把坏数据当图片导进去）
         uLong crcGot = crc32(0L, payload.bytes, (uInt)payload.length);
         if ((uint32_t)crcGot != crcWant) { corruptCount++; continue; }

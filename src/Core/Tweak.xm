@@ -123,6 +123,7 @@ static void KZTick(void) {
             gSwitchWasOn = NO;
             KZStopDanceLink();
             KZRemoveAllEyes();
+            KZReleaseDanceFrames();
             KZCVLogFlush(YES);
             PLog(@"[switch] 总开关关闭，已移除全部素材");
         }
@@ -163,6 +164,7 @@ static void KZTick(void) {
                 KZEyeClearTracked();
                 KZRestoreHiddenContent();
                 KZRemoveAllDance();
+                KZReleaseDanceFrames();
                 KZOnce(@"clean", @"[inject] 录屏结束，已移除素材");
             }
             PLog(@"[state] captured=0");
@@ -191,6 +193,7 @@ static void KZReapply(void) {
         KZInvalidateEyeMaterial();
         if (!KZPrefBool(kKZKeyEnabled, YES)) {
             KZRemoveAllEyes();
+            KZReleaseDanceFrames();
             PLog(@"[switch] 通知：总开关关闭，已移除全部素材");
             return;
         }

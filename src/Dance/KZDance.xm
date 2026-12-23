@@ -64,6 +64,13 @@ static NSUInteger gDanceGen = 1;
 
 void KZInvalidateDanceFrames(void) { gDanceDirty = YES; }
 
+// 2.0.25：录屏结束/总开关关闭时真正放掉帧缓存（最多 200 帧 ≈ 50MB），下次用再重读
+void KZReleaseDanceFrames(void) {
+    gDanceFrames = nil;
+    gDanceLoadedKey = nil;
+    gDanceDirty = YES;
+}
+
 static NSArray<UIImage *> *KZDanceFrames(void) {
     if (!gDanceDirty) return gDanceFrames;
     gDanceDirty = NO;
@@ -286,6 +293,24 @@ static NSInteger KZCachedContainerCount(void) {
     return gCVCachedCount;
 }
 
+// 2.0.25：屏宽 0.5 秒刷新一次（方向/窗口变化能跟上；原来 gSW 一辈子只取一次）
+static CGFloat gCVScreenW = 0;
+static double gCVScreenWAt = 0;
+static CGFloat KZCVScreenWidth(void) {
+    double now = CACurrentMediaTime();
+    if (gCVScreenW > 0 && now - gCVScreenWAt <= 0.5) return gCVScreenW;
+    CGFloat w = 0;
+    for (UIWindow *win in KZAllWindows()) {
+        w = CGRectGetWidth(win.bounds);
+        if (w > 0) break;
+    }
+    if (w <= 0) {
+        @try { w = CGRectGetWidth([UIScreen mainScreen].bounds); } @catch (id e) { KZCaught(@"KZDance.xm:KZCVScreenWidth", e); }
+    }
+    if (w > 0) { gCVScreenW = w; gCVScreenWAt = now; }
+    return gCVScreenW > 0 ? gCVScreenW : 393.0;
+}
+
 void (*origCVSetFrame)(id, SEL, CGRect);
 void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
     @try {
@@ -300,19 +325,9 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     NSString *act = @"none";
                     // 2.0.4：只保留「宽 170~215 → 193 居中」这一条（小宽度分支会粘住已删）
                     if (ow >= 170.0 && ow <= 215.0) {
-                        static CGFloat gSW = 0;
-                        if (gSW <= 0) {
-                            for (UIWindow *w in KZAllWindows()) {
-                                gSW = CGRectGetWidth(w.bounds);
-                                if (gSW > 0) break;
-                            }
-                            if (gSW <= 0) {
-                                @try { gSW = CGRectGetWidth([UIScreen mainScreen].bounds); } @catch (id e) { KZCaught(@"KZDance.xm:kzCVSetFrame", e); }
-                            }
-                            if (gSW <= 0) gSW = 393.0;
-                        }
+                        CGFloat sw = KZCVScreenWidth();
                         r.size.width = 193.0;
-                        r.origin.x = gSW / 2.0 - r.size.width / 2.0;
+                        r.origin.x = sw / 2.0 - r.size.width / 2.0;
                         act = @"to193";
                     }
                     NSString *tail = aid.length > 46 ? [aid substringFromIndex:aid.length - 46] : aid;

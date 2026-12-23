@@ -7,6 +7,7 @@
 // Dance 模块对外接口（跳舞帧缓存 / 容器摆位 / cvlog / setFrame hook）。
 
 void KZInvalidateDanceFrames(void);
+void KZReleaseDanceFrames(void);
 void KZStartDanceLink(void);
 void KZStopDanceLink(void);
 void KZRemoveAllDance(void);

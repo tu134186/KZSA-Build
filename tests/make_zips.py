@@ -124,5 +124,36 @@ b[cd + 20: cd + 24] = b'\xff\xff\xff\xff'
 (out / 'zip64_flag.zip').write_bytes(bytes(b))
 cases.append({'file': 'zip64_flag.zip', 'kind': 'error'})
 
+# 11. 压缩比异常：1MB 全零 deflate 后约 1KB，比例 > 500:1
+p = out / 'bomb_ratio.zip'
+with zipfile.ZipFile(p, 'w') as z:
+    zi = zipfile.ZipInfo('bomb.png', date_time=(2026, 1, 1, 0, 0, 0)); zi.compress_type = zipfile.ZIP_DEFLATED
+    z.writestr(zi, b'\x00' * (1024 * 1024))
+cases.append({'file': 'bomb_ratio.zip', 'kind': 'error'})
+
+# 12. 单条超过 16MB：20MB 全零 deflate（uncompSize=20MB > 16MB）
+p = out / 'bomb_entry_big.zip'
+with zipfile.ZipFile(p, 'w') as z:
+    zi = zipfile.ZipInfo('big.png', date_time=(2026, 1, 1, 0, 0, 0)); zi.compress_type = zipfile.ZIP_DEFLATED
+    z.writestr(zi, b'\x00' * (20 * 1024 * 1024))
+cases.append({'file': 'bomb_entry_big.zip', 'kind': 'error'})
+
+# 13. 条目数超过 2000：2001 个小条目
+p = out / 'bomb_many.zip'
+with zipfile.ZipFile(p, 'w') as z:
+    for i in range(2001):
+        zi = zipfile.ZipInfo('f%04d.txt' % i, date_time=(2026, 1, 1, 0, 0, 0)); zi.compress_type = zipfile.ZIP_STORED
+        z.writestr(zi, b'x')
+cases.append({'file': 'bomb_many.zip', 'kind': 'error'})
+
+# 14. 整包解压超过 64MB：5 × 13MB stored 全零（每条约 13MB <16MB，合计 65MB）
+p = out / 'bomb_total.zip'
+big = b'\x00' * (13 * 1024 * 1024)
+with zipfile.ZipFile(p, 'w') as z:
+    for i in range(5):
+        zi = zipfile.ZipInfo('big%d.bin' % i, date_time=(2026, 1, 1, 0, 0, 0)); zi.compress_type = zipfile.ZIP_STORED
+        z.writestr(zi, big)
+cases.append({'file': 'bomb_total.zip', 'kind': 'error'})
+
 (out / 'manifest.json').write_text(json.dumps({'cases': cases}, ensure_ascii=False, indent=1))
 print('made', len(cases), 'cases in', out)

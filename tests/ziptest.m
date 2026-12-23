@@ -124,9 +124,9 @@ int main(int argc, char **argv) {
             NSData *zip = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:file]];
             NSString *err = nil;
             NSArray *got = KZUnzipDataWithError(zip, &err);
-            NSArray *old = KZOldUnzipData(zip);
 
             if ([kind isEqualToString:@"ok"]) {
+                NSArray *old = KZOldUnzipData(zip);
                 NSArray *want = c[@"entries"];
                 BOOL ok = (err == nil) && (got.count == want.count) && (old.count == want.count);
                 NSString *why = @"";
