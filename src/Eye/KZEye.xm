@@ -326,7 +326,11 @@ static id KZProviderOf(UIView *v) {
         }
         c = class_getSuperclass(c);
     }
-    @try { return [v valueForKey:@"elementViewProvider"]; } @catch (id e) { KZCaught(@"KZEye.xm:KZProviderOf", e); }
+    // 2.0.26.3：只对真的有 elementViewProvider 的类才走 KVC，避免每次扫描都抛 valueForUndefinedKey 异常（之前累计 2439 次）
+    SEL kvcSel = NSSelectorFromString(@"elementViewProvider");
+    if ([v respondsToSelector:kvcSel]) {
+        @try { return [v valueForKey:@"elementViewProvider"]; } @catch (id e) { KZCaught(@"KZEye.xm:KZProviderOf", e); }
+    }
     return nil;
 }
 
