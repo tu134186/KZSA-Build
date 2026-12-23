@@ -136,6 +136,9 @@ BOOL KZRecorderRecording(void) {
 }
 BOOL KZRecordingActive(void) { return KZCaptured() || KZRecorderRecording(); }
 
+// 2.0.26.6：暂停状态 = isCaptured 已经变 NO（画面上没有红点）但 RPScreenRecorder 仍说在录（rec=1）
+BOOL KZRecordingPaused(void) { return !KZCaptured() && KZRecorderRecording(); }
+
 // 倒计时保护：录屏开始后 3.3 秒内不注入，避免盖住系统 3-2-1 动画
 static double gActiveSince = 0;
 static double gEyeGate = 2.8;

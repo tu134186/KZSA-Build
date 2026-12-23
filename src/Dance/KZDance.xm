@@ -185,7 +185,7 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     // 2.0.15：只在「已经长到最终 193 大小」时才显示（范围收紧），
     // 之前 168 就显示 → 岛还在长，狗的 x 跟着右帽从 150 滑到 174 → 看着像“往右飞奔”。
     BOOL inNormal = KZIsNormalIslandSize(size);
-    BOOL ok = inNormal && gPrefOn && KZEyeAllowed();
+    BOOL ok = inNormal && gPrefOn && KZEyeAllowed() && !KZRecordingPaused();
 
     KZDanceView *v = mv;
     if (!ok) {

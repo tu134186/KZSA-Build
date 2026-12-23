@@ -19,7 +19,7 @@
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
 #define KZ_DANCE_TAG 0x4B5D
-#define KZ_VER "2.0.26.5"
+#define KZ_VER "2.0.26.6"
 #define KZ_EYE_BUILTIN @"鼬"
 
 extern NSString *const kKZKeyEnabled;
@@ -65,6 +65,7 @@ BOOL KZCaptured(void);
 BOOL KZRecorderRecording(void);
 BOOL KZRecordingActive(void);
 BOOL KZEyeAllowed(void);
+BOOL KZRecordingPaused(void);
 void KZSetActiveSince(double t);
 double KZActiveElapsed(void);
 double KZEyeGate(void);

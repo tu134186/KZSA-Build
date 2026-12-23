@@ -129,10 +129,20 @@ static void KZReportCaught(void) {
     CFPreferencesAppSynchronize(CFSTR(KZ_DOMAIN));
 }
 
+// 2.0.26.6：诊断用——cap/rec 组合变化时记一行，方便确认暂停状态的真实取值
+static int gLastCapRec = -1;
+static void KZLogCapRec(void) {
+    int cr = (KZCaptured() ? 2 : 0) | (KZRecorderRecording() ? 1 : 0);
+    if (cr == gLastCapRec) return;
+    gLastCapRec = cr;
+    PLog(@"[caprec] cap=%d rec=%d", (cr & 2) ? 1 : 0, (cr & 1) ? 1 : 0);
+}
+
 static void KZTick(void) {
     KZCVLogFlush(NO);
     KZReportCaught();
     KZInstall();
+    KZLogCapRec();
 
     // 总开关：关掉立刻清除；重新打开立刻重扫注入
     static BOOL gSwitchWasOn = YES;
