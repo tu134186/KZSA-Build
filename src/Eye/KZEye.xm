@@ -214,6 +214,9 @@ static KZEyeDot *KZMakeEye(CGFloat side) {
     v.matName = KZEyeSelName();
     v.matGen = gEyeMatGen;
     v.backgroundColor = [UIColor blackColor];
+    // 2.0.26.4：把写轮眼放在宿主所有子视图的最上层（zPosition 高于系统红点）；
+    // 系统若在我们的眼睛之后才把红点作为新子视图加进来，也会被不透明黑底圆盖住
+    v.layer.zPosition = 1000.0;
     v.layer.cornerRadius = side / 2.0;
     v.layer.masksToBounds = YES;
     v.userInteractionEnabled = NO;
@@ -296,10 +299,19 @@ static id KZFindRecordingElementViaManager(void) {
         if (!vc) return nil;
 
         id mgr = nil;
-        Ivar iv = class_getInstanceVariable([vc class], "_systemApertureManager");
-        if (iv) mgr = object_getIvar(vc, iv);
+        // 2.0.26.4：沿类继承链找 _systemApertureManager ivar；找不到再确认 respondsToSelector 后才走 KVC，
+        // 避免 SBSystemApertureController 上 valueForUndefinedKey 异常（之前每次都计数）
+        Class mc = [vc class];
+        while (mc && mc != [NSObject class]) {
+            Ivar iv = class_getInstanceVariable(mc, "_systemApertureManager");
+            if (iv) { mgr = object_getIvar(vc, iv); if (mgr) break; }
+            mc = class_getSuperclass(mc);
+        }
         if (!mgr) {
-            @try { mgr = [vc valueForKey:@"systemApertureManager"]; } @catch (id e) { KZCaught(@"KZEye.xm:KZFindRecordingElementViaManager", e); }
+            SEL sm = NSSelectorFromString(@"systemApertureManager");
+            if ([vc respondsToSelector:sm]) {
+                @try { mgr = [vc valueForKey:@"systemApertureManager"]; } @catch (id e) { KZCaught(@"KZEye.xm:KZFindRecordingElementViaManager", e); }
+            }
         }
         if (!mgr) return nil;
 
