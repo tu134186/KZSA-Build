@@ -39,8 +39,10 @@ static NSInteger kzPref(id self, SEL _cmd) {
     @try { v = origPref ? origPref(self, _cmd) : 0; } @catch (id e) { KZCaught(@"Tweak.xm:kzPref", e); }
     if (KZIsRecording(self)) {
         NSInteger out = MAX(v, 2);
-        KZOnce([NSString stringWithFormat:@"pref-%ld", (long)out],
-               [NSString stringWithFormat:@"[layout] preferred %ld -> %ld", (long)v, (long)out]);
+        if (KZDiagOn()) {
+            KZOnce([NSString stringWithFormat:@"pref-%ld", (long)out],
+                   [NSString stringWithFormat:@"[layout] preferred %ld -> %ld", (long)v, (long)out]);
+        }
         return out;
     }
     return v;
@@ -51,8 +53,10 @@ static NSInteger kzMax(id self, SEL _cmd) {
     @try { v = origMax ? origMax(self, _cmd) : 0; } @catch (id e) { KZCaught(@"Tweak.xm:kzMax", e); }
     if (KZIsRecording(self)) {
         NSInteger out = MAX(v, 3);
-        KZOnce([NSString stringWithFormat:@"max-%ld", (long)out],
-               [NSString stringWithFormat:@"[layout] max %ld -> %ld", (long)v, (long)out]);
+        if (KZDiagOn()) {
+            KZOnce([NSString stringWithFormat:@"max-%ld", (long)out],
+                   [NSString stringWithFormat:@"[layout] max %ld -> %ld", (long)v, (long)out]);
+        }
         return out;
     }
     return v;
@@ -155,6 +159,7 @@ static void KZTick(void) {
         // 2.0.4 以前是 3 秒宽限，结果系统停止录屏时显示的「转圈」会和我们的素材重叠。
         // 暂停时 isRecording 仍为 YES（active 保持 YES），不会走到这里。
         if ((now - gLastActiveAt) > 0.2) {
+            double recDur = KZActiveElapsed();
             gWasActive = NO;
             KZSetActiveSince(0);
             KZCVLogFlush(YES);
@@ -166,6 +171,12 @@ static void KZTick(void) {
                 KZRemoveAllDance();
                 KZReleaseDanceFrames();
                 KZOnce(@"clean", @"[inject] 录屏结束，已移除素材");
+            }
+            if (recDur > 0) {
+                NSString *recStr = [NSString stringWithFormat:@"%02ld:%02ld 已清理",
+                                    (long)((long)recDur / 60), (long)((long)recDur % 60)];
+                CFPreferencesSetAppValue(CFSTR("lastRec"), (__bridge CFStringRef)recStr, CFSTR(KZ_DOMAIN));
+                CFPreferencesAppSynchronize(CFSTR(KZ_DOMAIN));
             }
             PLog(@"[state] captured=0");
         }

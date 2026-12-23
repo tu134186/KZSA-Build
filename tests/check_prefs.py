@@ -24,7 +24,7 @@ assert len(names) >= 19, f'kKZKey 常量数量异常: {len(names)}'
 missing = [k for k in prefs if k not in names]
 assert not missing, f'Root.plist 里有源码没有的偏好键: {missing}'
 
-tweak = '\n'.join(pathlib.Path(f).read_text() for f in ['src/Core/Tweak.xm', 'src/Eye/KZEye.xm', 'src/Dance/KZDance.xm'])
+tweak = '\n'.join(pathlib.Path(f).read_text() for f in ['src/Common/KZCommon.mm', 'src/Core/Tweak.xm', 'src/Eye/KZEye.xm', 'src/Dance/KZDance.xm'])
 code_bool, code_num = {}, {}
 
 for suffix, val in re.findall(r'KZPrefBool\(kKZKey(\w+),\s*(YES|NO)\)', tweak):

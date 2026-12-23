@@ -9,6 +9,7 @@
 // 依赖方向：Common ← Zip / UI / Lists（列表页只通过本头访问公共能力）。
 
 #define KZ_DOMAIN @"com.minis.kzsa"
+#define KZ_DIAG_DOMAIN @"com.minis.kzprobe"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_DANCE_BUILTIN @"小狗跳舞"
 #define KZ_EYE_BUILTIN @"鼬"
@@ -32,6 +33,11 @@ extern NSString *const kKZKeyDanceSet;
 extern NSString *const kKZKeyDanceSpeed;
 extern NSString *const kKZKeyDanceOn;
 extern NSString *const kKZKeyStretchOn;
+extern NSString *const kKZKeyReverseSpin;
+extern NSString *const kKZKeyDanceScale;
+extern NSString *const kKZKeyDanceOffX;
+extern NSString *const kKZKeyDanceOffY;
+extern NSString *const kKZKeyDiagMode;
 
 id KZPrefRaw(NSString *key);
 NSString *KZPrefStr(NSString *key);
@@ -59,3 +65,9 @@ void KZEyeMigrateLegacy(void);
 
 NSString *KZDanceRootEnsure(void);
 NSArray<NSString *> *KZDanceSetNames(void);
+
+// 诊断信息页（读取运行期写到 com.minis.kzprobe 的数据）
+NSString *KZDiagValue(NSString *key);
+NSString *KZDiagSummaryText(void);
+NSString *KZDiagLogText(void);
+void KZDiagClearLogs(void);

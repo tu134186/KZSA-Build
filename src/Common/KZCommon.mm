@@ -55,6 +55,11 @@ NSString *const kKZKeyDanceSet = @"danceSet";
 NSString *const kKZKeyDanceSpeed = @"danceSpeed";
 NSString *const kKZKeyDanceOn = @"danceOn";
 NSString *const kKZKeyStretchOn = @"stretchOn";
+NSString *const kKZKeyReverseSpin = @"reverseSpin";
+NSString *const kKZKeyDanceScale = @"danceScale";
+NSString *const kKZKeyDanceOffX = @"danceOffX";
+NSString *const kKZKeyDanceOffY = @"danceOffY";
+NSString *const kKZKeyDiagMode = @"diagMode";
 
 // 2.0.22：偏好快照缓存（0.5 秒 TTL；收到设置变更通知立刻清空，立即生效）
 static NSDictionary *gPrefSnap = nil;
@@ -67,7 +72,8 @@ static NSArray<NSString *> *KZPrefSnapKeys(void) {
         keys = @[ kKZKeyEnabled, kKZKeyHideDot, kKZKeyBreathe, kKZKeyBreatheDur,
                   kKZKeyBreatheMin, kKZKeyScale, kKZKeyOffX, kKZKeyOffY,
                   kKZKeyDuration, kKZKeyEyeRoot, kKZKeyEyeSet, kKZKeyDanceRoot,
-                  kKZKeyDanceSet, kKZKeyDanceSpeed, kKZKeyDanceOn, kKZKeyStretchOn ];
+                  kKZKeyDanceSet, kKZKeyDanceSpeed, kKZKeyDanceOn, kKZKeyStretchOn,
+                  kKZKeyReverseSpin, kKZKeyDanceScale, kKZKeyDanceOffX, kKZKeyDanceOffY, kKZKeyDiagMode ];
     }
     return keys;
 }
@@ -100,6 +106,9 @@ NSString *KZPrefStr(NSString *key) {
     id v = KZPrefRaw(key);
     return [v isKindOfClass:[NSString class]] ? v : nil;
 }
+
+// 2.0.26：诊断模式（设置页开关，默认关；开才记录注入/拉伸/跳舞的详细日志）
+BOOL KZDiagOn(void) { return KZPrefBool(kKZKeyDiagMode, NO); }
 
 #pragma mark - 录屏状态
 

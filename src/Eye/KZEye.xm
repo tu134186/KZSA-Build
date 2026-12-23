@@ -66,6 +66,7 @@ void KZInvalidateEyeMaterial(void) { gEyeMatGen++; }
 @interface KZEyeDot : UIView
 @property (nonatomic, strong) UIImageView *img;
 @property (nonatomic) double spinDur;
+@property (nonatomic) BOOL spinReverse;
 @property (nonatomic, copy) NSString *matName;
 @property (nonatomic) NSUInteger matGen;
 // 呼吸闪烁
@@ -93,7 +94,9 @@ void KZInvalidateEyeMaterial(void) { gEyeMatGen++; }
     if (self.spinDur <= 0) self.spinDur = 1.5;
     CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
     spin.fromValue = @(0.0);
-    spin.toValue = @(M_PI * 2.0);
+    BOOL rev = KZPrefBool(kKZKeyReverseSpin, NO);
+    self.spinReverse = rev;
+    spin.toValue = @(rev ? -(M_PI * 2.0) : (M_PI * 2.0));
     spin.duration = self.spinDur;
     spin.repeatCount = INFINITY;
     spin.removedOnCompletion = NO;
@@ -253,7 +256,8 @@ static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
 
     double dur = KZPrefNum(kKZKeyDuration, 1.5);
     if (dur < 0.05) dur = 1.5;
-    if (fabs(dur - eye.spinDur) > 0.001) {
+    BOOL revNow = KZPrefBool(kKZKeyReverseSpin, NO);
+    if (fabs(dur - eye.spinDur) > 0.001 || revNow != eye.spinReverse) {
         eye.spinDur = dur;
         [eye kzAnim];
     } else if (![eye.img.layer animationForKey:@"kzspin"]) {
@@ -432,11 +436,13 @@ void KZInjectInto(UIView *host, NSString *slot) {
                             options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
                          animations:^{ eye.alpha = 1.0; eye.transform = CGAffineTransformIdentity; }
                          completion:nil];
-        KZOnce([NSString stringWithFormat:@"inj-%@", slot],
-               [NSString stringWithFormat:@"[inject] %@ ← %@ %.0fx%.0f t=%.2f",
-                slot, NSStringFromClass(host.class),
-                CGRectGetWidth(host.bounds), CGRectGetHeight(host.bounds),
-                KZActiveElapsed()]);
+        if (KZDiagOn()) {
+            KZOnce([NSString stringWithFormat:@"inj-%@", slot],
+                   [NSString stringWithFormat:@"[inject] %@ ← %@ %.0fx%.0f t=%.2f",
+                    slot, NSStringFromClass(host.class),
+                    CGRectGetWidth(host.bounds), CGRectGetHeight(host.bounds),
+                    KZActiveElapsed()]);
+        }
     } else if (eye.superview != host) {
         [eye removeFromSuperview];
         [host addSubview:eye];

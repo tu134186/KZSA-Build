@@ -102,6 +102,17 @@ static NSArray<UIImage *> *KZDanceFrames(void) {
 static __weak UIView *gCVContainer = nil;
 static void KZContainerDanceSync(UIView *cont, CGSize size);
 
+// 2.0.26：右岛跳舞大小独立于左岛写轮眼（danceScale，默认 1.0）
+static CGFloat KZDanceSide(void) {
+    double sc = KZPrefNum(kKZKeyDanceScale, 1.0);
+    if (sc < 0.05) sc = 1.0;
+    if (sc > 3.0) sc = 3.0;
+    CGFloat side = 24.0 * sc;
+    if (side < 8) side = 8;
+    if (side > 46) side = 46;
+    return side;
+}
+
 // 2.0.10：岛在变形（morph 动画）时，系统只改一次 setFrame（model 值），
 // 中间过程是 CoreAnimation 在动画 presentation 层 → 狗按 model 尺寸摆位会"跑出岛外"。
 // 用 CADisplayLink 每帧读取容器的 presentationLayer 尺寸来摆位，跟手。
@@ -184,8 +195,10 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
         v.animationRepeatCount = 0;
         [cont addSubview:v];
         [v startAnimating];
-        KZCVLog([NSString stringWithFormat:@"cont-dog16 frames=%lu w=%.1f h=%.1f",
-                 (unsigned long)frames.count, size.width, size.height]);
+        if (KZDiagOn()) {
+            KZCVLog([NSString stringWithFormat:@"cont-dog16 frames=%lu w=%.1f h=%.1f",
+                     (unsigned long)frames.count, size.width, size.height]);
+        }
     } else if (v.gen != gDanceGen) {
         // 2.0.17：换了跳舞素材（或刚导入）→ 换帧继续跳
         v.gen = gDanceGen;
@@ -197,13 +210,26 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
         v.animationRepeatCount = 0;
         [v stopAnimating];
         [v startAnimating];
-        KZCVLog([NSString stringWithFormat:@"cont-dog16 switch frames=%lu", (unsigned long)frames.count]);
+        if (KZDiagOn()) {
+            KZCVLog([NSString stringWithFormat:@"cont-dog16 switch frames=%lu", (unsigned long)frames.count]);
+        }
     }
-    CGFloat side = KZEyeSide();
+    // 2.0.26：跳舞速度滑块实时生效（原来只在新建/换素材时设一次时长）
+    double perNow = KZPrefNum(kKZKeyDanceSpeed, 0.10);
+    if (perNow < 0.02) perNow = 0.02;
+    if (perNow > 0.5) perNow = 0.5;
+    NSTimeInterval wantDur = frames.count * perNow;
+    if (fabs(v.animationDuration - wantDur) > 0.001) {
+        v.animationDuration = wantDur;
+        [v stopAnimating];
+    }
+    CGFloat side = KZDanceSide();
     if (side > size.height - 2.0) side = size.height - 2.0;
     if (side < 6.0) side = 6.0;
-    CGFloat cx = size.width - size.height / 2.0;   // 右圆帽中心
-    CGRect nf = CGRectMake(cx - side / 2.0, (size.height - side) / 2.0, side, side);
+    double doffx = KZPrefNum(kKZKeyDanceOffX, 0.0);
+    double doffy = KZPrefNum(kKZKeyDanceOffY, 0.0);
+    CGFloat cx = size.width - size.height / 2.0 + doffx;   // 右圆帽中心 + 水平微调
+    CGRect nf = CGRectMake(cx - side / 2.0, (size.height - side) / 2.0 + doffy, side, side);
     BOOL wasHidden = v.hidden;
     if (!CGRectEqualToRect(v.frame, nf)) v.frame = nf;   // 尺寸没变就不碰 frame（避免每帧触发布局）
     if (wasHidden) {
@@ -331,8 +357,10 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                         act = @"to193";
                     }
                     NSString *tail = aid.length > 46 ? [aid substringFromIndex:aid.length - 46] : aid;
-                    KZCVLog([NSString stringWithFormat:@"v" KZ_VER " w=%.1f x=%.1f h=%.1f c=%ld %@ | %@",
-                             ow, ox, oh, (long)KZCachedContainerCount(), act, tail]);
+                    if (KZDiagOn()) {
+                        KZCVLog([NSString stringWithFormat:@"v" KZ_VER " w=%.1f x=%.1f h=%.1f c=%ld %@ | %@",
+                                 ow, ox, oh, (long)KZCachedContainerCount(), act, tail]);
+                    }
                 }
                 // 容器级跳舞同步（每次 setFrame 都跟手，变形时不会跑出岛）
                 KZContainerDanceSync(self, r.size);

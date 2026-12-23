@@ -56,7 +56,17 @@
 			<key>key</key>
 			<string>danceOn</string>
 			<key>label</key>
-			<string>右侧跳舞</string>
+			<string>右岛跳舞</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>reverseSpin</string>
+			<key>label</key>
+			<string>反向旋转</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -80,7 +90,7 @@
 			<key>key</key>
 			<string>danceSet</string>
 			<key>label</key>
-			<string>跳舞素材</string>
+			<string>右岛素材</string>
 		</dict>
 		<dict>
 			<key>action</key>
@@ -101,6 +111,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>左岛眼睛</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -197,6 +209,104 @@
 			<real>0.1</real>
 			<key>step</key>
 			<real>0.1</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>右岛跳舞</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>1.0</real>
+			<key>key</key>
+			<string>danceScale</string>
+			<key>label</key>
+			<string>跳舞大小</string>
+			<key>max</key>
+			<real>3.0</real>
+			<key>min</key>
+			<real>0.3</real>
+			<key>step</key>
+			<real>0.1</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>0.1</real>
+			<key>key</key>
+			<string>danceSpeed</string>
+			<key>label</key>
+			<string>跳舞速度</string>
+			<key>max</key>
+			<real>0.5</real>
+			<key>min</key>
+			<real>0.02</real>
+			<key>step</key>
+			<real>0.01</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>key</key>
+			<string>danceOffX</string>
+			<key>label</key>
+			<string>水平位置</string>
+			<key>max</key>
+			<real>24.0</real>
+			<key>min</key>
+			<real>-24.0</real>
+			<key>step</key>
+			<real>0.1</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>key</key>
+			<string>danceOffY</string>
+			<key>label</key>
+			<string>垂直位置</string>
+			<key>max</key>
+			<real>12.0</real>
+			<key>min</key>
+			<real>-12.0</real>
+			<key>step</key>
+			<real>0.1</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>诊断</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>diagMode</string>
+			<key>label</key>
+			<string>诊断模式</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>openDiagInfo</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>诊断信息</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
 		</dict>
 		<dict>
 			<key>action</key>

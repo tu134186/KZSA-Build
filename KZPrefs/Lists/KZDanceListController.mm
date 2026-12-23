@@ -29,32 +29,61 @@
     }
 }
 
-#pragma mark 导入跳舞素材（zip）
+#pragma mark 导入跳舞素材（zip / 多选图片）
+
+static NSString *KZDanceNameFromImageURLs(NSArray<NSURL *> *urls) {
+    NSURL *first = urls.firstObject;
+    NSString *nm = [[first.lastPathComponent stringByDeletingPathExtension]
+                    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (urls.count > 1) {
+        while (nm.length > 0) {
+            unichar c = [nm characterAtIndex:nm.length - 1];
+            BOOL isDigit = (c >= '0' && c <= '9');
+            BOOL isSep = (c == ' ' || c == '-' || c == '_' || c == '.');
+            if (!isDigit && !isSep) break;
+            nm = [nm substringToIndex:nm.length - 1];
+        }
+    }
+    if (!nm.length) nm = @"跳舞素材";
+    return nm;
+}
 
 - (void)kzImport {
-    UIDocumentPickerViewController *d = KZMakeDocPicker(KZZipPickTypes());
+    NSMutableArray *types = [NSMutableArray array];
+    [types addObjectsFromArray:KZImagePickTypes()];
+    [types addObjectsFromArray:KZZipPickTypes()];
+    UIDocumentPickerViewController *d = KZMakeDocPicker(types);
     if (!d) {
         KZShowAlert(self, @"这个系统版本不支持从文件导入", nil);
         return;
     }
     d.delegate = self;
-    d.allowsMultipleSelection = NO;
+    d.allowsMultipleSelection = YES;
     [self presentViewController:d animated:YES completion:nil];
 }
 
 - (void)kzHandlePickedURLs:(NSArray<NSURL *> *)urls {
-    NSURL *u = urls.firstObject;
-    if (!u) return;
-    NSString *name = [[u.lastPathComponent stringByDeletingPathExtension]
-                      stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (name.length == 0) {
-        KZShowAlert(self, @"读不到文件名", @"把压缩包改个名字再导入");
-        return;
-    }
-    if (name.length > 40) name = [name substringToIndex:40];
-    if ([name isEqualToString:KZ_DANCE_BUILTIN]) {
-        KZShowAlert(self, @"这个名字不能用", @"「小狗跳舞」是内置素材的名字，\n把 zip 重命名成别的再导入吧");
-        return;
+    if (!urls.count) return;
+    NSURL *first = urls.firstObject;
+    BOOL isZip = (urls.count == 1 && [[first.pathExtension lowercaseString] isEqualToString:@"zip"]);
+    NSString *name = nil;
+    if (isZip) {
+        name = [[first.lastPathComponent stringByDeletingPathExtension]
+                stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (name.length == 0) {
+            KZShowAlert(self, @"读不到文件名", @"把压缩包改个名字再导入");
+            return;
+        }
+        if (name.length > 40) name = [name substringToIndex:40];
+        if ([name isEqualToString:KZ_DANCE_BUILTIN]) {
+            KZShowAlert(self, @"这个名字不能用", @"「小狗跳舞」是内置素材的名字，\n把 zip 重命名成别的再导入吧");
+            return;
+        }
+    } else {
+        // 2.0.26：直接多选图片（按文件名数字排序成帧）；名字取第一张（多张时去掉末尾数字）
+        name = KZDanceNameFromImageURLs(urls);
+        if ([name isEqualToString:KZ_DANCE_BUILTIN]) name = [name stringByAppendingString:@"2"];
+        if (name.length > 40) name = [name substringToIndex:40];
     }
     if ([KZDanceSetNames() containsObject:name]) {
         UIAlertController *a = [UIAlertController alertControllerWithTitle:
@@ -63,45 +92,67 @@
                                                             preferredStyle:UIAlertControllerStyleAlert];
         __weak KZDanceListController *ws = self;
         [a addAction:[UIAlertAction actionWithTitle:@"覆盖" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) {
-            [ws kzDoImportDance:u name:name];
+            [ws kzDoImportDanceURLs:urls name:name];
         }]];
         [a addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:a animated:YES completion:nil];
         return;
     }
-    [self kzDoImportDance:u name:name];
+    [self kzDoImportDanceURLs:urls name:name];
 }
 
-- (void)kzDoImportDance:(NSURL *)u name:(NSString *)name {
-    if (!u) return;
+- (void)kzDoImportDanceURLs:(NSArray<NSURL *> *)urls name:(NSString *)name {
+    if (!urls.count) return;
     KZDanceListController *ss = self;
-    // 2.0.22：解压 / 解码 / 写帧放后台线程，不卡设置界面
+    // 2.0.22：解压/解码/写帧放后台线程；2.0.26 支持 zip 或多选图片
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        BOOL access = [u startAccessingSecurityScopedResource];
-        NSData *zip = [NSData dataWithContentsOfURL:u];
-        if (access) [u stopAccessingSecurityScopedResource];
-        if (zip.length < 100) {
-            KZShowAlert(ss, @"读不到这个 zip", @"文件可能是空的，或者还没下载到手机上，重试一次");
-            return;
-        }
-
-        NSString *zipErr = nil;
-        NSArray<NSDictionary *> *entries = KZUnzipDataWithError(zip, &zipErr);
-        if (entries.count == 0 && zipErr.length) {
-            KZShowAlert(ss, @"读不出这个 zip", zipErr);
-            return;
-        }
+        BOOL isZip = (urls.count == 1 && [[urls.firstObject.pathExtension lowercaseString] isEqualToString:@"zip"]);
         NSMutableArray<NSDictionary *> *imgs = [NSMutableArray array];
-        for (NSDictionary *e in entries) {
-            NSString *en = e[@"name"];
-            if (![en isKindOfClass:[NSString class]]) continue;
-            if (!KZIsImageExt(en)) continue;
-            if (imgs.count >= 200) break;
-            [imgs addObject:e];
-        }
-        if (imgs.count == 0) {
-            KZShowAlert(ss, @"zip 里没有图片", @"把帧图片（replay1.png、replay2.png…）放进 zip 再导入");
-            return;
+        if (isZip) {
+            NSURL *u = urls.firstObject;
+            BOOL access = [u startAccessingSecurityScopedResource];
+            NSData *zip = [NSData dataWithContentsOfURL:u];
+            if (access) [u stopAccessingSecurityScopedResource];
+            if (zip.length < 100) {
+                KZShowAlert(ss, @"读不到这个 zip", @"文件可能是空的，或者还没下载到手机上，重试一次");
+                return;
+            }
+            NSString *zipErr = nil;
+            NSArray<NSDictionary *> *entries = KZUnzipDataWithError(zip, &zipErr);
+            if (entries.count == 0 && zipErr.length) {
+                KZShowAlert(ss, @"读不出这个 zip", zipErr);
+                return;
+            }
+            for (NSDictionary *e in entries) {
+                NSString *en = e[@"name"];
+                if (![en isKindOfClass:[NSString class]]) continue;
+                if (!KZIsImageExt(en)) continue;
+                if (imgs.count >= 200) break;
+                [imgs addObject:e];
+            }
+            if (imgs.count == 0) {
+                KZShowAlert(ss, @"zip 里没有图片", @"把帧图片（replay1.png、replay2.png…）放进 zip 再导入");
+                return;
+            }
+        } else {
+            NSArray<NSURL *> *sorted = [urls sortedArrayUsingComparator:^NSComparisonResult(NSURL *a, NSURL *b) {
+                return [a.lastPathComponent compare:b.lastPathComponent options:NSNumericSearch | NSCaseInsensitiveSearch];
+            }];
+            for (NSURL *u in sorted) {
+                if (imgs.count >= 200) break;
+                if (!KZIsImageExt(u.lastPathComponent)) continue;
+                @autoreleasepool {
+                    BOOL access = [u startAccessingSecurityScopedResource];
+                    NSData *data = [NSData dataWithContentsOfURL:u];
+                    if (access) [u stopAccessingSecurityScopedResource];
+                    if (data.length < 100) continue;
+                    [imgs addObject:@{@"name": u.lastPathComponent ?: @"", @"data": data}];
+                }
+            }
+            if (imgs.count == 0) {
+                KZShowAlert(ss, @"图片读不出来", @"选几张 png / jpg 图片再导入，或者换一个 zip 试试");
+                return;
+            }
         }
         [imgs sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
             return [a[@"name"] compare:b[@"name"] options:NSNumericSearch | NSCaseInsensitiveSearch];
@@ -136,7 +187,7 @@
         }
         if (wrote == 0) {
             [fm removeItemAtPath:dir error:nil];
-            KZShowAlert(ss, @"导入失败", @"zip 里的图片都读不出来，换一个 zip 试试");
+            KZShowAlert(ss, @"导入失败", @"图片都读不出来，换一个素材试试");
             return;
         }
         KZPrefSet(kKZKeyDanceRoot, root);
@@ -151,4 +202,3 @@
     });
 }
 @end
-

@@ -1,4 +1,5 @@
 #import "../Common/KZPrefsCommon.h"
+#import "../Diag/KZDiagController.h"
 
 @interface PSSpecifier (KZ)
 - (id)performGetter;
@@ -220,18 +221,25 @@ static void KZPaintRed(UIView *v) {
     }];
 }
 
+- (void)openDiagInfo {
+    KZDiagController *vc = [[KZDiagController alloc] init];
+    [self.navigationController pushViewController:vc animated:YES];
+}
+
 - (void)showFeatureHelp {
     NSString *msg = @"【开关】\n"
                     @"启用插件：总开关\n"
                     @"隐藏红点：藏掉系统原红点，只留插件素材\n"
                     @"呼吸闪烁：素材一明一暗\n"
                     @"录屏加长：录屏时岛拉长到 193pt\n"
-                    @"右侧跳舞：岛右边播放跳舞素材\n"
+                    @"右岛跳舞：岛右边播放跳舞素材\n"
+                    @"反向旋转：写轮眼逆转\n"
                     @"\n"
                     @"【素材】\n"
                     @"左岛素材：左岛 + 分离小岛共用，点一下切换，长按删除\n"
-                    @"跳舞素材：右侧跳舞动画，点一下切换，长按删除\n"
-                    @"动画速度 / 素材大小 / 水平·垂直位置 / 呼吸快慢 / 闪到多暗：微调\n"
+                    @"右岛素材：右侧跳舞动画（支持 zip 或多选图片），点一下切换，长按删除\n"
+                    @"左岛眼睛：动画速度 / 素材大小 / 水平·垂直位置 / 呼吸快慢 / 闪到多暗\n"
+                    @"右岛跳舞：跳舞大小 / 跳舞速度 / 水平·垂直位置（独立不共用）\n"
                     @"\n"
                     @"【素材格式（一眼看懂）】\n"
                     @"● 写轮眼：PNG 单张 · 透明底 · 建议 256×256\n"
@@ -245,6 +253,7 @@ static void KZPaintRed(UIView *v) {
                     @"● 导入：点最下面「导入素材」选图片 / zip（名字 = 文件名 / zip 名），也可以自己用 Filza 放进上面目录\n"
                     @"\n"
                     @"【素材目录】用 Filza 打开 /var/mobile/DynamicIsland\n"
+                    @"【诊断】诊断模式打开后记录注入/拉伸/跳舞详细日志；诊断信息页可复制/清空\n"
                     @"【恢复默认】只重置设置，不删素材";
     UIAlertController *a = [UIAlertController alertControllerWithTitle:@"插件功能详细说明"
                                                                message:msg
@@ -270,6 +279,11 @@ static void KZPaintRed(UIView *v) {
     KZPrefClear(kKZKeyDanceSpeed);
     KZPrefClear(kKZKeyDanceSet);
     KZPrefClear(kKZKeyEyeSet);
+    KZPrefClear(kKZKeyReverseSpin);
+    KZPrefClear(kKZKeyDanceScale);
+    KZPrefClear(kKZKeyDanceOffX);
+    KZPrefClear(kKZKeyDanceOffY);
+    KZPrefClear(kKZKeyDiagMode);
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];
