@@ -95,6 +95,49 @@ static NSTimer *gTimer = nil;
 static BOOL gWasActive = NO;
 static double gLastActiveAt = 0;
 
+// 2.0.26.2：倒计时结束 / isCaptured 变 true（红点出现）的瞬间，用 0.02s 高频检测并立刻注入一次，
+// 把红点露出来的时间压到 1~2 帧；最多空转 5 秒，抓到后最多 0.6 秒内重试，注入成功/超时即停。
+static NSTimer *gFastGateTimer = nil;
+static double gFastGateStartAt = 0;
+static double gFastCapturedAt = 0;
+static BOOL gFastCaptured = NO;
+
+static void KZStopFastGate(void) {
+    if (gFastGateTimer) { [gFastGateTimer invalidate]; gFastGateTimer = nil; }
+    gFastCaptured = NO;
+    gFastCapturedAt = 0;
+}
+static void KZFastGateFire(void) {
+    double now = CACurrentMediaTime();
+    if (!gWasActive) { KZStopFastGate(); return; }
+    if (!gFastCaptured) {
+        if (!KZCaptured()) {
+            if (gFastGateStartAt > 0 && now - gFastGateStartAt > 5.0) KZStopFastGate();
+            return;
+        }
+        gFastCaptured = YES;
+        gFastCapturedAt = now;
+    }
+    if (KZEyeTrackedCount() > 0 || (now - gFastCapturedAt) > 0.6) {
+        KZStopFastGate();
+        return;
+    }
+    if (!KZEyeAllowed()) return;
+    KZRescanInject();
+    KZEyeRelayoutAll(@"fast", YES);
+    KZDanceTickSync();
+}
+static void KZStartFastGate(void) {
+    if (gFastGateTimer) return;
+    gFastCaptured = NO;
+    gFastCapturedAt = 0;
+    gFastGateStartAt = CACurrentMediaTime();
+    gFastGateTimer = [NSTimer scheduledTimerWithTimeInterval:0.02 repeats:YES block:^(NSTimer *t) {
+        @try { KZFastGateFire(); } @catch (NSException *e) { KZCaught(@"Tweak.xm:fastgate", e); }
+    }];
+    [[NSRunLoop mainRunLoop] addTimer:gFastGateTimer forMode:NSRunLoopCommonModes];
+}
+
 // 递归扫全窗口，把所有 tag==KZ_EYE_TAG 的视图摘掉（不依赖 gHosts 记录）
 static void KZRemoveAllEyes(void) {
     KZEyeRemoveAll();
@@ -126,6 +169,7 @@ static void KZTick(void) {
         if (gSwitchWasOn) {
             gSwitchWasOn = NO;
             KZStopDanceLink();
+            KZStopFastGate();
             KZRemoveAllEyes();
             KZReleaseDanceFrames();
             KZCVLogFlush(YES);
@@ -148,6 +192,7 @@ static void KZTick(void) {
         if (!gWasActive) {
             gWasActive = YES;
             KZSetActiveSince(now);
+            KZStartFastGate();
             KZStartDanceLink();
             KZInvalidateDanceFrames();
             KZOnceReset();
@@ -164,6 +209,7 @@ static void KZTick(void) {
             KZSetActiveSince(0);
             KZCVLogFlush(YES);
             KZStopDanceLink();
+            KZStopFastGate();
             KZOnceReset();
             if (KZEyeTrackedCount() > 0) {
                 KZEyeClearTracked();
@@ -203,6 +249,7 @@ static void KZReapply(void) {
         KZInvalidateDanceFrames();
         KZInvalidateEyeMaterial();
         if (!KZPrefBool(kKZKeyEnabled, YES)) {
+            KZStopFastGate();
             KZRemoveAllEyes();
             KZReleaseDanceFrames();
             PLog(@"[switch] 通知：总开关关闭，已移除全部素材");
