@@ -14,7 +14,8 @@ def walk(items):
 
 walk(root.get('items', []))
 
-const_src = pathlib.Path('Tweak.xm').read_text() + '\n' + pathlib.Path('KZPrefs/KZPrefs.mm').read_text()
+const_src = (pathlib.Path('src/Common/KZCommon.mm').read_text() + '\n' +
+             pathlib.Path('KZPrefs/Common/KZPrefsState.mm').read_text())
 const_pairs = re.findall(r'(kKZKey\w+)\s*=\s*@"([^"]+)"', const_src)
 by_name = dict(const_pairs)
 names = set(by_name.values())
@@ -23,7 +24,7 @@ assert len(names) >= 19, f'kKZKey 常量数量异常: {len(names)}'
 missing = [k for k in prefs if k not in names]
 assert not missing, f'Root.plist 里有源码没有的偏好键: {missing}'
 
-tweak = '\n'.join(pathlib.Path(f).read_text() for f in ['Tweak.xm', 'KZEye.xm', 'KZDance.xm'])
+tweak = '\n'.join(pathlib.Path(f).read_text() for f in ['src/Core/Tweak.xm', 'src/Eye/KZEye.xm', 'src/Dance/KZDance.xm'])
 code_bool, code_num = {}, {}
 
 for suffix, val in re.findall(r'KZPrefBool\(kKZKey(\w+),\s*(YES|NO)\)', tweak):

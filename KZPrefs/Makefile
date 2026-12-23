@@ -2,7 +2,7 @@ include $(THEOS)/makefiles/common.mk
 
 BUNDLE_NAME = KZPrefs
 
-KZPrefs_FILES = KZPrefs.mm KZPrefsListControllers.mm KZZip.m
+KZPrefs_FILES = Common/KZPrefsState.mm Zip/KZZip.m Lists/KZPickListController.mm Lists/KZPresetListController.mm Lists/KZDanceListController.mm UI/KZPrefs.mm
 KZPrefs_INSTALL_PATH = /Library/PreferenceBundles
 KZPrefs_FRAMEWORKS = UIKit Foundation UniformTypeIdentifiers
 KZPrefs_CFLAGS = -fobjc-arc

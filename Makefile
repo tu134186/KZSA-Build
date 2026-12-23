@@ -8,7 +8,7 @@ include $(THEOS)/makefiles/common.mk
 SUBPROJECTS += KZPrefs
 
 TWEAK_NAME = KZSA
-KZSA_FILES = Tweak.xm KZEye.xm KZDance.xm
+KZSA_FILES = Core/Tweak.xm Eye/KZEye.xm Dance/KZDance.xm
 KZSA_CFLAGS = -fobjc-arc
 KZSA_FRAMEWORKS = UIKit Foundation QuartzCore
 
