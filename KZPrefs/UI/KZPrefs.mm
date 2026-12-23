@@ -259,6 +259,7 @@ static void KZPaintRed(UIView *v) {
         NSString *cnt = [sp propertyForKey:@"kzFoldCount"];
         if ([cnt isKindOfClass:[NSString class]]) {
             UILabel *l = [[UILabel alloc] init];
+            l.tag = 0x4B99;   // 2.0.28：只清我们自己加的「N 项」标签，不能动系统 UISwitch
             l.text = cnt;
             l.font = [UIFont systemFontOfSize:14];
             l.textColor = [UIColor secondaryLabelColor];
@@ -267,7 +268,7 @@ static void KZPaintRed(UIView *v) {
         }
         return;
     }
-    cell.accessoryView = nil;
+    if (cell.accessoryView && cell.accessoryView.tag == 0x4B99) cell.accessoryView = nil;
     if ([act isKindOfClass:[NSString class]] && [act isEqualToString:@"resetAll"]) KZPaintRed(cell);
 }
 
