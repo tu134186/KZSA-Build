@@ -23,11 +23,37 @@ static NSString *KZDanceBuiltinDir(void) {
     return cached;
 }
 
+static NSString *gRandomDanceName = nil;
+
 static NSString *KZDanceSelName(void) {
+    if (gRandomDanceName.length) return gRandomDanceName;
     NSString *n = KZPrefStr(kKZKeyDanceSet);
     if (![n isKindOfClass:[NSString class]] || n.length == 0) return @"小狗跳舞";
     return n;
 }
+
+static NSArray<NSString *> *KZAvailableDanceNames(void) {
+    NSMutableArray<NSString *> *names = [NSMutableArray arrayWithObject:@"小狗跳舞"];
+    NSString *root = KZPrefStr(kKZKeyDanceRoot);
+    if (![root isKindOfClass:[NSString class]] || !root.length) return names;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSArray *items = [fm contentsOfDirectoryAtPath:root error:nil];
+    for (NSString *n in items) {
+        if ([n hasPrefix:@"."]) continue;
+        BOOL isDir = NO;
+        if (![fm fileExistsAtPath:[root stringByAppendingPathComponent:n] isDirectory:&isDir] || !isDir) continue;
+        if (![names containsObject:n]) [names addObject:n];
+    }
+    return names;
+}
+
+void KZRandomizeDanceIfNeeded(void) {
+    if (!KZPrefBool(kKZKeyRandomDance, NO)) { gRandomDanceName = nil; return; }
+    NSArray<NSString *> *names = KZAvailableDanceNames();
+    if (!names.count) { gRandomDanceName = nil; return; }
+    gRandomDanceName = names[arc4random_uniform((uint32_t)names.count)];
+}
+void KZClearRandomDance(void) { gRandomDanceName = nil; }
 
 static NSString *KZDanceDirForSet(NSString *name) {
     if (name.length == 0 || [name isEqualToString:@"小狗跳舞"]) return KZDanceBuiltinDir();

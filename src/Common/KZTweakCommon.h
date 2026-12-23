@@ -19,7 +19,7 @@
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
 #define KZ_DANCE_TAG 0x4B5D
-#define KZ_VER "2.0.26"
+#define KZ_VER "2.0.27"
 #define KZ_EYE_BUILTIN @"鼬"
 
 extern NSString *const kKZKeyEnabled;
@@ -43,6 +43,10 @@ extern NSString *const kKZKeyDanceScale;
 extern NSString *const kKZKeyDanceOffX;
 extern NSString *const kKZKeyDanceOffY;
 extern NSString *const kKZKeyDiagMode;
+extern NSString *const kKZKeyRandomEye;
+extern NSString *const kKZKeyRandomDance;
+extern NSString *const kKZKeyRecVibrate;
+extern NSString *const kKZKeyMusicEye;
 
 // 偏好
 id KZPrefRaw(NSString *key);
@@ -68,6 +72,7 @@ BOOL KZEyeAllowed(void);
 void KZSetActiveSince(double t);
 double KZActiveElapsed(void);
 double KZEyeGate(void);
+void KZVibrate(void);
 
 // 窗口工具
 NSArray<UIWindow *> *KZAllWindows(void);

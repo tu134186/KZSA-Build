@@ -48,6 +48,10 @@ NSString *const kKZKeyDanceScale = @"danceScale";
 NSString *const kKZKeyDanceOffX = @"danceOffX";
 NSString *const kKZKeyDanceOffY = @"danceOffY";
 NSString *const kKZKeyDiagMode = @"diagMode";
+NSString *const kKZKeyRandomEye = @"randomEye";
+NSString *const kKZKeyRandomDance = @"randomDance";
+NSString *const kKZKeyRecVibrate = @"recVibrate";
+NSString *const kKZKeyMusicEye = @"musicEye";
 
 
 void KZShowAlert(UIViewController *vc, NSString *title, NSString *msg) {
@@ -190,8 +194,17 @@ NSArray<NSString *> *KZEyeFileNames(void) {
     if (!root) return @[];
     NSArray *items = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:root error:nil];
     NSMutableArray *names = [NSMutableArray array];
+    NSFileManager *fm = [NSFileManager defaultManager];
     for (NSString *f in items) {
         if ([f hasPrefix:@"."]) continue;
+        NSString *full = [root stringByAppendingPathComponent:f];
+        BOOL isDir = NO;
+        if (![fm fileExistsAtPath:full isDirectory:&isDir]) continue;
+        if (isDir) {
+            // 2.0.27：动态写轮眼素材目录 <名字>/frame1.png ...
+            if ([fm fileExistsAtPath:[full stringByAppendingPathComponent:@"frame1.png"]] && ![names containsObject:f]) [names addObject:f];
+            continue;
+        }
         if (!KZEyeIsImageFile(f)) continue;
         NSString *nm = [f stringByDeletingPathExtension];
         if (!nm.length || [nm isEqualToString:KZ_EYE_BUILTIN]) continue;

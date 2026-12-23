@@ -10,7 +10,7 @@ SUBPROJECTS += KZPrefs
 TWEAK_NAME = KZSA
 KZSA_FILES = src/Common/KZCommon.mm src/Core/Tweak.xm src/Eye/KZEye.xm src/Dance/KZDance.xm
 KZSA_CFLAGS = -fobjc-arc
-KZSA_FRAMEWORKS = UIKit Foundation QuartzCore
+KZSA_FRAMEWORKS = UIKit Foundation QuartzCore AudioToolbox
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 include $(THEOS_MAKE_PATH)/aggregate.mk

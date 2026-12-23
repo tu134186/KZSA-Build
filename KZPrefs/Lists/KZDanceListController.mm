@@ -1,6 +1,7 @@
 #import "KZPickListController.h"
 #import "../Common/KZPrefsCommon.h"
 #import "../Zip/KZZip.h"
+#import "../Gif/KZGif.h"
 
 #pragma mark - 跳舞素材列表
 
@@ -132,6 +133,22 @@ static NSString *KZDanceNameFromImageURLs(NSArray<NSURL *> *urls) {
             }
             if (imgs.count == 0) {
                 KZShowAlert(ss, @"zip 里没有图片", @"把帧图片（replay1.png、replay2.png…）放进 zip 再导入");
+                return;
+            }
+        } else if (urls.count == 1 && [[urls.firstObject.pathExtension lowercaseString] isEqualToString:@"gif"]) {
+            // 2.0.27：单个 GIF → 自动拆帧成跳舞素材
+            NSURL *u = urls.firstObject;
+            BOOL access = [u startAccessingSecurityScopedResource];
+            NSData *data = [NSData dataWithContentsOfURL:u];
+            if (access) [u stopAccessingSecurityScopedResource];
+            NSArray<UIImage *> *gframes = KZGifImagesFromData(data, 200);
+            for (NSUInteger i = 0; i < gframes.count; i++) {
+                NSData *png = UIImagePNGRepresentation(gframes[i]);
+                if (!png.length) continue;
+                [imgs addObject:@{@"name": [NSString stringWithFormat:@"gif%04lu.gif", (unsigned long)i], @"data": png}];
+            }
+            if (imgs.count == 0) {
+                KZShowAlert(ss, @"GIF 读不出来", @"换一个 gif 文件试试");
                 return;
             }
         } else {

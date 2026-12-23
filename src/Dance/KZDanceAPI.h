@@ -8,6 +8,8 @@
 
 void KZInvalidateDanceFrames(void);
 void KZReleaseDanceFrames(void);
+void KZRandomizeDanceIfNeeded(void);
+void KZClearRandomDance(void);
 void KZStartDanceLink(void);
 void KZStopDanceLink(void);
 void KZRemoveAllDance(void);

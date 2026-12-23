@@ -142,7 +142,47 @@ static void KZPaintRed(UIView *v) {
     for (UIView *s in v.subviews) KZPaintRed(s);
 }
 
-@interface KZRootListController : PSListController
+// 2.0.27：可折叠分组标题行（左对齐标题 + 右侧 "N 项"）
+@interface KZFoldButtonCell : PSButtonCell
+@end
+
+@implementation KZFoldButtonCell
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style
+              reuseIdentifier:(NSString *)reuseIdentifier
+                    specifier:(PSSpecifier *)specifier {
+    self = [super initWithStyle:style reuseIdentifier:reuseIdentifier specifier:specifier];
+    if (self) {
+        self.textLabel.textAlignment = NSTextAlignmentLeft;
+        self.textLabel.textColor = [UIColor labelColor];
+        self.textLabel.font = [UIFont systemFontOfSize:17];
+    }
+    return self;
+}
+
+- (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
+    [super refreshCellContentsWithSpecifier:specifier];
+    self.textLabel.textAlignment = NSTextAlignmentLeft;
+    self.textLabel.textColor = [UIColor labelColor];
+    self.textLabel.font = [UIFont systemFontOfSize:17];
+    NSString *cnt = [specifier propertyForKey:@"kzFoldCount"];
+    if ([cnt isKindOfClass:[NSString class]]) {
+        UILabel *l = [[UILabel alloc] init];
+        l.text = cnt;
+        l.font = [UIFont systemFontOfSize:14];
+        l.textColor = [UIColor secondaryLabelColor];
+        [l sizeToFit];
+        self.accessoryView = l;
+    } else {
+        self.accessoryView = nil;
+    }
+}
+
+@end
+
+@interface KZRootListController : PSListController {
+    NSMutableSet *_kzFolded;
+}
 @end
 
 @implementation KZRootListController
@@ -150,7 +190,54 @@ static void KZPaintRed(UIView *v) {
 - (id)specifiers {
     if (_specifiers == nil) {
         KZEyeMigrateLegacy();
-        _specifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
+        NSArray *loaded = [self loadSpecifiersFromPlistName:@"Root" target:self];
+        NSDictionary *rootDict = nil;
+        NSString *ppath = [[NSBundle bundleForClass:[self class]] pathForResource:@"Root" ofType:@"plist"];
+        if (ppath.length) rootDict = [NSDictionary dictionaryWithContentsOfFile:ppath];
+        NSArray *items = [rootDict isKindOfClass:[NSDictionary class]] ? rootDict[@"items"] : nil;
+        if (![_kzFolded isKindOfClass:[NSMutableSet class]]) {
+            _kzFolded = [NSMutableSet setWithObjects:@"更多玩法", @"左岛眼睛", @"右岛跳舞", @"诊断", nil];
+        }
+        NSMutableArray *arr = [NSMutableArray array];
+        BOOL canFold = [items isKindOfClass:[NSArray class]] && items.count == loaded.count;
+        if (canFold) {
+            NSSet *foldable = [NSSet setWithObjects:@"更多玩法", @"左岛眼睛", @"右岛跳舞", @"诊断", nil];
+            BOOL skip = NO;
+            for (NSUInteger i = 0; i < loaded.count; i++) {
+                PSSpecifier *sp = loaded[i];
+                NSDictionary *it = items[i];
+                NSString *cell = [it[@"cell"] isKindOfClass:[NSString class]] ? it[@"cell"] : nil;
+                NSString *label = [it[@"label"] isKindOfClass:[NSString class]] ? it[@"label"] : nil;
+                if ([cell isEqualToString:@"PSGroupCell"]) {
+                    skip = NO;
+                    if (label.length && [foldable containsObject:label]) {
+                        NSInteger cnt = 0;
+                        for (NSUInteger j = i + 1; j < items.count; j++) {
+                            NSString *c2 = items[j][@"cell"];
+                            if ([c2 isKindOfClass:[NSString class]] && [c2 isEqualToString:@"PSGroupCell"]) break;
+                            cnt++;
+                        }
+                        BOOL folded = [_kzFolded containsObject:label];
+                        PSSpecifier *grp = [PSSpecifier groupSpecifierWithName:@""];
+                        if (grp) [arr addObject:grp];
+                        PSSpecifier *h = [PSSpecifier preferenceSpecifierNamed:[NSString stringWithFormat:@"%@ %@", folded ? @"▸" : @"▾", label]
+                                                                        target:self set:nil get:nil detail:nil cell:[KZFoldButtonCell class] edit:nil];
+                        [h setButtonAction:@selector(kzToggleFold:)];
+                        [h setProperty:label forKey:@"kzFoldId"];
+                        [h setProperty:@YES forKey:@"kzFoldHeader"];
+                        [h setProperty:[NSString stringWithFormat:@"%ld 项", (long)cnt] forKey:@"kzFoldCount"];
+                        [arr addObject:h];
+                        skip = folded;
+                        continue;
+                    }
+                }
+                if (skip) continue;
+                [arr addObject:sp];
+            }
+        } else {
+            [arr addObjectsFromArray:loaded];
+        }
+        _specifiers = arr;
         Class stepper = NSClassFromString(@"KZStepperCell");
         for (PSSpecifier *s in _specifiers) {
             if ([s propertyForKey:@"action"]) [s setTarget:self];
@@ -161,6 +248,24 @@ static void KZPaintRed(UIView *v) {
         }
     }
     return _specifiers;
+}
+
+- (void)kzToggleFold:(id)sender {
+    NSString *sid = nil;
+    @try {
+        if ([sender respondsToSelector:@selector(propertyForKey:)]) sid = [sender propertyForKey:@"kzFoldId"];
+        if (![sid isKindOfClass:[NSString class]] && [sender isKindOfClass:[UITableViewCell class]]) {
+            id sp = nil;
+            @try { sp = [(UITableViewCell *)sender valueForKey:@"specifier"]; } @catch (...) {}
+            if ([sp respondsToSelector:@selector(propertyForKey:)]) sid = [sp propertyForKey:@"kzFoldId"];
+        }
+    } @catch (...) {}
+    if (![sid isKindOfClass:[NSString class]] || !sid.length) return;
+    if (![_kzFolded isKindOfClass:[NSMutableSet class]]) _kzFolded = [NSMutableSet set];
+    if ([_kzFolded containsObject:sid]) [_kzFolded removeObject:sid];
+    else [_kzFolded addObject:sid];
+    _specifiers = nil;
+    [self reloadSpecifiers];
 }
 
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
@@ -237,12 +342,12 @@ static void KZPaintRed(UIView *v) {
                     @"\n"
                     @"【素材】\n"
                     @"左岛素材：左岛 + 分离小岛共用，点一下切换，长按删除\n"
-                    @"右岛素材：右侧跳舞动画（支持 zip 或多选图片），点一下切换，长按删除\n"
+                    @"右岛素材：右侧跳舞动画（支持 zip / 多选图片 / GIF），点一下切换，长按删除\n"
                     @"左岛眼睛：动画速度 / 素材大小 / 水平·垂直位置 / 呼吸快慢 / 闪到多暗\n"
                     @"右岛跳舞：跳舞大小 / 跳舞速度 / 水平·垂直位置（独立不共用）\n"
                     @"\n"
                     @"【素材格式（一眼看懂）】\n"
-                    @"● 写轮眼：PNG 单张 · 透明底 · 建议 256×256\n"
+                    @"● 写轮眼：PNG 单张 · 透明底 · 建议 256×256；选 GIF = 动态写轮眼（自动拆帧）\n"
                     @"   文件名 = 素材名：单勾玉.png\n"
                     @"   目录：/var/mobile/DynamicIsland/eye_sets/\n"
                     @"● 跳舞素材：PNG 连续帧 replay1.png、replay2.png …\n"
@@ -253,6 +358,7 @@ static void KZPaintRed(UIView *v) {
                     @"● 导入：点最下面「导入素材」选图片 / zip（名字 = 文件名 / zip 名），也可以自己用 Filza 放进上面目录\n"
                     @"\n"
                     @"【素材目录】用 Filza 打开 /var/mobile/DynamicIsland\n"
+                    @"【更多玩法】随机左岛/随机右岛：每次开录屏随机抽一个素材；录屏震动：开始/结束轻震；音乐写轮：音乐播放时左岛也显示写轮眼\n"
                     @"【诊断】诊断模式打开后记录注入/拉伸/跳舞详细日志；诊断信息页可复制/清空\n"
                     @"【恢复默认】只重置设置，不删素材";
     UIAlertController *a = [UIAlertController alertControllerWithTitle:@"插件功能详细说明"
@@ -284,6 +390,10 @@ static void KZPaintRed(UIView *v) {
     KZPrefClear(kKZKeyDanceOffX);
     KZPrefClear(kKZKeyDanceOffY);
     KZPrefClear(kKZKeyDiagMode);
+    KZPrefClear(kKZKeyRandomEye);
+    KZPrefClear(kKZKeyRandomDance);
+    KZPrefClear(kKZKeyRecVibrate);
+    KZPrefClear(kKZKeyMusicEye);
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];

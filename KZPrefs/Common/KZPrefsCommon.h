@@ -38,6 +38,10 @@ extern NSString *const kKZKeyDanceScale;
 extern NSString *const kKZKeyDanceOffX;
 extern NSString *const kKZKeyDanceOffY;
 extern NSString *const kKZKeyDiagMode;
+extern NSString *const kKZKeyRandomEye;
+extern NSString *const kKZKeyRandomDance;
+extern NSString *const kKZKeyRecVibrate;
+extern NSString *const kKZKeyMusicEye;
 
 id KZPrefRaw(NSString *key);
 NSString *KZPrefStr(NSString *key);
