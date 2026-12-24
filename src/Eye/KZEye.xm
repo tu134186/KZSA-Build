@@ -198,7 +198,7 @@ void KZRestoreHiddenContent(void) {
 }
 
 // 尺寸：不再受宿主高度限制（1.42 实测证明祖先不裁剪），允许溢出到岛外
-CGFloat KZEyeSide(void) {
+static CGFloat KZEyeSide(void) {
     double sc = KZPrefNum(kKZKeyScale, 1.0);
     if (sc < 0.05) sc = 1.0;
     if (sc > 3.0) sc = 3.0;

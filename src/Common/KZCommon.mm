@@ -77,7 +77,7 @@ static NSArray<NSString *> *KZPrefSnapKeys(void) {
     }
     return keys;
 }
-id KZPrefRaw(NSString *key) {
+static id KZPrefRaw(NSString *key) {
     double now = CACurrentMediaTime();
     if (!gPrefSnap || now - gPrefSnapAt > 0.5) {
         NSMutableDictionary *d = [NSMutableDictionary dictionary];

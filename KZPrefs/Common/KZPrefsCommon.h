@@ -66,8 +66,3 @@ void KZEyeMigrateLegacy(void);
 NSString *KZDanceRootEnsure(void);
 NSArray<NSString *> *KZDanceSetNames(void);
 
-// 诊断信息页（读取运行期写到 com.minis.kzprobe 的数据）
-NSString *KZDiagValue(NSString *key);
-NSString *KZDiagSummaryText(void);
-NSString *KZDiagLogText(void);
-void KZDiagClearLogs(void);

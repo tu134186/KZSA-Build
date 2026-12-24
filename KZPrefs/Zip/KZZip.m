@@ -184,7 +184,3 @@ NSArray<NSDictionary *> *KZUnzipDataWithError(NSData *data, NSString **outError)
     }
     return out;
 }
-
-NSArray<NSDictionary *> *KZUnzipData(NSData *data) {
-    return KZUnzipDataWithError(data, NULL);
-}

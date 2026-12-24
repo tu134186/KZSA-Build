@@ -1,4 +1,5 @@
 #import "KZDiagController.h"
+#import "KZDiagData.h"
 #import "../Common/KZPrefsCommon.h"
 
 @interface KZDiagController ()
