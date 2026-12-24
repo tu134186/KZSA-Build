@@ -160,20 +160,9 @@ static BOOL KZWideMode(void) {
     }
     return gWideOn;
 }
-// 2.1.2：连体长度可调（设置里的「连体长度」滑块，默认 364.7，范围 240~430）
-static CGFloat KZWideLen(void) {
-    double len = KZPrefNum(kKZKeyWideLen, 364.7);
-    if (len < 120.0) len = 120.0;
-    if (len > 430.0) len = 430.0;
-    return (CGFloat)len;
-}
 static BOOL KZIsDanceIslandSize(CGSize s) {
-    if (KZIsNormalIslandSize(s)) return YES;
-    if (KZWideMode()) {
-        CGFloat len = KZWideLen();
-        if (s.width >= len - 50.0 && s.width <= len + 50.0 && s.height >= 32.0 && s.height <= 42.0) return YES;
-    }
-    return NO;
+    // 2.2.0：连体模式不再拉长岛身（避免系统变形把素材压扁），允许尺寸只认普通胶囊
+    return KZIsNormalIslandSize(s);
 }
 
 // 2.0.26.7：诊断模式下每帧记一行（目标尺寸 / 当前 bounds / presentation / 狗状态），用来逐帧看变形过程
@@ -439,10 +428,10 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     if (ow >= 170.0 && ow <= 215.0 && !otherThanPrimary) {
                         CGFloat sw = KZCVScreenWidth();
                         if (wide) {
-                            // 2.1.5 连体模式：普通胶囊 → 拉成「连体长度」居中，且成为主容器
+                            // 2.2.0 连体模式：不改宽度（保持 193 普通胶囊），只把其它容器藏掉
+                            // （拉宽会触发系统变形动画把左眼压扁，所以不拉长岛身）
                             gWidePrimary = self;
-                            r.size.width = KZWideLen();
-                            act = @"toWide";
+                            act = @"to193wide";
                             KZRestoreHiddenContainers();
                         } else {
                             r.size.width = 193.0;
@@ -450,13 +439,14 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                         }
                         if (r.origin.x != sw / 2.0 - r.size.width / 2.0) r.origin.x = sw / 2.0 - r.size.width / 2.0;
                     } else if (wide && ow > 1.0 && ow <= 160.0 && !otherThanPrimary) {
-                        // 2.1.5 连体模式 + 音乐：只取第一个来的当主容器拉成一条并藏掉其它；其它容器一律只藏不放
-                        if (!gWidePrimary) gWidePrimary = self;
-                        CGFloat sw = KZCVScreenWidth();
-                        r.size.width = KZWideLen();
-                        r.origin.x = sw / 2.0 - r.size.width / 2.0;
-                        act = @"toWideMerge";
-                        KZHideOtherContainers(self);
+                        // 2.2.0 连体模式 + 音乐：小岛容器（38 圆 / 139 胶囊）一律不拉长；
+                        // 已有主容器时把它藏掉（合成一条）；还没有主容器就先不动它
+                        if (gWidePrimary && gWidePrimary != self) {
+                            KZHideContainer(self);
+                            act = @"hideOther";
+                        } else {
+                            act = @"small";
+                        }
                     } else if (otherThanPrimary) {
                         // 非主容器：不拉长、不放狗，只藏起来
                         KZHideContainer(self);

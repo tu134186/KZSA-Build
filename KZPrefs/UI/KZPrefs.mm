@@ -234,8 +234,7 @@ static void KZPaintRed(UIView *v) {
                     @"录屏加长：录屏时岛拉长到 193pt\n"
                     @"右岛跳舞：岛右边播放跳舞素材\n"
                     @"反向旋转：写轮眼逆转\n"
-                    @"连体模式：录屏时把岛拉成一条长横条（连体总开关，默认关）；开着录屏听音乐也不分离\n"
-                    @"连体长度：连体模式下岛拉多长（单位 pt，120~430，默认 364.7）\n"
+                    @"连体模式：总开关（默认关）；开着录屏听音乐不分离（保持一条岛，不拉长岛身）\n"
                     @"\n"
                     @"【素材】\n"
                     @"左岛素材：左岛 + 分离小岛共用；点一下切换，长按删除；支持图片 / zip / 多选图片\n"
@@ -291,7 +290,6 @@ static void KZPaintRed(UIView *v) {
     KZPrefClear(kKZKeyDanceOffY);
     KZPrefClear(kKZKeyDiagMode);
     KZPrefClear(kKZKeyWideMode);
-    KZPrefClear(kKZKeyWideLen);
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];

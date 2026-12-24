@@ -294,28 +294,6 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>连体模式</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>364.7</real>
-			<key>key</key>
-			<string>wideLen</string>
-			<key>label</key>
-			<string>连体长度</string>
-			<key>max</key>
-			<real>430.0</real>
-			<key>min</key>
-			<real>120.0</real>
-			<key>step</key>
-			<real>1.0</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
 			<string>诊断</string>
 		</dict>
 		<dict>

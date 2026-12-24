@@ -61,7 +61,6 @@ NSString *const kKZKeyDanceOffX = @"danceOffX";
 NSString *const kKZKeyDanceOffY = @"danceOffY";
 NSString *const kKZKeyDiagMode = @"diagMode";
 NSString *const kKZKeyWideMode = @"wideMode";
-NSString *const kKZKeyWideLen = @"wideLen";
 
 // 2.0.22：偏好快照缓存（0.5 秒 TTL；收到设置变更通知立刻清空，立即生效）
 static NSDictionary *gPrefSnap = nil;
@@ -76,7 +75,7 @@ static NSArray<NSString *> *KZPrefSnapKeys(void) {
                   kKZKeyDuration, kKZKeyEyeRoot, kKZKeyEyeSet, kKZKeyDanceRoot,
                   kKZKeyDanceSet, kKZKeyDanceSpeed, kKZKeyDanceOn, kKZKeyStretchOn,
                   kKZKeyReverseSpin, kKZKeyDanceScale, kKZKeyDanceOffX, kKZKeyDanceOffY, kKZKeyDiagMode,
-                  kKZKeyWideMode, kKZKeyWideLen ];
+                  kKZKeyWideMode ];
     }
     return keys;
 }
