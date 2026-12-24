@@ -2,8 +2,6 @@
 #import "../Eye/KZEyeAPI.h"
 #import "KZDanceAPI.h"
 
-void KZCVLog(NSString *line);
-
 #pragma mark - 跳舞式（复刻 DynamicIslandDance）
 
 
@@ -124,9 +122,9 @@ static CGFloat KZDanceSide(void) {
 - (void)tick:(CADisplayLink *)link {
     @try {
         UIView *c = gCVContainer;
-        if (!c) return;
-        // 2.0.26.7：传 model 目标尺寸（bounds）；presentation 尺寸由 KZContainerDanceSync 内部自己读
-        KZContainerDanceSync(c, c.bounds.size);
+        if (c) KZContainerDanceSync(c, c.bounds.size);
+        // 2.0.26.8：诊断模式下每帧也记录左眼状态（host 尺寸/transform、眼睛视觉大小）
+        KZEyeDiagFrame();
     } @catch (id e) { KZCaught(@"KZDance.xm:tick", e); }
 }
 @end
@@ -211,11 +209,13 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
         if (v && (!v.hidden || v.isAnimating)) {
             [UIView performWithoutAnimation:^{ v.hidden = YES; [v stopAnimating]; }];
         }
+        if (KZDiagOn()) KZFrameLog(cont, modelSize, size, v, @"notok");
         return;
     }
     NSArray<UIImage *> *frames = KZDanceFrames();
     if (!frames.count) {
         if (v) { [UIView performWithoutAnimation:^{ v.hidden = YES; [v stopAnimating]; }]; }
+        if (KZDiagOn()) KZFrameLog(cont, modelSize, size, v, @"noframes");
         return;
     }
 
@@ -300,36 +300,6 @@ static BOOL KZStretchEnabled(void) {
     }
     return gCVOn;
 }
-static NSString *gCVLogLast = nil;
-static NSMutableString *gCVLogBuf = nil;
-static BOOL gCVLogDirty = NO;
-static double gCVLogFlushedAt = 0;
-
-// 2.0.19：日志先攒在内存里，最多每 0.5 秒落盘一次（原来每次 setFrame 都写偏好 + 写文件）
-void KZCVLogFlush(BOOL force) {
-    if (!gCVLogDirty) return;
-    double now = CACurrentMediaTime();
-    if (!force && gCVLogFlushedAt > 0 && now - gCVLogFlushedAt < 0.5) return;
-    gCVLogDirty = NO;
-    gCVLogFlushedAt = now;
-    if (!gCVLogBuf) return;
-    CFPreferencesSetAppValue(CFSTR("cvlog"), (__bridge CFStringRef)[gCVLogBuf copy], CFSTR(KZ_DOMAIN));
-    CFPreferencesAppSynchronize(CFSTR(KZ_DOMAIN));
-    @try {
-        [gCVLogBuf writeToFile:@"/var/mobile/DynamicIsland/cvlog.txt" atomically:YES
-                      encoding:NSUTF8StringEncoding error:nil];
-    } @catch (id e) { KZCaught(@"KZDance.xm:KZCVLogFlush", e); }
-}
-void KZCVLog(NSString *line) {
-    if (gCVLogLast && [gCVLogLast isEqualToString:line]) return;
-    gCVLogLast = line;
-    if (!gCVLogBuf) gCVLogBuf = [NSMutableString string];
-    [gCVLogBuf appendFormat:@"%@\n", line];
-    if (gCVLogBuf.length > 6000) [gCVLogBuf deleteCharactersInRange:NSMakeRange(0, gCVLogBuf.length - 5200)];
-    gCVLogDirty = YES;
-    KZCVLogFlush(NO);
-}
-
 static NSInteger KZCountContainers(void) {
     NSInteger n = 0;
     for (UIWindow *w in KZAllWindows()) {

@@ -422,7 +422,8 @@ NSString *KZDiagLogText(void) {
     if (cvlog.length) [all appendString:cvlog];
     if (!all.length) return @"（暂无日志）\n打开「诊断模式」后会记录注入 / 拉伸 / 跳舞过程；异常计数始终记录。";
     NSString *out = all;
-    if (out.length > 2000) out = [out substringFromIndex:out.length - 2000];
+    // 2.0.26.8：逐帧日志量大，诊断页显示最近 20000 字（原来 2000）
+    if (out.length > 20000) out = [out substringFromIndex:out.length - 20000];
     return out;
 }
 

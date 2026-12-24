@@ -11,8 +11,6 @@ void KZReleaseDanceFrames(void);
 void KZStartDanceLink(void);
 void KZStopDanceLink(void);
 void KZRemoveAllDance(void);
-void KZCVLog(NSString *line);
-void KZCVLogFlush(BOOL force);
 void KZDanceTickSync(void);
 
 extern void (*origCVSetFrame)(id, SEL, CGRect);

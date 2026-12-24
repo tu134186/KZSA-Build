@@ -19,5 +19,6 @@ void KZEyeRelayoutAll(NSString *slot, BOOL onlyInWindow);
 void KZEyeClearTracked(void);
 void KZEyeResetPills(void);
 void KZEyeRemoveAll(void);
+void KZEyeDiagFrame(void);
 
 #endif

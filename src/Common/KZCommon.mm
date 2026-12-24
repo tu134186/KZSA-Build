@@ -169,3 +169,34 @@ NSArray<UIWindow *> *KZAllWindows(void) {
     return out;
 }
 
+#pragma mark - 逐帧日志缓冲（2.0.26.8：从 Dance 挪来，Eye/Dance/Core 共用）
+
+static NSString *gCVLogLast = nil;
+static NSMutableString *gCVLogBuf = nil;
+static BOOL gCVLogDirty = NO;
+static double gCVLogFlushedAt = 0;
+
+void KZCVLogFlush(BOOL force) {
+    if (!gCVLogDirty) return;
+    double now = CACurrentMediaTime();
+    if (!force && gCVLogFlushedAt > 0 && now - gCVLogFlushedAt < 0.5) return;
+    gCVLogDirty = NO;
+    gCVLogFlushedAt = now;
+    if (!gCVLogBuf) return;
+    CFPreferencesSetAppValue(CFSTR("cvlog"), (__bridge CFStringRef)[gCVLogBuf copy], CFSTR(KZ_DOMAIN));
+    CFPreferencesAppSynchronize(CFSTR(KZ_DOMAIN));
+    @try {
+        [gCVLogBuf writeToFile:@"/var/mobile/DynamicIsland/cvlog.txt" atomically:YES
+                      encoding:NSUTF8StringEncoding error:nil];
+    } @catch (id e) { KZCaught(@"KZCommon.mm:KZCVLogFlush", e); }
+}
+void KZCVLog(NSString *line) {
+    if (gCVLogLast && [gCVLogLast isEqualToString:line]) return;
+    gCVLogLast = line;
+    if (!gCVLogBuf) gCVLogBuf = [NSMutableString string];
+    [gCVLogBuf appendFormat:@"%@\n", line];
+    // 2.0.26.8：逐帧日志量大，缓冲从 6000 提到 60000 字（保留最近 50000 字）
+    if (gCVLogBuf.length > 60000) [gCVLogBuf deleteCharactersInRange:NSMakeRange(0, gCVLogBuf.length - 50000)];
+    gCVLogDirty = YES;
+    KZCVLogFlush(NO);
+}

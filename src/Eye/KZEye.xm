@@ -525,3 +525,53 @@ void KZEyeRemoveAll(void) {
     if (gHosts) [gHosts removeAllObjects];
     if (gLeadingPills) [gLeadingPills removeAllObjects];
 }
+
+#pragma mark - 2.0.26.8 逐帧诊断日志（诊断模式）
+
+// 每帧（Dance 的 displaylink 调用）记录左眼状态：
+//   e 时间 host=宿主bounds htr=宿主transform a,d hps=宿主presentation bounds
+//     ptr=宿主presentation transform a,d eye=眼睛frame vw=眼睛在窗口里的实际视觉大小 S/H=显示或隐藏
+static double gEyeDiagT0 = 0;
+void KZEyeDiagFrame(void) {
+    if (!KZDiagOn()) return;
+    @try {
+        UIView *host = nil;
+        KZEyeDot *eye = nil;
+        if (gHosts) {
+            for (UIView *h in [gHosts allObjects]) {
+                if (!h.window) continue;
+                for (UIView *s in h.subviews) {
+                    if (s.tag == KZ_EYE_TAG && [s isKindOfClass:[KZEyeDot class]]) { host = h; eye = (KZEyeDot *)s; break; }
+                }
+                if (eye) break;
+            }
+        }
+        if (!eye || !host) return;
+        double now = CACurrentMediaTime();
+        if (gEyeDiagT0 <= 0) gEyeDiagT0 = now;
+        CGSize bs = host.bounds.size;
+        CGAffineTransform tr = host.transform;
+        CGSize hps = bs;
+        CGAffineTransform ptr = tr;
+        CALayer *pl = host.layer.presentationLayer;
+        if (pl) {
+            hps = pl.bounds.size;
+            CATransform3D t3 = pl.transform;
+            ptr = CGAffineTransformMake(t3.m11, t3.m12, t3.m21, t3.m22, t3.m41, t3.m42);
+        }
+        CGSize vs = eye.frame.size;
+        @try {
+            CALayer *ep = eye.layer.presentationLayer ?: eye.layer;
+            CALayer *wl = host.window.layer.presentationLayer ?: host.window.layer;
+            if (ep && wl) {
+                CGRect r = [ep convertRect:ep.bounds toLayer:wl];
+                vs = r.size;
+            }
+        } @catch (...) {}
+        KZCVLog([NSString stringWithFormat:@"e %6.2f host=%.1fx%.1f htr=%.2f,%.2f hps=%.1fx%.1f ptr=%.2f,%.2f eye=%.1fx%.1f vw=%.1fx%.1f %@",
+                 now - gEyeDiagT0, bs.width, bs.height, tr.a, tr.d,
+                 hps.width, hps.height, ptr.a, ptr.d,
+                 eye.frame.size.width, eye.frame.size.height, vs.width, vs.height,
+                 eye.hidden ? @"H" : @"S"]);
+    } @catch (id e) { KZCaught(@"KZEye.xm:KZEyeDiagFrame", e); }
+}

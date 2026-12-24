@@ -19,7 +19,7 @@
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
 #define KZ_DANCE_TAG 0x4B5D
-#define KZ_VER "2.0.26.7"
+#define KZ_VER "2.0.26.8"
 #define KZ_EYE_BUILTIN @"鼬"
 
 extern NSString *const kKZKeyEnabled;
@@ -57,6 +57,10 @@ void PLog(NSString *fmt, ...);
 void KZOnce(NSString *key, NSString *msg);
 void KZOnceReset(void);
 void KZCaught(NSString *where, id e);
+
+// 2.0.26.8：逐帧日志缓冲（原来在 Dance 模块，挪到 Common，Eye/Dance/Core 都能写）
+void KZCVLog(NSString *line);
+void KZCVLogFlush(BOOL force);
 extern NSInteger gKZCaughtCount;
 extern NSString *gKZLastCaught;
 
