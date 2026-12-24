@@ -149,20 +149,22 @@ static BOOL KZIsNormalIslandSize(CGSize s) {
 }
 
 static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
-    (void)passedSize;
     if (!cont) return;
-    // 2.0.26.5：先看 model 目标尺寸（cont.bounds）。点暂停时系统把岛变形到 231x45 或更大，
-    // presentation 动画刚开始还是 193x38，只按 presentation 判断会让小狗在暂停卡片上留一小会残影。
-    // 目标尺寸已经不是普通胶囊 → 立刻隐藏并停动画；正常 176→193 拉长时目标仍是 193，照旧。
-    CGSize modelSize = cont.bounds.size;
+    // 2.0.27：先看目标尺寸。kzCVSetFrame 在 origCVSetFrame 之前调用本函数，此刻 cont.bounds 还是旧尺寸，
+    // 所以必须用传进来的目标尺寸 passedSize（r.size）；没有有效传入（<=1）才退回 cont.bounds。
+    // 之前 (void)passedSize 丢掉目标尺寸→切到大岛那一帧仍按旧 193x38 判断“正常”，狗晚一帧才隐藏 = 残影。
+    CGSize modelSize = (passedSize.width > 1.0 && passedSize.height > 1.0) ? passedSize : cont.bounds.size;
     KZDanceView *mv = nil;
     for (UIView *s in cont.subviews) {
         if (s.tag == KZ_DANCE_TAG) { mv = (KZDanceView *)s; break; }
     }
     if (!KZIsNormalIslandSize(modelSize)) {
         if (mv && (!mv.hidden || mv.isAnimating)) {
-            mv.hidden = YES;
-            [mv stopAnimating];
+            // 2.0.27：在系统动画块里也要立刻隐藏，不能被一起做成淡出
+            [UIView performWithoutAnimation:^{
+                mv.hidden = YES;
+                [mv stopAnimating];
+            }];
         }
         return;
     }
@@ -189,11 +191,16 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
 
     KZDanceView *v = mv;
     if (!ok) {
-        if (v && (!v.hidden || v.isAnimating)) { v.hidden = YES; [v stopAnimating]; }
+        if (v && (!v.hidden || v.isAnimating)) {
+            [UIView performWithoutAnimation:^{ v.hidden = YES; [v stopAnimating]; }];
+        }
         return;
     }
     NSArray<UIImage *> *frames = KZDanceFrames();
-    if (!frames.count) { if (v) { v.hidden = YES; [v stopAnimating]; } return; }
+    if (!frames.count) {
+        if (v) { [UIView performWithoutAnimation:^{ v.hidden = YES; [v stopAnimating]; }]; }
+        return;
+    }
 
     if (!v) {
         v = [[KZDanceView alloc] initWithFrame:CGRectZero];
@@ -248,7 +255,7 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     BOOL wasHidden = v.hidden;
     if (!CGRectEqualToRect(v.frame, nf)) v.frame = nf;   // 尺寸没变就不碰 frame（避免每帧触发布局）
     if (wasHidden) {
-        v.hidden = NO;
+        [UIView performWithoutAnimation:^{ v.hidden = NO; }];
         [cont bringSubviewToFront:v];
     }
     if (!v.isAnimating) [v startAnimating];
