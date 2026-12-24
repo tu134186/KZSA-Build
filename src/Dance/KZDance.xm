@@ -146,6 +146,24 @@ static BOOL KZIsNormalIslandSize(CGSize s) {
     return (s.width >= 188.0 && s.width <= 210.0 && s.height >= 32.0 && s.height <= 50.0);
 }
 
+// 2.1.0：连体模式（wideMode）——录屏时把岛拉成一条长横条（宽 ≈ 407，同系统大卡宽度）
+// 该模式下跳舞的“允许尺寸”除了普通胶囊 193 之外，也接受长条尺寸
+static double gWideAt = 0;
+static BOOL gWideOn = NO;
+static BOOL KZWideMode(void) {
+    double now = CACurrentMediaTime();
+    if (gWideAt <= 0 || now - gWideAt > 0.5) {
+        gWideAt = now;
+        gWideOn = KZPrefBool(kKZKeyWideMode, NO);
+    }
+    return gWideOn;
+}
+static BOOL KZIsDanceIslandSize(CGSize s) {
+    if (KZIsNormalIslandSize(s)) return YES;
+    if (KZWideMode() && s.width >= 330.0 && s.width <= 430.0 && s.height >= 32.0 && s.height <= 50.0) return YES;
+    return NO;
+}
+
 // 2.0.26.7：诊断模式下每帧记一行（目标尺寸 / 当前 bounds / presentation / 狗状态），用来逐帧看变形过程
 static double gFrameLogT0 = 0;
 static void KZFrameLog(UIView *cont, CGSize model, CGSize pres, UIView *dv, NSString *tag) {
@@ -172,7 +190,7 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     for (UIView *s in cont.subviews) {
         if (s.tag == KZ_DANCE_TAG) { mv = (KZDanceView *)s; break; }
     }
-    if (!KZIsNormalIslandSize(modelSize)) {
+    if (!KZIsDanceIslandSize(modelSize)) {
         if (mv && (!mv.hidden || mv.isAnimating)) {
             // 2.0.27：在系统动画块里也要立刻隐藏，不能被一起做成淡出
             [UIView performWithoutAnimation:^{
@@ -201,7 +219,7 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     }
     // 2.0.15：只在「已经长到最终 193 大小」时才显示（范围收紧），
     // 之前 168 就显示 → 岛还在长，狗的 x 跟着右帽从 150 滑到 174 → 看着像“往右飞奔”。
-    BOOL inNormal = KZIsNormalIslandSize(size);
+    BOOL inNormal = KZIsDanceIslandSize(size);
     BOOL ok = inNormal && gPrefOn && KZEyeAllowed() && !KZRecordingPaused();
 
     KZDanceView *v = mv;
@@ -362,9 +380,15 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     // 2.0.4：只保留「宽 170~215 → 193 居中」这一条（小宽度分支会粘住已删）
                     if (ow >= 170.0 && ow <= 215.0) {
                         CGFloat sw = KZCVScreenWidth();
-                        r.size.width = 193.0;
-                        r.origin.x = sw / 2.0 - r.size.width / 2.0;
-                        act = @"to193";
+                        if (KZWideMode()) {
+                            // 2.1.0 连体模式：拉成一条长横条（同系统大卡宽度 407.3），居中
+                            r.size.width = 407.3;
+                            act = @"toWide";
+                        } else {
+                            r.size.width = 193.0;
+                            act = @"to193";
+                        }
+                        if (r.origin.x != sw / 2.0 - r.size.width / 2.0) r.origin.x = sw / 2.0 - r.size.width / 2.0;
                     }
                     NSString *tail = aid.length > 46 ? [aid substringFromIndex:aid.length - 46] : aid;
                     if (KZDiagOn()) {

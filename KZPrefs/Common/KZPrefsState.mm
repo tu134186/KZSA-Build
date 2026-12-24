@@ -47,6 +47,7 @@ NSString *const kKZKeyDanceScale = @"danceScale";
 NSString *const kKZKeyDanceOffX = @"danceOffX";
 NSString *const kKZKeyDanceOffY = @"danceOffY";
 NSString *const kKZKeyDiagMode = @"diagMode";
+NSString *const kKZKeyWideMode = @"wideMode";
 
 
 void KZShowAlert(UIViewController *vc, NSString *title, NSString *msg) {
