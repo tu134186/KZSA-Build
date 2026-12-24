@@ -101,6 +101,7 @@ static NSArray<UIImage *> *KZDanceFrames(void) {
 // 容器不够宽（分离/缩小时）就隐藏，避免出现两只狗或跑出岛外。
 static __weak UIView *gCVContainer = nil;
 static void KZContainerDanceSync(UIView *cont, CGSize size);
+static void KZRestoreHiddenContainers(void);
 
 // 2.0.26：右岛跳舞大小独立于左岛写轮眼（danceScale，默认 1.0）
 static CGFloat KZDanceSide(void) {
@@ -315,6 +316,7 @@ static void KZSweepDance(UIView *v, NSInteger depth) {
 }
 void KZRemoveAllDance(void) {
     for (UIWindow *w in KZAllWindows()) KZSweepDance(w, 0);
+    KZRestoreHiddenContainers();
 }
 
 // 跳舞式核心：直接改灵动岛容器的 frame，把录屏岛拉长（复刻 DynamicIslandDance 的常量）
@@ -324,7 +326,7 @@ static BOOL KZStretchEnabled(void) {
     double now = CACurrentMediaTime();
     if (gCVCheckAt <= 0 || now - gCVCheckAt > 0.5) {
         gCVCheckAt = now;
-        gCVOn = KZPrefBool(kKZKeyEnabled, YES) && KZPrefBool(kKZKeyStretchOn, YES);
+        gCVOn = KZPrefBool(kKZKeyEnabled, YES) && (KZPrefBool(kKZKeyStretchOn, YES) || KZPrefBool(kKZKeyWideMode, NO));
     }
     return gCVOn;
 }
@@ -375,6 +377,37 @@ static CGFloat KZCVScreenWidth(void) {
     return gCVScreenW > 0 ? gCVScreenW : 393.0;
 }
 
+// 2.1.4：连体模式 + 录屏 + 音乐：系统会把岛拆成两个分离的小岛（c=4；宽约 128.7 / 36.7）。
+// 做法：把当前这个录屏容器直接拉成整条 wideLen 居中；其余小岛容器暂时藏起来，视觉上合成一条。
+static NSHashTable *gWideHidden = nil;
+static void KZHideOtherContainers(UIView *keep) {
+    if (!gWideHidden) gWideHidden = [NSHashTable weakObjectsHashTable];
+    NSInteger hid = 0;
+    for (UIWindow *w in KZAllWindows()) {
+        NSMutableArray *stack = [NSMutableArray arrayWithObject:w];
+        NSInteger guard = 0;
+        while (stack.count && guard++ < 3000) {
+            UIView *v = [stack lastObject]; [stack removeLastObject];
+            NSString *cn = NSStringFromClass(v.class);
+            if ([cn rangeOfString:@"SBSystemApertureContainerView"].location != NSNotFound) {
+                if (v != keep && v.window && !v.hidden && CGRectGetWidth(v.bounds) > 1.0
+                    && ![v isDescendantOfView:keep] && ![keep isDescendantOfView:v]) {
+                    v.hidden = YES;
+                    [gWideHidden addObject:v];
+                    hid++;
+                }
+            }
+            for (UIView *sub in v.subviews) [stack addObject:sub];
+        }
+    }
+    if (hid && KZDiagOn()) KZCVLog([NSString stringWithFormat:@"merge hide=%ld", (long)hid]);
+}
+static void KZRestoreHiddenContainers(void) {
+    if (!gWideHidden) return;
+    for (UIView *v in [gWideHidden allObjects]) { if (v) v.hidden = NO; }
+    [gWideHidden removeAllObjects];
+}
+
 void (*origCVSetFrame)(id, SEL, CGRect);
 void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
     @try {
@@ -394,11 +427,19 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                             // 2.1.2 连体模式：长度由设置里的「连体长度」滑块决定（默认 364.7），居中
                             r.size.width = KZWideLen();
                             act = @"toWide";
+                            KZRestoreHiddenContainers();
                         } else {
                             r.size.width = 193.0;
                             act = @"to193";
                         }
                         if (r.origin.x != sw / 2.0 - r.size.width / 2.0) r.origin.x = sw / 2.0 - r.size.width / 2.0;
+                    } else if (KZWideMode() && ow > 1.0 && ow <= 160.0) {
+                        // 2.1.4 连体模式：录屏 + 音乐时系统把岛拆成两个小岛（36.7 / 128.7）→ 拉成一条并藏掉另一个
+                        CGFloat sw = KZCVScreenWidth();
+                        r.size.width = KZWideLen();
+                        r.origin.x = sw / 2.0 - r.size.width / 2.0;
+                        act = @"toWideMerge";
+                        KZHideOtherContainers(self);
                     }
                     NSString *tail = aid.length > 46 ? [aid substringFromIndex:aid.length - 46] : aid;
                     if (KZDiagOn()) {
