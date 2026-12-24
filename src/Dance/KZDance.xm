@@ -161,7 +161,7 @@ static BOOL KZWideMode(void) {
 // 2.1.2：连体长度可调（设置里的「连体长度」滑块，默认 364.7，范围 240~430）
 static CGFloat KZWideLen(void) {
     double len = KZPrefNum(kKZKeyWideLen, 364.7);
-    if (len < 240.0) len = 240.0;
+    if (len < 120.0) len = 120.0;
     if (len > 430.0) len = 430.0;
     return (CGFloat)len;
 }

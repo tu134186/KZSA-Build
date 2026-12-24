@@ -308,7 +308,7 @@
 			<key>max</key>
 			<real>430.0</real>
 			<key>min</key>
-			<real>240.0</real>
+			<real>120.0</real>
 			<key>step</key>
 			<real>1.0</real>
 		</dict>
