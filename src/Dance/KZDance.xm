@@ -2,6 +2,8 @@
 #import "../Eye/KZEyeAPI.h"
 #import "KZDanceAPI.h"
 
+void KZCVLog(NSString *line);
+
 #pragma mark - 跳舞式（复刻 DynamicIslandDance）
 
 
@@ -123,10 +125,8 @@ static CGFloat KZDanceSide(void) {
     @try {
         UIView *c = gCVContainer;
         if (!c) return;
-        CGSize sz = c.bounds.size;
-        CALayer *pl = c.layer.presentationLayer;
-        if (pl) sz = pl.bounds.size;
-        KZContainerDanceSync(c, sz);
+        // 2.0.26.7：传 model 目标尺寸（bounds）；presentation 尺寸由 KZContainerDanceSync 内部自己读
+        KZContainerDanceSync(c, c.bounds.size);
     } @catch (id e) { KZCaught(@"KZDance.xm:tick", e); }
 }
 @end
@@ -148,6 +148,22 @@ static BOOL KZIsNormalIslandSize(CGSize s) {
     return (s.width >= 188.0 && s.width <= 210.0 && s.height >= 32.0 && s.height <= 50.0);
 }
 
+// 2.0.26.7：诊断模式下每帧记一行（目标尺寸 / 当前 bounds / presentation / 狗状态），用来逐帧看变形过程
+static double gFrameLogT0 = 0;
+static void KZFrameLog(UIView *cont, CGSize model, CGSize pres, UIView *dv, NSString *tag) {
+    if (!KZDiagOn()) return;
+    double now = CACurrentMediaTime();
+    if (gFrameLogT0 <= 0) gFrameLogT0 = now;
+    BOOL hidden = dv ? dv.hidden : YES;
+    BOOL paused = KZRecordingPaused();
+    BOOL allowed = KZEyeAllowed();
+    KZCVLog([NSString stringWithFormat:@"f %6.2f tgt=%.1fx%.1f bd=%.1fx%.1f ps=%.1fx%.1f dog=%@%@%@ %@",
+             now - gFrameLogT0, model.width, model.height, cont.bounds.size.width, cont.bounds.size.height,
+             pres.width, pres.height, dv ? (hidden ? @"H" : @"S") : @"-",
+             paused ? @"P" : @"", allowed ? @"" : @"G",
+             tag ?: @""]);
+}
+
 static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     if (!cont) return;
     // 2.0.27：先看目标尺寸。kzCVSetFrame 在 origCVSetFrame 之前调用本函数，此刻 cont.bounds 还是旧尺寸，
@@ -166,6 +182,7 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
                 [mv stopAnimating];
             }];
         }
+        if (KZDiagOn()) KZFrameLog(cont, modelSize, cont.bounds.size, mv, @"tgt-big");
         return;
     }
     // 2.0.14：读容器 presentation layer 的「当前视觉尺寸」——
@@ -259,6 +276,7 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
         [cont bringSubviewToFront:v];
     }
     if (!v.isAnimating) [v startAnimating];
+    if (KZDiagOn()) KZFrameLog(cont, modelSize, size, v, @"show");
 }
 static void KZSweepDance(UIView *v, NSInteger depth) {
     if (!v || depth > 24) return;
@@ -307,7 +325,7 @@ void KZCVLog(NSString *line) {
     gCVLogLast = line;
     if (!gCVLogBuf) gCVLogBuf = [NSMutableString string];
     [gCVLogBuf appendFormat:@"%@\n", line];
-    if (gCVLogBuf.length > 1500) [gCVLogBuf deleteCharactersInRange:NSMakeRange(0, gCVLogBuf.length - 1200)];
+    if (gCVLogBuf.length > 6000) [gCVLogBuf deleteCharactersInRange:NSMakeRange(0, gCVLogBuf.length - 5200)];
     gCVLogDirty = YES;
     KZCVLogFlush(NO);
 }
