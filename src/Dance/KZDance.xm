@@ -102,6 +102,7 @@ static NSArray<UIImage *> *KZDanceFrames(void) {
 static __weak UIView *gCVContainer = nil;
 static void KZContainerDanceSync(UIView *cont, CGSize size);
 static void KZRestoreHiddenContainers(void);
+static __weak UIView *gWidePrimary = nil;   // 2.1.5 连体模式主容器（在 KZRemoveAllDance 里清空）
 
 // 2.0.26：右岛跳舞大小独立于左岛写轮眼（danceScale，默认 1.0）
 static CGFloat KZDanceSide(void) {
@@ -411,7 +412,6 @@ static void KZRestoreHiddenContainers(void) {
 // 2.1.5：连体模式只认一个「主容器」。录屏 + 音乐时系统会给两个容器（38 圆 / 139 胶囊），
 // 2.1.4 两个都被拉成 200 并互相隐藏（日志里出现两次 toWideMerge / merge hide=2），
 // 结果两个容器都带着狗 → 右边会多出一个素材。现在只留主容器拉长+放狗，其它容器只藏不放。
-static __weak UIView *gWidePrimary = nil;
 static void KZHideContainer(UIView *v) {
     if (!v) return;
     if (!gWideHidden) gWideHidden = [NSHashTable weakObjectsHashTable];
