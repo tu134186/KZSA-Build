@@ -123,8 +123,6 @@ static CGFloat KZDanceSide(void) {
     @try {
         UIView *c = gCVContainer;
         if (c) KZContainerDanceSync(c, c.bounds.size);
-        // 2.0.26.9：每帧抵消系统 morph 缩放，让左眼视觉大小恒定
-        KZEyeCompensateScale();
         // 2.0.26.8：诊断模式下每帧也记录左眼状态（host 尺寸/transform、眼睛视觉大小）
         KZEyeDiagFrame();
     } @catch (id e) { KZCaught(@"KZDance.xm:tick", e); }

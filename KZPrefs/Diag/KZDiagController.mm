@@ -91,7 +91,7 @@
     [stack addArrangedSubview:[self kzCardWithTitle:@"KZSA 诊断摘要" body:self.summaryLabel]];
 
     self.logLabel = [self kzLabel:KZDiagLogText() mono:YES size:11 color:[UIColor labelColor]];
-    [stack addArrangedSubview:[self kzCardWithTitle:@"最近日志（最多 2000 字）" body:self.logLabel]];
+    [stack addArrangedSubview:[self kzCardWithTitle:@"最近日志（最多 20000 字）" body:self.logLabel]];
 
     [stack addArrangedSubview:[self kzButtonsCard]];
 

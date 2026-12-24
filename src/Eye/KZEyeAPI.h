@@ -20,6 +20,5 @@ void KZEyeClearTracked(void);
 void KZEyeResetPills(void);
 void KZEyeRemoveAll(void);
 void KZEyeDiagFrame(void);
-void KZEyeCompensateScale(void);
 
 #endif
