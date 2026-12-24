@@ -19,7 +19,7 @@
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
 #define KZ_DANCE_TAG 0x4B5D
-#define KZ_VER "2.1.1"
+#define KZ_VER "2.1.2"
 #define KZ_EYE_BUILTIN @"鼬"
 
 extern NSString *const kKZKeyEnabled;
@@ -44,6 +44,7 @@ extern NSString *const kKZKeyDanceOffX;
 extern NSString *const kKZKeyDanceOffY;
 extern NSString *const kKZKeyDiagMode;
 extern NSString *const kKZKeyWideMode;
+extern NSString *const kKZKeyWideLen;
 
 // 偏好
 double KZPrefNum(NSString *key, double dflt);

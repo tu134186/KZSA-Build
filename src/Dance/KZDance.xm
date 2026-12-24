@@ -158,9 +158,19 @@ static BOOL KZWideMode(void) {
     }
     return gWideOn;
 }
+// 2.1.2：连体长度可调（设置里的「连体长度」滑块，默认 364.7，范围 240~430）
+static CGFloat KZWideLen(void) {
+    double len = KZPrefNum(kKZKeyWideLen, 364.7);
+    if (len < 240.0) len = 240.0;
+    if (len > 430.0) len = 430.0;
+    return (CGFloat)len;
+}
 static BOOL KZIsDanceIslandSize(CGSize s) {
     if (KZIsNormalIslandSize(s)) return YES;
-    if (KZWideMode() && s.width >= 330.0 && s.width <= 390.0 && s.height >= 32.0 && s.height <= 50.0) return YES;
+    if (KZWideMode()) {
+        CGFloat len = KZWideLen();
+        if (s.width >= len - 50.0 && s.width <= len + 50.0 && s.height >= 32.0 && s.height <= 42.0) return YES;
+    }
     return NO;
 }
 
@@ -381,8 +391,8 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     if (ow >= 170.0 && ow <= 215.0) {
                         CGFloat sw = KZCVScreenWidth();
                         if (KZWideMode()) {
-                            // 2.1.1 连体模式：拉成「系统音乐连着岛」的宽度 364.7（同系统自己连体时的宽度），居中
-                            r.size.width = 364.7;
+                            // 2.1.2 连体模式：长度由设置里的「连体长度」滑块决定（默认 364.7），居中
+                            r.size.width = KZWideLen();
                             act = @"toWide";
                         } else {
                             r.size.width = 193.0;

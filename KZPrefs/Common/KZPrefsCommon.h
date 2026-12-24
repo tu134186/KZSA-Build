@@ -39,6 +39,7 @@ extern NSString *const kKZKeyDanceOffX;
 extern NSString *const kKZKeyDanceOffY;
 extern NSString *const kKZKeyDiagMode;
 extern NSString *const kKZKeyWideMode;
+extern NSString *const kKZKeyWideLen;
 
 id KZPrefRaw(NSString *key);
 NSString *KZPrefStr(NSString *key);
