@@ -317,6 +317,7 @@ static void KZSweepDance(UIView *v, NSInteger depth) {
 void KZRemoveAllDance(void) {
     for (UIWindow *w in KZAllWindows()) KZSweepDance(w, 0);
     KZRestoreHiddenContainers();
+    gWidePrimary = nil;
 }
 
 // 跳舞式核心：直接改灵动岛容器的 frame，把录屏岛拉长（复刻 DynamicIslandDance 的常量）
@@ -407,6 +408,16 @@ static void KZRestoreHiddenContainers(void) {
     for (UIView *v in [gWideHidden allObjects]) { if (v) v.hidden = NO; }
     [gWideHidden removeAllObjects];
 }
+// 2.1.5：连体模式只认一个「主容器」。录屏 + 音乐时系统会给两个容器（38 圆 / 139 胶囊），
+// 2.1.4 两个都被拉成 200 并互相隐藏（日志里出现两次 toWideMerge / merge hide=2），
+// 结果两个容器都带着狗 → 右边会多出一个素材。现在只留主容器拉长+放狗，其它容器只藏不放。
+static __weak UIView *gWidePrimary = nil;
+static void KZHideContainer(UIView *v) {
+    if (!v) return;
+    if (!gWideHidden) gWideHidden = [NSHashTable weakObjectsHashTable];
+    if (!v.hidden) v.hidden = YES;
+    [gWideHidden addObject:v];
+}
 
 void (*origCVSetFrame)(id, SEL, CGRect);
 void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
@@ -421,10 +432,15 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     CGFloat ow = r.size.width, ox = r.origin.x, oh = r.size.height;
                     NSString *act = @"none";
                     // 2.0.4：只保留「宽 170~215 → 193 居中」这一条（小宽度分支会粘住已删）
-                    if (ow >= 170.0 && ow <= 215.0) {
+                    BOOL wide = KZWideMode();
+                    if (wide && gWidePrimary && gWidePrimary.window == nil) gWidePrimary = nil;
+                    BOOL otherThanPrimary = (wide && gWidePrimary && gWidePrimary != self);
+                    if (!wide) gWidePrimary = nil;
+                    if (ow >= 170.0 && ow <= 215.0 && !otherThanPrimary) {
                         CGFloat sw = KZCVScreenWidth();
-                        if (KZWideMode()) {
-                            // 2.1.2 连体模式：长度由设置里的「连体长度」滑块决定（默认 364.7），居中
+                        if (wide) {
+                            // 2.1.5 连体模式：普通胶囊 → 拉成「连体长度」居中，且成为主容器
+                            gWidePrimary = self;
                             r.size.width = KZWideLen();
                             act = @"toWide";
                             KZRestoreHiddenContainers();
@@ -433,13 +449,18 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                             act = @"to193";
                         }
                         if (r.origin.x != sw / 2.0 - r.size.width / 2.0) r.origin.x = sw / 2.0 - r.size.width / 2.0;
-                    } else if (KZWideMode() && ow > 1.0 && ow <= 160.0) {
-                        // 2.1.4 连体模式：录屏 + 音乐时系统把岛拆成两个小岛（36.7 / 128.7）→ 拉成一条并藏掉另一个
+                    } else if (wide && ow > 1.0 && ow <= 160.0 && !otherThanPrimary) {
+                        // 2.1.5 连体模式 + 音乐：只取第一个来的当主容器拉成一条并藏掉其它；其它容器一律只藏不放
+                        if (!gWidePrimary) gWidePrimary = self;
                         CGFloat sw = KZCVScreenWidth();
                         r.size.width = KZWideLen();
                         r.origin.x = sw / 2.0 - r.size.width / 2.0;
                         act = @"toWideMerge";
                         KZHideOtherContainers(self);
+                    } else if (otherThanPrimary) {
+                        // 非主容器：不拉长、不放狗，只藏起来
+                        KZHideContainer(self);
+                        act = @"hideOther";
                     }
                     NSString *tail = aid.length > 46 ? [aid substringFromIndex:aid.length - 46] : aid;
                     if (KZDiagOn()) {
@@ -448,7 +469,9 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     }
                 }
                 // 容器级跳舞同步（每次 setFrame 都跟手，变形时不会跑出岛）
-                KZContainerDanceSync(self, r.size);
+                // 2.1.5：连体模式下只有主容器放狗（否则两个容器各放一只 → 右边多出一个素材）
+                BOOL skipDance = (KZWideMode() && gWidePrimary && gWidePrimary != self);
+                if (!skipDance) KZContainerDanceSync(self, r.size);
             }
         }
     } @catch (id e) { KZCaught(@"KZDance.xm:kzCVSetFrame", e); }
