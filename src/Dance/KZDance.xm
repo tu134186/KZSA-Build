@@ -160,7 +160,7 @@ static BOOL KZWideMode(void) {
 }
 static BOOL KZIsDanceIslandSize(CGSize s) {
     if (KZIsNormalIslandSize(s)) return YES;
-    if (KZWideMode() && s.width >= 330.0 && s.width <= 430.0 && s.height >= 32.0 && s.height <= 50.0) return YES;
+    if (KZWideMode() && s.width >= 330.0 && s.width <= 390.0 && s.height >= 32.0 && s.height <= 50.0) return YES;
     return NO;
 }
 
@@ -381,8 +381,8 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     if (ow >= 170.0 && ow <= 215.0) {
                         CGFloat sw = KZCVScreenWidth();
                         if (KZWideMode()) {
-                            // 2.1.0 连体模式：拉成一条长横条（同系统大卡宽度 407.3），居中
-                            r.size.width = 407.3;
+                            // 2.1.1 连体模式：拉成「系统音乐连着岛」的宽度 364.7（同系统自己连体时的宽度），居中
+                            r.size.width = 364.7;
                             act = @"toWide";
                         } else {
                             r.size.width = 193.0;
