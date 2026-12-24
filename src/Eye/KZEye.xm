@@ -245,8 +245,9 @@ static void KZLayoutEye(KZEyeDot *eye, UIView *host) {
     double offx = KZPrefNum(kKZKeyOffX, 0.0);
     double offy = KZPrefNum(kKZKeyOffY, 0.0);
 
-    eye.frame = CGRectMake((CGRectGetWidth(b) - side) / 2.0 + offx,
-                           (CGRectGetHeight(b) - side) / 2.0 + offy, side, side);
+    // 2.0.26.9：用 bounds/center 摆位（不用 frame：eye.transform 带反缩放补偿时 frame 会变）
+    eye.bounds = CGRectMake(0, 0, side, side);
+    eye.center = CGPointMake(CGRectGetWidth(b) / 2.0 + offx, CGRectGetHeight(b) / 2.0 + offy);
     eye.layer.cornerRadius = side / 2.0;
     eye.img.frame = eye.bounds;
 
@@ -571,7 +572,46 @@ void KZEyeDiagFrame(void) {
         KZCVLog([NSString stringWithFormat:@"e %6.2f host=%.1fx%.1f htr=%.2f,%.2f hps=%.1fx%.1f ptr=%.2f,%.2f eye=%.1fx%.1f vw=%.1fx%.1f %@",
                  now - gEyeDiagT0, bs.width, bs.height, tr.a, tr.d,
                  hps.width, hps.height, ptr.a, ptr.d,
-                 eye.frame.size.width, eye.frame.size.height, vs.width, vs.height,
+                 eye.bounds.size.width, eye.bounds.size.height, vs.width, vs.height,
                  eye.hidden ? @"H" : @"S"]);
     } @catch (id e) { KZCaught(@"KZEye.xm:KZEyeDiagFrame", e); }
+}
+
+#pragma mark - 2.0.26.9 反缩放补偿（抵消系统 morph 动画对岛内容的祖先缩放）
+
+// 逐帧（displaylink，由 Dance 的 tick 调用）读取宿主 presentation 层在窗口里的实际大小，
+// 算出系统对灵动岛内容施加的缩放倍数 sx/sy，给左眼设 transform = 1/s 抵消，
+// 让左眼在岛屿展开/收起过程中视觉大小恒定（不再「大变小」）。
+static CGFloat gEyeInvX = 1.0;
+static CGFloat gEyeInvY = 1.0;
+void KZEyeCompensateScale(void) {
+    if (!gHosts) return;
+    @try {
+        UIView *host = nil;
+        KZEyeDot *eye = nil;
+        for (UIView *h in [gHosts allObjects]) {
+            if (!h.window) continue;
+            for (UIView *s in h.subviews) {
+                if (s.tag == KZ_EYE_TAG && [s isKindOfClass:[KZEyeDot class]]) { host = h; eye = (KZEyeDot *)s; break; }
+            }
+            if (eye) break;
+        }
+        if (!host || !eye) return;
+        CGSize hb = host.bounds.size;
+        if (hb.width < 1.0 || hb.height < 1.0) return;
+        CALayer *hp = host.layer.presentationLayer ?: host.layer;
+        CALayer *wl = host.window.layer.presentationLayer ?: host.window.layer;
+        if (!hp || !wl) return;
+        CGRect hr = [hp convertRect:hp.bounds toLayer:wl];
+        CGFloat sx = hr.size.width / hb.width;
+        CGFloat sy = hr.size.height / hb.height;
+        if (sx < 0.2 || sx > 5.0) sx = 1.0;
+        if (sy < 0.2 || sy > 5.0) sy = 1.0;
+        CGFloat invX = 1.0 / sx;
+        CGFloat invY = 1.0 / sy;
+        if (fabs(invX - gEyeInvX) < 0.005 && fabs(invY - gEyeInvY) < 0.005) return;
+        gEyeInvX = invX;
+        gEyeInvY = invY;
+        eye.transform = CGAffineTransformMakeScale(invX, invY);
+    } @catch (id e) { KZCaught(@"KZEye.xm:KZEyeCompensateScale", e); }
 }
