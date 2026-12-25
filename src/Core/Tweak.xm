@@ -1,6 +1,7 @@
 #import "../Common/KZTweakCommon.h"
 #import "../Eye/KZEyeAPI.h"
 #import "../Dance/KZDanceAPI.h"
+#import "../Overlay/KZOverlayAPI.h"
 
 #pragma mark - hooks
 
@@ -37,7 +38,7 @@ static NSInteger (*origPref)(id, SEL);
 static NSInteger kzPref(id self, SEL _cmd) {
     NSInteger v = 0;
     @try { v = origPref ? origPref(self, _cmd) : 0; } @catch (id e) { KZCaught(@"Tweak.xm:kzPref", e); }
-    if (KZIsRecording(self)) {
+    if (KZIsRecording(self) && !KZOverlayMode()) {
         NSInteger out = MAX(v, 2);
         if (KZDiagOn()) {
             KZOnce([NSString stringWithFormat:@"pref-%ld", (long)out],
@@ -51,7 +52,7 @@ static NSInteger (*origMax)(id, SEL);
 static NSInteger kzMax(id self, SEL _cmd) {
     NSInteger v = 0;
     @try { v = origMax ? origMax(self, _cmd) : 0; } @catch (id e) { KZCaught(@"Tweak.xm:kzMax", e); }
-    if (KZIsRecording(self)) {
+    if (KZIsRecording(self) && !KZOverlayMode()) {
         NSInteger out = MAX(v, 3);
         if (KZDiagOn()) {
             KZOnce([NSString stringWithFormat:@"max-%ld", (long)out],
@@ -152,6 +153,7 @@ static void KZTick(void) {
             gSwitchWasOn = NO;
             KZStopDanceLink();
             KZRemoveAllEyes();
+            KZOverlayTeardown();
             KZReleaseDanceFrames();
             KZCVLogFlush(YES);
             PLog(@"[switch] 总开关关闭，已移除全部素材");
@@ -190,6 +192,7 @@ static void KZTick(void) {
             KZCVLogFlush(YES);
             KZStopDanceLink();
             KZOnceReset();
+            KZOverlayTeardown();
             if (KZEyeTrackedCount() > 0) {
                 KZEyeClearTracked();
                 KZRestoreHiddenContent();
@@ -214,6 +217,9 @@ static void KZTick(void) {
     // 倒计时没走完，什么都不做（但 host 已经在 KZInjectInto 里登记过了）
     if (!KZEyeAllowed()) return;
 
+    // 2.3.0：覆盖模式——不扫容器、不注入，只让覆盖层刷新
+    if (KZOverlayMode()) { KZOverlayTick(); return; }
+
     // 每 tick 主动扫描并注入：不依赖系统再次调用 getter
     KZRescanInject();
     KZEyeRelayoutAll(@"tick", YES);
@@ -227,6 +233,8 @@ static void KZReapply(void) {
         KZOnceReset();
         KZInvalidateDanceFrames();
         KZInvalidateEyeMaterial();
+        if (KZOverlayMode()) { KZRemoveAllEyes(); }   // 2.3.0：切到覆盖模式，清掉容器里注入的东西
+        else { KZOverlayTeardown(); }
         if (!KZPrefBool(kKZKeyEnabled, YES)) {
             KZRemoveAllEyes();
             KZReleaseDanceFrames();

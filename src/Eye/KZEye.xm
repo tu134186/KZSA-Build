@@ -61,6 +61,11 @@ static UIImage *KZEyeImageForName(NSString *name) {
 static NSUInteger gEyeMatGen = 1;
 void KZInvalidateEyeMaterial(void) { gEyeMatGen++; }
 
+// 2.3.0：给覆盖模式用——取当前选中的写轮眼图片（不建视图、不碰容器）
+UIImage *KZEyeCurrentImage(void) {
+    return KZEyeImageForName(KZEyeSelName());
+}
+
 #pragma mark - 写轮眼视图
 
 @interface KZEyeDot : UIView
@@ -423,7 +428,10 @@ static NSInteger KZScanAccessories(void) {
 
 // 每 tick 主动去问 element 要一遍视图 —— getter 里会走我们的 hook 完成注入。
 // 这样即使系统重建了 accessory、或暂停后不再自动取视图，素材也能自己回来。
-void KZRescanInject(void) { KZScanAccessories(); }
+void KZRescanInject(void) {
+    if (KZOverlayMode()) return;   // 2.3.0：覆盖模式不扫容器
+    KZScanAccessories();
+}
 
 #pragma mark - 注入（纯叠加：红点被盖住，系统内容一律保留）
 
@@ -434,6 +442,7 @@ static void KZTrack(UIView *v) {
 
 void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
+    if (KZOverlayMode()) return;   // 2.3.0：覆盖模式不往容器里注入
     KZTrack(host);
     if (!KZPrefBool(kKZKeyEnabled, YES)) return;
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面

@@ -235,6 +235,7 @@ static void KZPaintRed(UIView *v) {
                     @"右岛跳舞：岛右边播放跳舞素材\n"
                     @"反向旋转：写轮眼逆转\n"
                     @"连体模式：总开关（默认关）；开着录屏听音乐不分离（保持一条岛，不拉长岛身）\n"
+                    @"覆盖模式：不碰系统岛，自己在上面盖一条黑条+素材（点岛/结束照旧能用）\n"
                     @"\n"
                     @"【素材】\n"
                     @"左岛素材：左岛 + 分离小岛共用；点一下切换，长按删除；支持图片 / zip / 多选图片\n"
@@ -290,6 +291,7 @@ static void KZPaintRed(UIView *v) {
     KZPrefClear(kKZKeyDanceOffY);
     KZPrefClear(kKZKeyDiagMode);
     KZPrefClear(kKZKeyWideMode);
+    KZPrefClear(kKZKeyOverlayMode);
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];

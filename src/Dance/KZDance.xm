@@ -1,6 +1,7 @@
 #import "../Common/KZTweakCommon.h"
 #import "../Eye/KZEyeAPI.h"
 #import "KZDanceAPI.h"
+#import "../Overlay/KZOverlayAPI.h"
 
 #pragma mark - 跳舞式（复刻 DynamicIslandDance）
 
@@ -71,6 +72,8 @@ void KZReleaseDanceFrames(void) {
     gDanceDirty = YES;
 }
 
+static NSArray<UIImage *> *KZDanceFrames(void);   /* fwd */
+
 static NSArray<UIImage *> *KZDanceFrames(void) {
     if (!gDanceDirty) return gDanceFrames;
     gDanceDirty = NO;
@@ -126,6 +129,7 @@ static CGFloat KZDanceSide(void) {
         if (c) KZContainerDanceSync(c, c.bounds.size);
         // 2.0.26.8：诊断模式下每帧也记录左眼状态（host 尺寸/transform、眼睛视觉大小）
         KZEyeDiagFrame();
+        KZOverlayTick();   // 2.3.0：覆盖模式每帧对齐
     } @catch (id e) { KZCaught(@"KZDance.xm:tick", e); }
 }
 @end
@@ -182,6 +186,10 @@ static void KZFrameLog(UIView *cont, CGSize model, CGSize pres, UIView *dv, NSSt
 
 static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     if (!cont) return;
+    if (KZOverlayMode()) {
+        for (UIView *s in cont.subviews) if (s.tag == KZ_DANCE_TAG) s.hidden = YES;
+        return;
+    }
     // 2.0.27：先看目标尺寸。kzCVSetFrame 在 origCVSetFrame 之前调用本函数，此刻 cont.bounds 还是旧尺寸，
     // 所以必须用传进来的目标尺寸 passedSize（r.size）；没有有效传入（<=1）才退回 cont.bounds。
     // 之前 (void)passedSize 丢掉目标尺寸→切到大岛那一帧仍按旧 193x38 判断“正常”，狗晚一帧才隐藏 = 残影。
@@ -316,6 +324,7 @@ static BOOL KZStretchEnabled(void) {
     if (gCVCheckAt <= 0 || now - gCVCheckAt > 0.5) {
         gCVCheckAt = now;
         gCVOn = KZPrefBool(kKZKeyEnabled, YES) && (KZPrefBool(kKZKeyStretchOn, YES) || KZPrefBool(kKZKeyWideMode, NO));
+        if (KZOverlayMode()) gCVOn = NO;   // 2.3.0：覆盖模式不动容器帧
     }
     return gCVOn;
 }
@@ -441,3 +450,6 @@ void KZDanceTickSync(void) {
     UIView *cont = gCVContainer;
     if (cont.window) KZContainerDanceSync(cont, cont.bounds.size);
 }
+
+// 2.3.0：给覆盖模式用——取当前跳舞素材帧（缓存的数组）
+NSArray<UIImage *> *KZDanceCurrentFrames(void) { return KZDanceFrames(); }
