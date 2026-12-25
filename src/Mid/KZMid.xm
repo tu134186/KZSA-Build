@@ -84,15 +84,27 @@ void KZMidInvalidate(void) {
     gMidLoadedPath = nil;
 }
 
+#define KZ_MID_MEDIA_TAG 0x4B5F
+
 static UIView *KZMidFind(UIView *cont) {
     for (UIView *s in cont.subviews) if (s.tag == KZ_MID_TAG) return s;
     return nil;
 }
 
-static void KZMidHide(UIView *v) {
-    if (!v) return;
-    if (!v.hidden) v.hidden = YES;
-    if ([v isKindOfClass:[UIImageView class]]) { UIImageView *iv = (UIImageView *)v; if (iv.isAnimating) [iv stopAnimating]; }
+static UIView *KZMidMedia(UIView *wrap) {
+    for (UIView *s in wrap.subviews) if (s.tag == KZ_MID_MEDIA_TAG) return s;
+    return nil;
+}
+
+static void KZMidHide(UIView *wrap) {
+    if (!wrap) return;
+    if (!wrap.hidden) wrap.hidden = YES;
+    for (UIView *s in wrap.subviews) {
+        if ([s isKindOfClass:[UIImageView class]]) {
+            UIImageView *iv = (UIImageView *)s;
+            if (iv.isAnimating) [iv stopAnimating];
+        }
+    }
     if (gMidPlayer) [gMidPlayer pause];
 }
 
@@ -112,7 +124,8 @@ static void KZMidDiag(NSString *s) {
 
 void KZMidSync(UIView *cont, CGSize modelSize) {
     if (!cont) return;
-    UIView *mv = KZMidFind(cont);
+    UIView *wrap = KZMidFind(cont);                 // 2.5.2：胶囊形裁剪容器
+    UIView *mv = wrap ? KZMidMedia(wrap) : nil;     // 素材视图（GIF 帧动画 / 视频）
 
     BOOL on = KZPrefBool(kKZKeyEnabled, YES) && KZPrefBool(kKZKeyMidOn, NO);
     // 只在「录屏拉长后的正常岛」（188~210 × 32~50）里显示
@@ -125,8 +138,8 @@ void KZMidSync(UIView *cont, CGSize modelSize) {
                on, okSize, modelSize.width, modelSize.height, gate, paused, path != nil,
                (unsigned long)gMidFrames.count]);
     BOOL ok = on && okSize && gate && !paused;
-    if (!ok) { KZMidHide(mv); return; }
-    if (!path) { KZMidHide(mv); return; }
+    if (!ok) { KZMidHide(wrap); return; }
+    if (!path) { KZMidHide(wrap); return; }
 
     CGSize size = modelSize;
     @try {
@@ -163,35 +176,45 @@ void KZMidSync(UIView *cont, CGSize modelSize) {
         }
     }
 
+    // 2.5.2：wrap = 整个胶囊大小、圆角裁成胶囊形（照 DynamicIslandVideo 的 cornerRadius 裁切）
+    if (!wrap) {
+        wrap = [[UIView alloc] initWithFrame:CGRectZero];
+        wrap.tag = KZ_MID_TAG;
+        wrap.userInteractionEnabled = NO;
+        wrap.backgroundColor = [UIColor clearColor];
+        wrap.clipsToBounds = YES;
+        [cont addSubview:wrap];
+    }
+
     if (isVideo) {
-        if (!gMidPlayer) { KZMidHide(mv); return; }
+        if (!gMidPlayer) { KZMidHide(wrap); return; }
         KZMidVideoView *v = (KZMidVideoView *)mv;
         if (![v isKindOfClass:[KZMidVideoView class]]) {
             if (v) [v removeFromSuperview];
             v = [[KZMidVideoView alloc] initWithFrame:CGRectZero];
-            v.tag = KZ_MID_TAG;
+            v.tag = KZ_MID_MEDIA_TAG;
             v.userInteractionEnabled = NO;
             v.backgroundColor = [UIColor clearColor];
             v.clipsToBounds = YES;
             AVPlayerLayer *pl = (AVPlayerLayer *)v.layer;
             pl.videoGravity = AVLayerVideoGravityResizeAspect;
             pl.player = gMidPlayer;
-            [cont addSubview:v];
+            [wrap addSubview:v];
             mv = v;
         }
         ((AVPlayerLayer *)v.layer).player = gMidPlayer;
     } else {
-        if (!gMidFrames.count) { KZMidHide(mv); return; }
+        if (!gMidFrames.count) { KZMidHide(wrap); return; }
         UIImageView *iv = (UIImageView *)mv;
         if (![iv isKindOfClass:[UIImageView class]]) {
             if (iv) [iv removeFromSuperview];
             iv = [[UIImageView alloc] initWithFrame:CGRectZero];
-            iv.tag = KZ_MID_TAG;
+            iv.tag = KZ_MID_MEDIA_TAG;
             iv.userInteractionEnabled = NO;
             iv.backgroundColor = [UIColor clearColor];
             iv.contentMode = UIViewContentModeScaleAspectFit;
             iv.clipsToBounds = YES;
-            [cont addSubview:iv];
+            [wrap addSubview:iv];
             mv = iv;
         }
         if (iv.animationImages != gMidFrames) {
@@ -211,14 +234,17 @@ void KZMidSync(UIView *cont, CGSize modelSize) {
     if (side > size.width - 2.0) side = size.width - 2.0;
     CGFloat cx = size.width / 2.0 + KZPrefNum(kKZKeyMidOffX, 0.0);
     CGFloat cy = size.height / 2.0 + KZPrefNum(kKZKeyMidOffY, 0.0);
+    CGRect wf = CGRectMake(0, 0, size.width, size.height);
+    if (!CGRectEqualToRect(wrap.frame, wf)) wrap.frame = wf;
+    CGFloat rad = size.height / 2.0;
+    if (wrap.layer.cornerRadius != rad) wrap.layer.cornerRadius = rad;
+
     CGRect nf = CGRectMake(cx - side / 2.0, cy - side / 2.0, side, side);
     if (!CGRectEqualToRect(mv.frame, nf)) mv.frame = nf;
 
-    BOOL wasHidden = mv.hidden;
-    if (wasHidden) {
-        [UIView performWithoutAnimation:^{ mv.hidden = NO; }];
-        [cont bringSubviewToFront:mv];
-    }
+    if (wrap.hidden) [UIView performWithoutAnimation:^{ wrap.hidden = NO; }];
+    // 2.5.2：每帧确保在最上层（系统黑色胶囊内容会盖住它）
+    if (cont.subviews.lastObject != wrap) [cont bringSubviewToFront:wrap];
     if (isVideo) {
         if (gMidPlayer.rate == 0.0) [gMidPlayer play];
     } else {
