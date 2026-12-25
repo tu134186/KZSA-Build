@@ -47,6 +47,37 @@ static UIWindowScene *KZOvScene(void) {
     return nil;
 }
 
+// 2.4.1：除 connectedScenes 的窗口外，再补上 UIApplication.windows（防有窗口不在 scene.windows 里）
+static NSArray<UIWindow *> *KZOvWindows(void) {
+    NSMutableArray<UIWindow *> *out = [NSMutableArray array];
+    @try {
+        for (UIWindow *w in KZAllWindows()) if (w && ![out containsObject:w]) [out addObject:w];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        for (UIWindow *w in [UIApplication sharedApplication].windows) if (w && ![out containsObject:w]) [out addObject:w];
+#pragma clang diagnostic pop
+    } @catch (id e) { KZCaught(@"KZOverlay.xm:KZOvWindows", e); }
+    return out;
+}
+
+// 2.4.1：取「其它窗口」里最高的 windowLevel（不过滤类名——灵动岛窗口类名各版本不一样，漏一个就被压在下面）
+static CGFloat KZOvMaxOtherLevel(void) {
+    CGFloat mx = 0;
+    for (UIWindow *iw in KZOvWindows()) {
+        if (!iw || iw == gOvWin) continue;
+        if (iw.windowLevel > mx) mx = iw.windowLevel;
+    }
+    return mx;
+}
+
+// 2.4.1：每帧抬高：覆盖窗口必须比其它所有窗口都高（否则素材被岛的黑色背板盖住 = 隐藏下面了）
+static void KZOvRaise(void) {
+    if (!gOvWin) return;
+    CGFloat want = KZOvMaxOtherLevel() + 100.0;
+    if (want < 10000000.0) want = 10000000.0;
+    if (gOvWin.windowLevel < want - 0.5) gOvWin.windowLevel = want;
+}
+
 static void KZOvEnsure(void) {
     if (gOvWin && gOvStage) return;
     @try {
@@ -54,13 +85,8 @@ static void KZOvEnsure(void) {
         KZOverlayWindow *w = scene ? [[KZOverlayWindow alloc] initWithWindowScene:scene]
                                    : [[KZOverlayWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
         w.frame = [UIScreen mainScreen].bounds;
-        CGFloat lvl = 0;
-        for (UIWindow *iw in KZAllWindows()) {
-            NSString *cn = NSStringFromClass(iw.class);
-            if ([cn containsString:@"Aperture"] || [cn containsString:@"RecordingIndicator"])
-                lvl = MAX(lvl, iw.windowLevel);
-        }
-        w.windowLevel = MAX(lvl + 100.0, 10000000.0);
+        gOvWin = w;
+        KZOvRaise();
         w.backgroundColor = [UIColor clearColor];
         w.userInteractionEnabled = NO;
         w.hidden = YES;
@@ -89,7 +115,7 @@ static void KZOvEnsure(void) {
         dance.hidden = YES;
         [stage addSubview:dance];
 
-        gOvWin = w; gOvStage = stage; gOvEye = eye; gOvDance = dance;
+        gOvStage = stage; gOvEye = eye; gOvDance = dance;
     } @catch (id e) { KZCaught(@"KZOverlay.xm:KZOvEnsure", e); gOvWin = nil; }
 }
 
@@ -429,6 +455,7 @@ void KZOverlayTick(void) {
         }
         KZOvEnsure();
         if (!gOvWin) return;
+        KZOvRaise();
 
         BOOL eye = KZOvPlaceEye();
         BOOL dance = NO;
@@ -437,5 +464,12 @@ void KZOverlayTick(void) {
 
         if (eye || dance) gOvWin.hidden = NO;
         else { gOvWin.hidden = YES; }
+        static int lastKey = -1;
+        int key = (eye ? 1 : 0) | (dance ? 2 : 0) | (gOvWin.hidden ? 0 : 4);
+        if (KZDiagOn() && key != lastKey) {
+            lastKey = key;
+            KZCVLog([NSString stringWithFormat:@"ov eye=%d dance=%d shown=%d lvl=%.0f max=%.0f",
+                     eye ? 1 : 0, dance ? 1 : 0, gOvWin.hidden ? 0 : 1, gOvWin.windowLevel, KZOvMaxOtherLevel()]);
+        }
     } @catch (id e) { KZCaught(@"KZOverlay.xm:tick", e); }
 }
