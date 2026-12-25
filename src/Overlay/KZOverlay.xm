@@ -62,12 +62,38 @@ static NSArray<UIWindow *> *KZOvWindows(void) {
 
 // 2.4.1：取「其它窗口」里最高的 windowLevel（不过滤类名——灵动岛窗口类名各版本不一样，漏一个就被压在下面）
 static CGFloat KZOvMaxOtherLevel(void) {
+    // 2.4.2：只认「正常范围」的窗口层级。
+    // 2.4.1 日志里 lvl/max 都是 DBL_MAX（1.797693e308）→ 系统里有个 windowLevel 天文数字的窗口，
+    // 我们取 max 后 +100 饱和成 DBL_MAX，层级和它一样 → 又被压在下面。
+    // 过滤：自己的覆盖窗口、非有限值、> 1e9 的异常层级都不算。
     CGFloat mx = 0;
     for (UIWindow *iw in KZOvWindows()) {
         if (!iw || iw == gOvWin) continue;
-        if (iw.windowLevel > mx) mx = iw.windowLevel;
+        @try {
+            NSString *cn = NSStringFromClass(iw.class);
+            if ([cn rangeOfString:@"KZOverlayWindow"].location != NSNotFound) continue;
+        } @catch (id e) { }
+        CGFloat lv = iw.windowLevel;
+        if (!isfinite(lv) || lv > 1e9) continue;
+        if (lv > mx) mx = lv;
     }
     return mx;
+}
+
+// 2.4.2：诊断用——给 max 来源的窗口类名（截 24 字），下次日志能直接看出是谁
+static NSString *KZOvTopOtherName(void) {
+    CGFloat mx = 0; NSString *nm = @"-";
+    for (UIWindow *iw in KZOvWindows()) {
+        if (!iw || iw == gOvWin) continue;
+        @try {
+            NSString *cn = NSStringFromClass(iw.class);
+            if ([cn rangeOfString:@"KZOverlayWindow"].location != NSNotFound) continue;
+        } @catch (id e) { }
+        CGFloat lv = iw.windowLevel;
+        if (!isfinite(lv) || lv > 1e9) continue;
+        if (lv > mx) { mx = lv; nm = NSStringFromClass(iw.class) ?: @"-"; }
+    }
+    return nm.length > 24 ? [nm substringToIndex:24] : nm;
 }
 
 // 2.4.1：每帧抬高：覆盖窗口必须比其它所有窗口都高（否则素材被岛的黑色背板盖住 = 隐藏下面了）
@@ -468,8 +494,8 @@ void KZOverlayTick(void) {
         int key = (eye ? 1 : 0) | (dance ? 2 : 0) | (gOvWin.hidden ? 0 : 4);
         if (KZDiagOn() && key != lastKey) {
             lastKey = key;
-            KZCVLog([NSString stringWithFormat:@"ov eye=%d dance=%d shown=%d lvl=%.0f max=%.0f",
-                     eye ? 1 : 0, dance ? 1 : 0, gOvWin.hidden ? 0 : 1, gOvWin.windowLevel, KZOvMaxOtherLevel()]);
+            KZCVLog([NSString stringWithFormat:@"ov eye=%d dance=%d shown=%d lvl=%.0f max=%.0f top=%@",
+                     eye ? 1 : 0, dance ? 1 : 0, gOvWin.hidden ? 0 : 1, gOvWin.windowLevel, KZOvMaxOtherLevel(), KZOvTopOtherName()]);
         }
     } @catch (id e) { KZCaught(@"KZOverlay.xm:tick", e); }
 }
