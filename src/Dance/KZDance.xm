@@ -401,6 +401,19 @@ static void KZRestoreHiddenContainers(void) {
 // 2.1.5：连体模式只认一个「主容器」。录屏 + 音乐时系统会给两个容器（38 圆 / 139 胶囊），
 // 2.1.4 两个都被拉成 200 并互相隐藏（日志里出现两次 toWideMerge / merge hide=2），
 // 结果两个容器都带着狗 → 右边会多出一个素材。现在只留主容器拉长+放狗，其它容器只藏不放。
+// 2.2.1：看这个容器里有没有我们的写轮眼（分离时写轮眼在小圆容器里）
+static BOOL KZContainerHasEye(UIView *v) {
+    if (!v) return NO;
+    NSMutableArray *stack = [NSMutableArray arrayWithObject:v];
+    NSInteger guard = 0;
+    while (stack.count && guard++ < 3000) {
+        UIView *x = [stack lastObject]; [stack removeLastObject];
+        if (x.tag == KZ_EYE_TAG) return YES;
+        for (UIView *s in x.subviews) [stack addObject:s];
+    }
+    return NO;
+}
+
 static void KZHideContainer(UIView *v) {
     if (!v) return;
     if (!gWideHidden) gWideHidden = [NSHashTable weakObjectsHashTable];
@@ -426,26 +439,27 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     BOOL otherThanPrimary = (wide && gWidePrimary && gWidePrimary != self);
                     if (!wide) gWidePrimary = nil;
                     if (ow >= 170.0 && ow <= 215.0 && !otherThanPrimary) {
-                        CGFloat sw = KZCVScreenWidth();
                         if (wide) {
-                            // 2.2.0 连体模式：不改宽度（保持 193 普通胶囊），只把其它容器藏掉
-                            // （拉宽会触发系统变形动画把左眼压扁，所以不拉长岛身）
+                            // 2.2.1 连体模式：完全不改帧（不改宽、也不改 x）——之前改 x 会让系统一直重排、左眼被压成 0 宽
                             gWidePrimary = self;
                             act = @"to193wide";
-                            KZHideOtherContainers(self);   // 2.2.0：藏掉其它容器（音乐小岛），不拉长
+                            KZHideOtherContainers(self);
                         } else {
+                            CGFloat sw = KZCVScreenWidth();
                             r.size.width = 193.0;
                             act = @"to193";
+                            if (r.origin.x != sw / 2.0 - r.size.width / 2.0) r.origin.x = sw / 2.0 - r.size.width / 2.0;
                         }
-                        if (r.origin.x != sw / 2.0 - r.size.width / 2.0) r.origin.x = sw / 2.0 - r.size.width / 2.0;
-                    } else if (wide && ow > 1.0 && ow <= 160.0 && !otherThanPrimary) {
-                        // 2.2.0 连体模式 + 音乐：小岛容器（38 圆 / 139 胶囊）一律不拉长；
-                        // 已有主容器时把它藏掉（合成一条）；还没有主容器就先不动它
-                        if (gWidePrimary && gWidePrimary != self) {
+                    } else if (wide && ow > 1.0 && ow <= 160.0) {
+                        // 2.2.1 连体模式 + 音乐（分离态 c=4：38 圆 + 128.7 音乐胶囊）
+                        // 写轮眼在哪个容器里就保留哪个、藏掉其它（2.2.0 把带眼睛的 38 圆藏了 → 独立岛没素材）
+                        if (KZContainerHasEye(self)) {
+                            gWidePrimary = self;
+                            KZHideOtherContainers(self);
+                            act = @"smallEye";
+                        } else {
                             KZHideContainer(self);
                             act = @"hideOther";
-                        } else {
-                            act = @"small";
                         }
                     } else if (otherThanPrimary) {
                         // 非主容器：不拉长、不放狗，只藏起来
