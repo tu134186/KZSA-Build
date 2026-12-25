@@ -432,7 +432,7 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                             // （拉宽会触发系统变形动画把左眼压扁，所以不拉长岛身）
                             gWidePrimary = self;
                             act = @"to193wide";
-                            KZRestoreHiddenContainers();
+                            KZHideOtherContainers(self);   // 2.2.0：藏掉其它容器（音乐小岛），不拉长
                         } else {
                             r.size.width = 193.0;
                             act = @"to193";
