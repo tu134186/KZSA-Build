@@ -1,0 +1,223 @@
+#import "../Common/KZTweakCommon.h"
+#import "KZMidAPI.h"
+#import <ImageIO/ImageIO.h>
+#import <AVFoundation/AVFoundation.h>
+
+// 2.5.0 中间动画（mid）：在 2.0.26.11 基础上新增的独立模块。
+// 录屏加长后的岛（193×38）中间那块空地方，放一个 GIF 或视频。
+// 不碰容器尺寸、不碰系统视图：只在容器里加一个自己的子视图（tag = KZ_MID_TAG）。
+
+static NSArray<UIImage *> *gMidFrames = nil;
+static NSString *gMidLoadedPath = nil;
+static double gMidFrameDur = 0.08;
+static AVPlayer *gMidPlayer = nil;
+static id gMidLoopObs = nil;
+
+static NSString *KZMidSelPath(void) {
+    NSString *name = KZPrefStr(kKZKeyMidSet);
+    if (![name isKindOfClass:[NSString class]] || name.length == 0) return nil;
+    NSString *root = KZPrefStr(kKZKeyMidRoot);
+    if (![root isKindOfClass:[NSString class]] || root.length == 0) return nil;
+    NSString *p = [root stringByAppendingPathComponent:name];
+    return [[NSFileManager defaultManager] fileExistsAtPath:p] ? p : nil;
+}
+
+static BOOL KZMidIsVideoPath(NSString *p) {
+    NSString *e = p.pathExtension.lowercaseString;
+    return [e isEqualToString:@"mp4"] || [e isEqualToString:@"mov"] || [e isEqualToString:@"m4v"];
+}
+
+// GIF 拆帧（ImageIO）：返回帧数组；outDur 是总时长（秒）
+static NSArray<UIImage *> *KZMidGifFrames(NSString *path, double *outDur) {
+    NSMutableArray<UIImage *> *arr = [NSMutableArray array];
+    double total = 0;
+    CGImageSourceRef src = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    if (!src) return nil;
+    size_t n = CGImageSourceGetCount(src);
+    if (n > 200) n = 200;
+    for (size_t i = 0; i < n; i++) {
+        @autoreleasepool {
+            CGImageRef cg = CGImageSourceCreateImageAtIndex(src, i, NULL);
+            if (cg) {
+                UIImage *img = [UIImage imageWithCGImage:cg];
+                CGImageRelease(cg);
+                if (img) [arr addObject:img];
+            }
+            double d = 0.08;
+            CFDictionaryRef props = CGImageSourceCopyPropertiesAtIndex(src, i, NULL);
+            if (props) {
+                CFDictionaryRef gd = CFDictionaryGetValue(props, kCGImagePropertyGIFDictionary);
+                if (gd) {
+                    CFNumberRef num = CFDictionaryGetValue(gd, kCGImagePropertyGIFUnclampedDelayTime);
+                    if (!num) num = CFDictionaryGetValue(gd, kCGImagePropertyGIFDelayTime);
+                    if (num) {
+                        double v = 0;
+                        CFNumberGetValue(num, kCFNumberDoubleType, &v);
+                        if (v > 0.01) d = v;
+                    }
+                }
+                CFRelease(props);
+            }
+            total += d;
+        }
+    }
+    CFRelease(src);
+    if (outDur) *outDur = total;
+    return arr.count ? arr : nil;
+}
+
+static void KZMidReleaseMedia(void) {
+    gMidFrames = nil;
+    gMidLoadedPath = nil;
+    if (gMidLoopObs) { [[NSNotificationCenter defaultCenter] removeObserver:gMidLoopObs]; gMidLoopObs = nil; }
+    if (gMidPlayer) { [gMidPlayer pause]; gMidPlayer = nil; }
+}
+
+void KZMidInvalidate(void) {
+    // 只标记：下次 Sync 发现路径变了会自己重载
+    gMidLoadedPath = nil;
+}
+
+static UIView *KZMidFind(UIView *cont) {
+    for (UIView *s in cont.subviews) if (s.tag == KZ_MID_TAG) return s;
+    return nil;
+}
+
+static void KZMidHide(UIView *v) {
+    if (!v) return;
+    if (!v.hidden) v.hidden = YES;
+    if ([v isKindOfClass:[UIImageView class]]) { UIImageView *iv = (UIImageView *)v; if (iv.isAnimating) [iv stopAnimating]; }
+    if (gMidPlayer) [gMidPlayer pause];
+}
+
+@interface KZMidVideoView : UIView
+@end
+@implementation KZMidVideoView
++ (Class)layerClass { return [AVPlayerLayer class]; }
+@end
+
+void KZMidSync(UIView *cont, CGSize modelSize) {
+    if (!cont) return;
+    UIView *mv = KZMidFind(cont);
+
+    BOOL on = KZPrefBool(kKZKeyEnabled, YES) && KZPrefBool(kKZKeyMidOn, NO);
+    // 只在「录屏拉长后的正常岛」（188~210 × 32~50）里显示
+    BOOL okSize = (modelSize.width >= 188.0 && modelSize.width <= 210.0 &&
+                   modelSize.height >= 32.0 && modelSize.height <= 50.0);
+    BOOL ok = on && okSize && KZEyeAllowed() && !KZRecordingPaused();
+    if (!ok) { KZMidHide(mv); return; }
+
+    NSString *path = KZMidSelPath();
+    if (!path) { KZMidHide(mv); return; }
+
+    CGSize size = modelSize;
+    @try {
+        CALayer *pl = cont.layer.presentationLayer;
+        if (pl) size = pl.bounds.size;
+    } @catch (id e) { KZCaught(@"KZMid.xm:KZMidSync", e); }
+
+    BOOL isVideo = KZMidIsVideoPath(path);
+
+    // 素材换了（或首次）→ 重载
+    if (![gMidLoadedPath isEqualToString:path]) {
+        KZMidReleaseMedia();
+        gMidLoadedPath = path;
+        if (isVideo) {
+            @try {
+                gMidPlayer = [AVPlayer playerWithURL:[NSURL fileURLWithPath:path]];
+                gMidPlayer.muted = YES;
+                gMidPlayer.actionAtItemEnd = AVPlayerActionAtItemEndNone;
+                __weak AVPlayer *wp = gMidPlayer;
+                gMidLoopObs = [[NSNotificationCenter defaultCenter]
+                    addObserverForName:AVPlayerItemDidPlayToEndTimeNotification
+                                object:nil queue:[NSOperationQueue mainQueue]
+                            usingBlock:^(NSNotification *n) {
+                                AVPlayer *p = wp;
+                                if (p) { [p seekToTime:kCMTimeZero]; [p play]; }
+                            }];
+            } @catch (id e) { KZCaught(@"KZMid.xm:video", e); }
+        } else {
+            double dur = 0;
+            gMidFrames = KZMidGifFrames(path, &dur);
+            if (gMidFrames.count > 0) gMidFrameDur = dur / (double)gMidFrames.count;
+            if (gMidFrameDur < 0.02) gMidFrameDur = 0.02;
+            if (gMidFrameDur > 0.5) gMidFrameDur = 0.5;
+        }
+    }
+
+    if (isVideo) {
+        if (!gMidPlayer) { KZMidHide(mv); return; }
+        KZMidVideoView *v = (KZMidVideoView *)mv;
+        if (![v isKindOfClass:[KZMidVideoView class]]) {
+            if (v) [v removeFromSuperview];
+            v = [[KZMidVideoView alloc] initWithFrame:CGRectZero];
+            v.tag = KZ_MID_TAG;
+            v.userInteractionEnabled = NO;
+            v.backgroundColor = [UIColor clearColor];
+            v.clipsToBounds = YES;
+            AVPlayerLayer *pl = (AVPlayerLayer *)v.layer;
+            pl.videoGravity = AVLayerVideoGravityResizeAspect;
+            pl.player = gMidPlayer;
+            [cont addSubview:v];
+            mv = v;
+        }
+        ((AVPlayerLayer *)v.layer).player = gMidPlayer;
+    } else {
+        if (!gMidFrames.count) { KZMidHide(mv); return; }
+        UIImageView *iv = (UIImageView *)mv;
+        if (![iv isKindOfClass:[UIImageView class]]) {
+            if (iv) [iv removeFromSuperview];
+            iv = [[UIImageView alloc] initWithFrame:CGRectZero];
+            iv.tag = KZ_MID_TAG;
+            iv.userInteractionEnabled = NO;
+            iv.backgroundColor = [UIColor clearColor];
+            iv.contentMode = UIViewContentModeScaleAspectFit;
+            iv.clipsToBounds = YES;
+            [cont addSubview:iv];
+            mv = iv;
+        }
+        if (iv.animationImages != gMidFrames) {
+            [iv stopAnimating];
+            iv.animationImages = gMidFrames;
+            iv.animationDuration = gMidFrameDur * (double)gMidFrames.count;
+            iv.animationRepeatCount = 0;
+        }
+    }
+
+    // 位置：容器正中间 + 偏移；大小：高度基准 × 中间大小
+    double sc = KZPrefNum(kKZKeyMidScale, 1.0);
+    if (sc < 0.3) sc = 0.3;
+    if (sc > 3.0) sc = 3.0;
+    CGFloat side = (size.height - 6.0) * (CGFloat)sc;
+    if (side < 8.0) side = 8.0;
+    if (side > size.width - 2.0) side = size.width - 2.0;
+    CGFloat cx = size.width / 2.0 + KZPrefNum(kKZKeyMidOffX, 0.0);
+    CGFloat cy = size.height / 2.0 + KZPrefNum(kKZKeyMidOffY, 0.0);
+    CGRect nf = CGRectMake(cx - side / 2.0, cy - side / 2.0, side, side);
+    if (!CGRectEqualToRect(mv.frame, nf)) mv.frame = nf;
+
+    BOOL wasHidden = mv.hidden;
+    if (wasHidden) {
+        [UIView performWithoutAnimation:^{ mv.hidden = NO; }];
+        [cont bringSubviewToFront:mv];
+    }
+    if (isVideo) {
+        if (gMidPlayer.rate == 0.0) [gMidPlayer play];
+    } else {
+        UIImageView *iv = (UIImageView *)mv;
+        if (!iv.isAnimating) [iv startAnimating];
+    }
+}
+
+static void KZMidSweep(UIView *v, NSInteger depth) {
+    if (!v || depth > 24) return;
+    for (UIView *s in [v.subviews copy]) {
+        if (s.tag == KZ_MID_TAG) { [s removeFromSuperview]; continue; }
+        KZMidSweep(s, depth + 1);
+    }
+}
+
+void KZMidRemoveAll(void) {
+    for (UIWindow *w in KZAllWindows()) KZMidSweep(w, 0);
+    KZMidReleaseMedia();
+}

@@ -1,7 +1,7 @@
 #import "../Common/KZTweakCommon.h"
 #import "../Eye/KZEyeAPI.h"
 #import "KZDanceAPI.h"
-#import "../Overlay/KZOverlayAPI.h"
+#import "../Mid/KZMidAPI.h"
 
 #pragma mark - 跳舞式（复刻 DynamicIslandDance）
 
@@ -72,8 +72,6 @@ void KZReleaseDanceFrames(void) {
     gDanceDirty = YES;
 }
 
-static NSArray<UIImage *> *KZDanceFrames(void);   /* fwd */
-
 static NSArray<UIImage *> *KZDanceFrames(void) {
     if (!gDanceDirty) return gDanceFrames;
     gDanceDirty = NO;
@@ -104,7 +102,6 @@ static NSArray<UIImage *> *KZDanceFrames(void) {
 // 容器不够宽（分离/缩小时）就隐藏，避免出现两只狗或跑出岛外。
 static __weak UIView *gCVContainer = nil;
 static void KZContainerDanceSync(UIView *cont, CGSize size);
-static __weak UIView *gWidePrimary = nil;   // 2.1.5 连体模式主容器（在 KZRemoveAllDance 里清空）
 
 // 2.0.26：右岛跳舞大小独立于左岛写轮眼（danceScale，默认 1.0）
 static CGFloat KZDanceSide(void) {
@@ -129,7 +126,6 @@ static CGFloat KZDanceSide(void) {
         if (c) KZContainerDanceSync(c, c.bounds.size);
         // 2.0.26.8：诊断模式下每帧也记录左眼状态（host 尺寸/transform、眼睛视觉大小）
         KZEyeDiagFrame();
-        KZOverlayTick();   // 2.3.0：覆盖模式每帧对齐
     } @catch (id e) { KZCaught(@"KZDance.xm:tick", e); }
 }
 @end
@@ -151,23 +147,6 @@ static BOOL KZIsNormalIslandSize(CGSize s) {
     return (s.width >= 188.0 && s.width <= 210.0 && s.height >= 32.0 && s.height <= 50.0);
 }
 
-// 2.1.0：连体模式（wideMode）——录屏时把岛拉成一条长横条（宽 ≈ 407，同系统大卡宽度）
-// 该模式下跳舞的“允许尺寸”除了普通胶囊 193 之外，也接受长条尺寸
-static double gWideAt = 0;
-static BOOL gWideOn = NO;
-static BOOL KZWideMode(void) {
-    double now = CACurrentMediaTime();
-    if (gWideAt <= 0 || now - gWideAt > 0.5) {
-        gWideAt = now;
-        gWideOn = KZPrefBool(kKZKeyWideMode, NO);
-    }
-    return gWideOn;
-}
-static BOOL KZIsDanceIslandSize(CGSize s) {
-    // 2.2.0：连体模式不再拉长岛身（避免系统变形把素材压扁），允许尺寸只认普通胶囊
-    return KZIsNormalIslandSize(s);
-}
-
 // 2.0.26.7：诊断模式下每帧记一行（目标尺寸 / 当前 bounds / presentation / 狗状态），用来逐帧看变形过程
 static double gFrameLogT0 = 0;
 static void KZFrameLog(UIView *cont, CGSize model, CGSize pres, UIView *dv, NSString *tag) {
@@ -186,19 +165,16 @@ static void KZFrameLog(UIView *cont, CGSize model, CGSize pres, UIView *dv, NSSt
 
 static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     if (!cont) return;
-    if (KZOverlayMode()) {
-        for (UIView *s in cont.subviews) if (s.tag == KZ_DANCE_TAG) s.hidden = YES;
-        return;
-    }
     // 2.0.27：先看目标尺寸。kzCVSetFrame 在 origCVSetFrame 之前调用本函数，此刻 cont.bounds 还是旧尺寸，
     // 所以必须用传进来的目标尺寸 passedSize（r.size）；没有有效传入（<=1）才退回 cont.bounds。
     // 之前 (void)passedSize 丢掉目标尺寸→切到大岛那一帧仍按旧 193x38 判断“正常”，狗晚一帧才隐藏 = 残影。
     CGSize modelSize = (passedSize.width > 1.0 && passedSize.height > 1.0) ? passedSize : cont.bounds.size;
+    KZMidSync(cont, modelSize);   // 2.5.0：中间动画（GIF/视频）
     KZDanceView *mv = nil;
     for (UIView *s in cont.subviews) {
         if (s.tag == KZ_DANCE_TAG) { mv = (KZDanceView *)s; break; }
     }
-    if (!KZIsDanceIslandSize(modelSize)) {
+    if (!KZIsNormalIslandSize(modelSize)) {
         if (mv && (!mv.hidden || mv.isAnimating)) {
             // 2.0.27：在系统动画块里也要立刻隐藏，不能被一起做成淡出
             [UIView performWithoutAnimation:^{
@@ -227,7 +203,7 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     }
     // 2.0.15：只在「已经长到最终 193 大小」时才显示（范围收紧），
     // 之前 168 就显示 → 岛还在长，狗的 x 跟着右帽从 150 滑到 174 → 看着像“往右飞奔”。
-    BOOL inNormal = KZIsDanceIslandSize(size);
+    BOOL inNormal = KZIsNormalIslandSize(size);
     BOOL ok = inNormal && gPrefOn && KZEyeAllowed() && !KZRecordingPaused();
 
     KZDanceView *v = mv;
@@ -313,7 +289,7 @@ static void KZSweepDance(UIView *v, NSInteger depth) {
 }
 void KZRemoveAllDance(void) {
     for (UIWindow *w in KZAllWindows()) KZSweepDance(w, 0);
-    gWidePrimary = nil;
+    KZMidRemoveAll();   // 2.5.0：中间动画一起清
 }
 
 // 跳舞式核心：直接改灵动岛容器的 frame，把录屏岛拉长（复刻 DynamicIslandDance 的常量）
@@ -323,8 +299,7 @@ static BOOL KZStretchEnabled(void) {
     double now = CACurrentMediaTime();
     if (gCVCheckAt <= 0 || now - gCVCheckAt > 0.5) {
         gCVCheckAt = now;
-        gCVOn = KZPrefBool(kKZKeyEnabled, YES) && (KZPrefBool(kKZKeyStretchOn, YES) || KZPrefBool(kKZKeyWideMode, NO));
-        if (KZOverlayMode()) gCVOn = NO;   // 2.3.0：覆盖模式不动容器帧
+        gCVOn = KZPrefBool(kKZKeyEnabled, YES) && KZPrefBool(kKZKeyStretchOn, YES);
     }
     return gCVOn;
 }
@@ -375,22 +350,6 @@ static CGFloat KZCVScreenWidth(void) {
     return gCVScreenW > 0 ? gCVScreenW : 393.0;
 }
 
-// 2.1.5：连体模式只认一个「主容器」。录屏 + 音乐时系统会给两个容器（38 圆 / 139 胶囊），
-// 2.1.4 两个都被拉成 200 并互相隐藏（日志里出现两次 toWideMerge / merge hide=2），
-// 结果两个容器都带着狗 → 右边会多出一个素材。现在只留主容器拉长+放狗，其它容器只藏不放。
-// 2.2.1：看这个容器里有没有我们的写轮眼（分离时写轮眼在小圆容器里）
-static BOOL KZContainerHasEye(UIView *v) {
-    if (!v) return NO;
-    NSMutableArray *stack = [NSMutableArray arrayWithObject:v];
-    NSInteger guard = 0;
-    while (stack.count && guard++ < 3000) {
-        UIView *x = [stack lastObject]; [stack removeLastObject];
-        if (x.tag == KZ_EYE_TAG) return YES;
-        for (UIView *s in x.subviews) [stack addObject:s];
-    }
-    return NO;
-}
-
 void (*origCVSetFrame)(id, SEL, CGRect);
 void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
     @try {
@@ -404,29 +363,11 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     CGFloat ow = r.size.width, ox = r.origin.x, oh = r.size.height;
                     NSString *act = @"none";
                     // 2.0.4：只保留「宽 170~215 → 193 居中」这一条（小宽度分支会粘住已删）
-                    BOOL wide = KZWideMode();
-                    if (wide && gWidePrimary && gWidePrimary.window == nil) gWidePrimary = nil;
-                    BOOL otherThanPrimary = (wide && gWidePrimary && gWidePrimary != self);
-                    if (!wide) gWidePrimary = nil;
-                    if (ow >= 170.0 && ow <= 215.0 && !otherThanPrimary) {
-                        if (wide) {
-                            // 2.2.1 连体模式：完全不改帧（不改宽、也不改 x）
-                            // 2.2.3：不再藏其它容器（hidden 的视图收不到触摸 → 点岛不展开大卡、点不了「结束」）
-                            gWidePrimary = self;
-                            act = @"to193wide";
-                        } else {
-                            CGFloat sw = KZCVScreenWidth();
-                            r.size.width = 193.0;
-                            act = @"to193";
-                            if (r.origin.x != sw / 2.0 - r.size.width / 2.0) r.origin.x = sw / 2.0 - r.size.width / 2.0;
-                        }
-                    } else if (wide && ow > 1.0 && ow <= 160.0) {
-                        // 2.2.3：不再藏任何容器（hidden 会吞掉触摸，点岛展不开）
-                        if (KZContainerHasEye(self)) { gWidePrimary = self; act = @"smallEye"; }
-                        else { act = @"small"; }
-                    } else if (otherThanPrimary) {
-                        // 2.2.3：非主容器只记录，不藏
-                        act = @"other";
+                    if (ow >= 170.0 && ow <= 215.0) {
+                        CGFloat sw = KZCVScreenWidth();
+                        r.size.width = 193.0;
+                        r.origin.x = sw / 2.0 - r.size.width / 2.0;
+                        act = @"to193";
                     }
                     NSString *tail = aid.length > 46 ? [aid substringFromIndex:aid.length - 46] : aid;
                     if (KZDiagOn()) {
@@ -435,9 +376,7 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     }
                 }
                 // 容器级跳舞同步（每次 setFrame 都跟手，变形时不会跑出岛）
-                // 2.1.5：连体模式下只有主容器放狗（否则两个容器各放一只 → 右边多出一个素材）
-                BOOL skipDance = (KZWideMode() && gWidePrimary && gWidePrimary != self);
-                if (!skipDance) KZContainerDanceSync(self, r.size);
+                KZContainerDanceSync(self, r.size);
             }
         }
     } @catch (id e) { KZCaught(@"KZDance.xm:kzCVSetFrame", e); }
@@ -450,6 +389,3 @@ void KZDanceTickSync(void) {
     UIView *cont = gCVContainer;
     if (cont.window) KZContainerDanceSync(cont, cont.bounds.size);
 }
-
-// 2.3.0：给覆盖模式用——取当前跳舞素材帧（缓存的数组）
-NSArray<UIImage *> *KZDanceCurrentFrames(void) { return KZDanceFrames(); }

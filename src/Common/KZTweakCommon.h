@@ -19,7 +19,8 @@
 #define KZ_NOTIFY "com.minis.kzsa.changed"
 #define KZ_EYE_TAG 0x4B5A
 #define KZ_DANCE_TAG 0x4B5D
-#define KZ_VER "2.4.3"
+#define KZ_MID_TAG 0x4B5E
+#define KZ_VER "2.5.0"
 #define KZ_EYE_BUILTIN @"鼬"
 
 extern NSString *const kKZKeyEnabled;
@@ -43,8 +44,12 @@ extern NSString *const kKZKeyDanceScale;
 extern NSString *const kKZKeyDanceOffX;
 extern NSString *const kKZKeyDanceOffY;
 extern NSString *const kKZKeyDiagMode;
-extern NSString *const kKZKeyWideMode;
-extern NSString *const kKZKeyOverlayMode;
+extern NSString *const kKZKeyMidOn;
+extern NSString *const kKZKeyMidSet;
+extern NSString *const kKZKeyMidRoot;
+extern NSString *const kKZKeyMidScale;
+extern NSString *const kKZKeyMidOffX;
+extern NSString *const kKZKeyMidOffY;
 
 // 偏好
 double KZPrefNum(NSString *key, double dflt);
@@ -52,7 +57,6 @@ BOOL KZPrefBool(NSString *key, BOOL dflt);
 NSString *KZPrefStr(NSString *key);
 void KZPrefCacheClear(void);
 BOOL KZDiagOn(void);
-BOOL KZOverlayMode(void);
 
 // 日志 / 诊断
 void PLog(NSString *fmt, ...);

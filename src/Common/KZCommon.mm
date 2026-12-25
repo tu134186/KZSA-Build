@@ -60,8 +60,12 @@ NSString *const kKZKeyDanceScale = @"danceScale";
 NSString *const kKZKeyDanceOffX = @"danceOffX";
 NSString *const kKZKeyDanceOffY = @"danceOffY";
 NSString *const kKZKeyDiagMode = @"diagMode";
-NSString *const kKZKeyWideMode = @"wideMode";
-NSString *const kKZKeyOverlayMode = @"overlayMode";
+NSString *const kKZKeyMidOn = @"midOn";
+NSString *const kKZKeyMidSet = @"midSet";
+NSString *const kKZKeyMidRoot = @"midRoot";
+NSString *const kKZKeyMidScale = @"midScale";
+NSString *const kKZKeyMidOffX = @"midOffX";
+NSString *const kKZKeyMidOffY = @"midOffY";
 
 // 2.0.22：偏好快照缓存（0.5 秒 TTL；收到设置变更通知立刻清空，立即生效）
 static NSDictionary *gPrefSnap = nil;
@@ -76,7 +80,7 @@ static NSArray<NSString *> *KZPrefSnapKeys(void) {
                   kKZKeyDuration, kKZKeyEyeRoot, kKZKeyEyeSet, kKZKeyDanceRoot,
                   kKZKeyDanceSet, kKZKeyDanceSpeed, kKZKeyDanceOn, kKZKeyStretchOn,
                   kKZKeyReverseSpin, kKZKeyDanceScale, kKZKeyDanceOffX, kKZKeyDanceOffY, kKZKeyDiagMode,
-                  kKZKeyWideMode, kKZKeyOverlayMode ];
+                  kKZKeyMidOn, kKZKeyMidSet, kKZKeyMidRoot, kKZKeyMidScale, kKZKeyMidOffX, kKZKeyMidOffY ];
     }
     return keys;
 }
@@ -202,12 +206,4 @@ void KZCVLog(NSString *line) {
     if (gCVLogBuf.length > 60000) [gCVLogBuf deleteCharactersInRange:NSMakeRange(0, gCVLogBuf.length - 50000)];
     gCVLogDirty = YES;
     KZCVLogFlush(NO);
-}
-
-// 2.3.0：覆盖模式（overlayMode）——自建透明覆盖窗口画素材，不碰系统容器
-BOOL KZOverlayMode(void) {
-    static double at = 0; static BOOL on = NO;
-    double now = CACurrentMediaTime();
-    if (at <= 0 || now - at > 0.5) { at = now; on = KZPrefBool(kKZKeyOverlayMode, NO); }
-    return on;
 }

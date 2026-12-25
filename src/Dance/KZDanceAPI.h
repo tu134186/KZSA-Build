@@ -12,7 +12,6 @@ void KZStartDanceLink(void);
 void KZStopDanceLink(void);
 void KZRemoveAllDance(void);
 void KZDanceTickSync(void);
-NSArray<UIImage *> *KZDanceCurrentFrames(void);
 
 extern void (*origCVSetFrame)(id, SEL, CGRect);
 void kzCVSetFrame(id self, SEL _cmd, CGRect r);

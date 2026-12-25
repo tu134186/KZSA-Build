@@ -70,26 +70,6 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>key</key>
-			<string>wideMode</string>
-			<key>label</key>
-			<string>连体模式</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>key</key>
-			<string>overlayMode</string>
-			<key>label</key>
-			<string>覆盖模式</string>
-		</dict>
-		<dict>
-			<key>cell</key>
 			<string>PSGroupCell</string>
 		</dict>
 		<dict>
@@ -291,6 +271,80 @@
 			<real>0.0</real>
 			<key>key</key>
 			<string>danceOffY</string>
+			<key>label</key>
+			<string>垂直位置</string>
+			<key>max</key>
+			<real>12.0</real>
+			<key>min</key>
+			<real>-12.0</real>
+			<key>step</key>
+			<real>0.1</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>中间动画</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>midOn</string>
+			<key>label</key>
+			<string>中间动画</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>detail</key>
+			<string>KZMidListController</string>
+			<key>key</key>
+			<string>midSet</string>
+			<key>label</key>
+			<string>中间素材</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>1.0</real>
+			<key>key</key>
+			<string>midScale</string>
+			<key>label</key>
+			<string>中间大小</string>
+			<key>max</key>
+			<real>3.0</real>
+			<key>min</key>
+			<real>0.3</real>
+			<key>step</key>
+			<real>0.1</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>key</key>
+			<string>midOffX</string>
+			<key>label</key>
+			<string>水平位置</string>
+			<key>max</key>
+			<real>24.0</real>
+			<key>min</key>
+			<real>-24.0</real>
+			<key>step</key>
+			<real>0.1</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>key</key>
+			<string>midOffY</string>
 			<key>label</key>
 			<string>垂直位置</string>
 			<key>max</key>

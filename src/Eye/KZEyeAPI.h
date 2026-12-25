@@ -8,7 +8,6 @@
 
 void KZInvalidateEyeMaterial(void);
 NSString *KZEyeSelName(void);
-UIImage *KZEyeCurrentImage(void);
 void KZRestoreHiddenContent(void);
 BOOL KZIsRecording(id elem);
 void KZRescanInject(void);

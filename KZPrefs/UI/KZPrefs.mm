@@ -234,8 +234,6 @@ static void KZPaintRed(UIView *v) {
                     @"录屏加长：录屏时岛拉长到 193pt\n"
                     @"右岛跳舞：岛右边播放跳舞素材\n"
                     @"反向旋转：写轮眼逆转\n"
-                    @"连体模式：总开关（默认关）；开着录屏听音乐不分离（保持一条岛，不拉长岛身）\n"
-                    @"覆盖模式：不碰系统岛，自己在上面盖一条黑条+素材（点岛/结束照旧能用）\n"
                     @"\n"
                     @"【素材】\n"
                     @"左岛素材：左岛 + 分离小岛共用；点一下切换，长按删除；支持图片 / zip / 多选图片\n"
@@ -243,6 +241,8 @@ static void KZPaintRed(UIView *v) {
                     @"素材目录：用 Filza 打开 /var/mobile/DynamicIsland\n"
                     @"左岛眼睛：动画速度 / 素材大小 / 水平位置 / 垂直位置 / 呼吸快慢 / 闪到多暗\n"
                     @"右岛跳舞：跳舞大小 / 跳舞速度 / 水平位置 / 垂直位置（独立不共用）\n"
+                    @"中间动画：录屏加长后岛中间那块空地方，放 GIF 或 视频；点「中间素材」导入并选择（GIF / mp4 / mov / m4v）\n"
+                    @"   中间大小 / 水平位置 / 垂直位置：中间素材的大小和位置微调\n"
                     @"\n"
                     @"【素材格式（一眼看懂）】\n"
                     @"● 写轮眼：PNG 单张 · 透明底 · 建议 256×256\n"
@@ -290,8 +290,11 @@ static void KZPaintRed(UIView *v) {
     KZPrefClear(kKZKeyDanceOffX);
     KZPrefClear(kKZKeyDanceOffY);
     KZPrefClear(kKZKeyDiagMode);
-    KZPrefClear(kKZKeyWideMode);
-    KZPrefClear(kKZKeyOverlayMode);
+    KZPrefClear(kKZKeyMidOn);
+    KZPrefClear(kKZKeyMidSet);
+    KZPrefClear(kKZKeyMidScale);
+    KZPrefClear(kKZKeyMidOffX);
+    KZPrefClear(kKZKeyMidOffY);
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];
