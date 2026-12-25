@@ -46,10 +46,10 @@ static NSArray<UIImage *> *KZMidGifFrames(NSString *path, double *outDur) {
             double d = 0.08;
             CFDictionaryRef props = CGImageSourceCopyPropertiesAtIndex(src, i, NULL);
             if (props) {
-                CFDictionaryRef gd = CFDictionaryGetValue(props, kCGImagePropertyGIFDictionary);
+                CFDictionaryRef gd = (CFDictionaryRef)CFDictionaryGetValue(props, kCGImagePropertyGIFDictionary);
                 if (gd) {
-                    CFNumberRef num = CFDictionaryGetValue(gd, kCGImagePropertyGIFUnclampedDelayTime);
-                    if (!num) num = CFDictionaryGetValue(gd, kCGImagePropertyGIFDelayTime);
+                    CFNumberRef num = (CFNumberRef)CFDictionaryGetValue(gd, kCGImagePropertyGIFUnclampedDelayTime);
+                    if (!num) num = (CFNumberRef)CFDictionaryGetValue(gd, kCGImagePropertyGIFDelayTime);
                     if (num) {
                         double v = 0;
                         CFNumberGetValue(num, kCFNumberDoubleType, &v);
