@@ -412,6 +412,7 @@ static BOOL KZOvPlaceDance(void) {
     gOvFrames = frames;
 
     UIView *bestPill = nil;
+    UIImageView *bestArt = nil;
     BOOL hasArt = NO;
     BOOL artLeft = YES;
 
@@ -421,15 +422,26 @@ static BOOL KZOvPlaceDance(void) {
         UIImageView *art = KZOvArtworkInPill(pill, &vis);
         if (!art || vis.size.height < 14) continue;
         bestPill = pill;
+        bestArt = art;
         hasArt = YES;
-        CGRect pr = KZOvScreenRect(pill);
-        CGRect ar = KZOvScreenRect(art);
-        artLeft = CGRectGetMidX(ar) < CGRectGetMidX(pr);
         break;
+    }
+    if (hasArt && bestArt && bestPill) {
+        // 2.4.3：照 DynamicIslandDance-Build —— 封面视图可能横跨整个胶囊（整屏大图裁圆），
+        // 不能拿它的屏幕中点判断左右；转成胶囊坐标系，只有宽度不超过胶囊宽才按中点判断，否则默认在左。
+        @try {
+            CGRect af = [bestArt convertRect:bestArt.bounds toView:bestPill];
+            if (af.size.width > 0 && af.size.width <= bestPill.bounds.size.width + 4) {
+                artLeft = CGRectGetMidX(af) < bestPill.bounds.size.width / 2.0;
+            }
+        } @catch (id e) { KZCaught(@"KZOverlay.xm:artLeft", e); }
     }
     if (!bestPill) {
         for (UIView *pill in KZOvPills()) {
             if (!KZOvPillHasTag(pill, @"ScreenRecording", 4)) continue;
+            // 2.4.3：只认「宽胶囊」；39 左右的红点小圆不接（否则小人会叠到写轮眼上）
+            CGRect pr0 = KZOvScreenRect(pill);
+            if (pr0.size.width < 60.0) continue;
             bestPill = pill;
             hasArt = NO;
             break;
