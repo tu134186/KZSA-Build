@@ -532,6 +532,58 @@ void KZEyeRemoveAll(void) {
 //   e 时间 host=宿主bounds htr=宿主transform a,d hps=宿主presentation bounds
 //     ptr=宿主presentation transform a,d eye=眼睛frame vw=眼睛在窗口里的实际视觉大小 S/H=显示或隐藏
 static double gEyeDiagT0 = 0;
+
+// 2.2.2 图层诊断（只在诊断模式、状态变化时写一行 c）：
+//   role=   宿主是 element 的哪个附件视图（leadingView / expandedLeadingView / minimalView / trailingView）
+//   layoutMode= element 当前 layoutMode（1 一般是最小态）
+//   L0..Ln = 从宿主往上的父链，每层类名 + presentation 缩放 a,d + 尺寸（看哪层被缩成 0）
+static NSString *KZShortCls22(Class c) {
+    NSString *n = NSStringFromClass(c);
+    if ([n hasPrefix:@"SBSystemAperture"]) n = [n substringFromIndex:16];
+    return n.length > 26 ? [n substringToIndex:26] : n;
+}
+static double gChainAt22 = 0;
+static NSString *gChainKey22 = nil;
+static void KZDiagChain22(UIView *host, CGFloat vwW, double now) {
+    if (!host) return;
+    NSInteger bucket = (NSInteger)(vwW / 20.0);
+    NSString *key = [NSString stringWithFormat:@"%@|%ld", KZShortCls22([host class]), (long)bucket];
+    if (gChainKey22 && [gChainKey22 isEqualToString:key] && now - gChainAt22 < 1.5) return;
+    gChainKey22 = key; gChainAt22 = now;
+
+    id el = KZProviderOf(host);
+    NSMutableString *role = [NSMutableString string];
+    NSString *lm = @"?";
+    if (el) {
+        NSArray *names = @[@"leadingView", @"expandedLeadingView", @"minimalView", @"trailingView"];
+        for (NSString *nm in names) {
+            SEL s = NSSelectorFromString(nm);
+            if (![el respondsToSelector:s]) continue;
+            @try {
+                id v = ((id (*)(id, SEL))objc_msgSend)(el, s);
+                if (v == host) [role appendFormat:@"%@,", nm];
+            } @catch (id e) { }
+        }
+        SEL lmSel = NSSelectorFromString(@"layoutMode");
+        if ([el respondsToSelector:lmSel]) {
+            @try { lm = [NSString stringWithFormat:@"%lld", (long long)((long long (*)(id, SEL))objc_msgSend)(el, lmSel)]; } @catch (id e) { }
+        }
+    }
+    NSMutableString *cs = [NSMutableString string];
+    UIView *cur = host;
+    NSInteger lv = 0;
+    while (cur && lv < 14) {
+        CALayer *pl = cur.layer.presentationLayer ?: cur.layer;
+        CGSize sz = pl ? pl.bounds.size : cur.bounds.size;
+        CGFloat a = 1.0, d = 1.0;
+        if (pl) { a = pl.transform.m11; d = pl.transform.m22; }
+        [cs appendFormat:@"\n  L%ld %@ a=%.2f d=%.2f %.0fx%.0f", (long)lv, KZShortCls22(cur.class), a, d, sz.width, sz.height];
+        if (cur == cur.window) break;
+        cur = cur.superview; lv++;
+    }
+    KZCVLog([NSString stringWithFormat:@"c %6.2f role=%@ lm=%@ el=%@%@",
+             now - gEyeDiagT0, role.length ? role : @"?", lm, el ? KZShortCls22([el class]) : @"?", cs]);
+}
 void KZEyeDiagFrame(void) {
     if (!KZDiagOn()) return;
     @try {
@@ -573,5 +625,6 @@ void KZEyeDiagFrame(void) {
                  hps.width, hps.height, ptr.a, ptr.d,
                  eye.frame.size.width, eye.frame.size.height, vs.width, vs.height,
                  eye.hidden ? @"H" : @"S"]);
+        KZDiagChain22(host, vs.width, now);
     } @catch (id e) { KZCaught(@"KZEye.xm:KZEyeDiagFrame", e); }
 }
