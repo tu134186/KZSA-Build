@@ -17,9 +17,15 @@ static NSString *KZMidSelPath(void) {
     NSString *name = KZPrefStr(kKZKeyMidSet);
     if (![name isKindOfClass:[NSString class]] || name.length == 0) return nil;
     NSString *root = KZPrefStr(kKZKeyMidRoot);
-    if (![root isKindOfClass:[NSString class]] || root.length == 0) return nil;
-    NSString *p = [root stringByAppendingPathComponent:name];
-    return [[NSFileManager defaultManager] fileExistsAtPath:p] ? p : nil;
+    NSMutableArray *roots = [NSMutableArray array];
+    if ([root isKindOfClass:[NSString class]] && root.length) [roots addObject:root];
+    [roots addObject:@"/var/mobile/DynamicIsland/mid"];
+    [roots addObject:@"/var/jb/var/mobile/DynamicIsland/mid"];
+    for (NSString *r in roots) {
+        NSString *p = [r stringByAppendingPathComponent:name];
+        if ([[NSFileManager defaultManager] fileExistsAtPath:p]) return p;
+    }
+    return nil;
 }
 
 static BOOL KZMidIsVideoPath(NSString *p) {
@@ -96,6 +102,14 @@ static void KZMidHide(UIView *v) {
 + (Class)layerClass { return [AVPlayerLayer class]; }
 @end
 
+static NSString *gMidDiagKey = nil;
+static void KZMidDiag(NSString *s) {
+    if (!KZDiagOn()) return;
+    if (gMidDiagKey && [gMidDiagKey isEqualToString:s]) return;
+    gMidDiagKey = s;
+    KZCVLog(s);
+}
+
 void KZMidSync(UIView *cont, CGSize modelSize) {
     if (!cont) return;
     UIView *mv = KZMidFind(cont);
@@ -104,10 +118,14 @@ void KZMidSync(UIView *cont, CGSize modelSize) {
     // 只在「录屏拉长后的正常岛」（188~210 × 32~50）里显示
     BOOL okSize = (modelSize.width >= 188.0 && modelSize.width <= 210.0 &&
                    modelSize.height >= 32.0 && modelSize.height <= 50.0);
-    BOOL ok = on && okSize && KZEyeAllowed() && !KZRecordingPaused();
-    if (!ok) { KZMidHide(mv); return; }
-
+    BOOL gate = KZEyeAllowed();
+    BOOL paused = KZRecordingPaused();
     NSString *path = KZMidSelPath();
+    KZMidDiag([NSString stringWithFormat:@"mid on=%d sz=%d(%.0fx%.0f) gate=%d pause=%d path=%d frames=%lu",
+               on, okSize, modelSize.width, modelSize.height, gate, paused, path != nil,
+               (unsigned long)gMidFrames.count]);
+    BOOL ok = on && okSize && gate && !paused;
+    if (!ok) { KZMidHide(mv); return; }
     if (!path) { KZMidHide(mv); return; }
 
     CGSize size = modelSize;
