@@ -101,7 +101,6 @@ static NSArray<UIImage *> *KZDanceFrames(void) {
 // 容器不够宽（分离/缩小时）就隐藏，避免出现两只狗或跑出岛外。
 static __weak UIView *gCVContainer = nil;
 static void KZContainerDanceSync(UIView *cont, CGSize size);
-static void KZRestoreHiddenContainers(void);
 static __weak UIView *gWidePrimary = nil;   // 2.1.5 连体模式主容器（在 KZRemoveAllDance 里清空）
 
 // 2.0.26：右岛跳舞大小独立于左岛写轮眼（danceScale，默认 1.0）
@@ -306,7 +305,6 @@ static void KZSweepDance(UIView *v, NSInteger depth) {
 }
 void KZRemoveAllDance(void) {
     for (UIWindow *w in KZAllWindows()) KZSweepDance(w, 0);
-    KZRestoreHiddenContainers();
     gWidePrimary = nil;
 }
 
@@ -368,36 +366,6 @@ static CGFloat KZCVScreenWidth(void) {
     return gCVScreenW > 0 ? gCVScreenW : 393.0;
 }
 
-// 2.1.4：连体模式 + 录屏 + 音乐：系统会把岛拆成两个分离的小岛（c=4；宽约 128.7 / 36.7）。
-// 做法：把当前这个录屏容器直接拉成整条 wideLen 居中；其余小岛容器暂时藏起来，视觉上合成一条。
-static NSHashTable *gWideHidden = nil;
-static void KZHideOtherContainers(UIView *keep) {
-    if (!gWideHidden) gWideHidden = [NSHashTable weakObjectsHashTable];
-    NSInteger hid = 0;
-    for (UIWindow *w in KZAllWindows()) {
-        NSMutableArray *stack = [NSMutableArray arrayWithObject:w];
-        NSInteger guard = 0;
-        while (stack.count && guard++ < 3000) {
-            UIView *v = [stack lastObject]; [stack removeLastObject];
-            NSString *cn = NSStringFromClass(v.class);
-            if ([cn rangeOfString:@"SBSystemApertureContainerView"].location != NSNotFound) {
-                if (v != keep && v.window && !v.hidden && CGRectGetWidth(v.bounds) > 1.0
-                    && ![v isDescendantOfView:keep] && ![keep isDescendantOfView:v]) {
-                    v.hidden = YES;
-                    [gWideHidden addObject:v];
-                    hid++;
-                }
-            }
-            for (UIView *sub in v.subviews) [stack addObject:sub];
-        }
-    }
-    if (hid && KZDiagOn()) KZCVLog([NSString stringWithFormat:@"merge hide=%ld", (long)hid]);
-}
-static void KZRestoreHiddenContainers(void) {
-    if (!gWideHidden) return;
-    for (UIView *v in [gWideHidden allObjects]) { if (v) v.hidden = NO; }
-    [gWideHidden removeAllObjects];
-}
 // 2.1.5：连体模式只认一个「主容器」。录屏 + 音乐时系统会给两个容器（38 圆 / 139 胶囊），
 // 2.1.4 两个都被拉成 200 并互相隐藏（日志里出现两次 toWideMerge / merge hide=2），
 // 结果两个容器都带着狗 → 右边会多出一个素材。现在只留主容器拉长+放狗，其它容器只藏不放。
@@ -412,13 +380,6 @@ static BOOL KZContainerHasEye(UIView *v) {
         for (UIView *s in x.subviews) [stack addObject:s];
     }
     return NO;
-}
-
-static void KZHideContainer(UIView *v) {
-    if (!v) return;
-    if (!gWideHidden) gWideHidden = [NSHashTable weakObjectsHashTable];
-    if (!v.hidden) v.hidden = YES;
-    [gWideHidden addObject:v];
 }
 
 void (*origCVSetFrame)(id, SEL, CGRect);
@@ -440,10 +401,10 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                     if (!wide) gWidePrimary = nil;
                     if (ow >= 170.0 && ow <= 215.0 && !otherThanPrimary) {
                         if (wide) {
-                            // 2.2.1 连体模式：完全不改帧（不改宽、也不改 x）——之前改 x 会让系统一直重排、左眼被压成 0 宽
+                            // 2.2.1 连体模式：完全不改帧（不改宽、也不改 x）
+                            // 2.2.3：不再藏其它容器（hidden 的视图收不到触摸 → 点岛不展开大卡、点不了「结束」）
                             gWidePrimary = self;
                             act = @"to193wide";
-                            KZHideOtherContainers(self);
                         } else {
                             CGFloat sw = KZCVScreenWidth();
                             r.size.width = 193.0;
@@ -451,20 +412,12 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                             if (r.origin.x != sw / 2.0 - r.size.width / 2.0) r.origin.x = sw / 2.0 - r.size.width / 2.0;
                         }
                     } else if (wide && ow > 1.0 && ow <= 160.0) {
-                        // 2.2.1 连体模式 + 音乐（分离态 c=4：38 圆 + 128.7 音乐胶囊）
-                        // 写轮眼在哪个容器里就保留哪个、藏掉其它（2.2.0 把带眼睛的 38 圆藏了 → 独立岛没素材）
-                        if (KZContainerHasEye(self)) {
-                            gWidePrimary = self;
-                            KZHideOtherContainers(self);
-                            act = @"smallEye";
-                        } else {
-                            KZHideContainer(self);
-                            act = @"hideOther";
-                        }
+                        // 2.2.3：不再藏任何容器（hidden 会吞掉触摸，点岛展不开）
+                        if (KZContainerHasEye(self)) { gWidePrimary = self; act = @"smallEye"; }
+                        else { act = @"small"; }
                     } else if (otherThanPrimary) {
-                        // 非主容器：不拉长、不放狗，只藏起来
-                        KZHideContainer(self);
-                        act = @"hideOther";
+                        // 2.2.3：非主容器只记录，不藏
+                        act = @"other";
                     }
                     NSString *tail = aid.length > 46 ? [aid substringFromIndex:aid.length - 46] : aid;
                     if (KZDiagOn()) {
