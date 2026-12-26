@@ -334,6 +334,9 @@ static void KZBGAttach(UIView *host) {
     if (v.superview != host) {
         [v removeFromSuperview];
         [host insertSubview:v atIndex:0];   // 最底层：系统图标文字在上面
+        // 【照抄 DriftIsland】挂载时把宿主容器裁到自己的 bounds：
+        // 我们的层为了盖缝隙外扩了 2pt，宿主不裁就会在岛外露出一圈 → 看着像「叠了个假岛」
+        if (!host.clipsToBounds) host.clipsToBounds = YES;
         gBgIdleFrames = 0;
     } else if (host.subviews.firstObject != v) {
         [host sendSubviewToBack:v];
@@ -543,7 +546,12 @@ static NSArray<UIView *> *KZBGIslandViews(void) {
             NSString *cn = NSStringFromClass(v.class);
             if ([cn rangeOfString:@"SBSystemApertureContainerView"].location != NSNotFound &&
                 [cn rangeOfString:@"ContentView"].location == NSNotFound) {
-                if (v.window && !v.hidden && v.alpha > 0.01 && v.bounds.size.width > 2) [all addObject:v];
+                if (v.window && !v.hidden && v.alpha > 0.01 && v.bounds.size.width > 2) {
+                    // 2.7.7：只收「真的在屏幕上」的岛 —— 系统还有离屏/过渡用的容器，
+                    // 给它们也挂素材就会在别处冒出一个「假岛」
+                    CGRect wr = [v convertRect:v.bounds toView:v.window];
+                    if (!CGRectIsEmpty(wr) && CGRectIntersectsRect(wr, v.window.bounds)) [all addObject:v];
+                }
             }
             for (UIView *s in v.subviews) [stack addObject:s];
         }
