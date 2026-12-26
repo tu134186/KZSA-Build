@@ -2,6 +2,7 @@
 #import "KZBGAPI.h"
 #import <ImageIO/ImageIO.h>
 #import <AVFoundation/AVFoundation.h>
+#import <AVFoundation/AVAudioSession.h>
 
 // 岛背景（bg）2.7.x：把灵动岛里那块黑的地方 → 铺自己选的 GIF / MP4。
 // 照 DriftIsland（漂流岛）的做法：
@@ -108,6 +109,22 @@ static NSArray<UIImage *> *KZBGGifFrames(NSString *path, double *outDur) {
 + (Class)layerClass { return [AVPlayerLayer class]; }
 @end
 
+// 2.7.2：AVPlayer 即使 muted=YES / 没音轨，也会在 SpringBoard 里激活一个音频会话；
+// 如果它停留在默认类别（SoloAmbient），系统就认为"有人占着音频" → 用户放音乐会被系统暂停。
+// 解决：只把类别设成 Ambient + MixWithOthers（"别人要放就让别人放"，不独占），
+// 且绝不调用 setActive:（那是真正上下线会话、会广播路由变化的动作）。
+// 这是 DriftIsland 踩过的坑（它注释里写得很清楚），照它的做法。
+static void KZBGSetupAudioSession(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        @try {
+            [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryAmbient
+                                             withOptions:AVAudioSessionCategoryOptionMixWithOthers
+                                                   error:NULL];
+        } @catch (id e) { }
+    });
+}
+
 static void KZBGTearDown(void) {
     if (gBgPlayer) { [gBgPlayer pause]; [gBgPlayer removeAllItems]; gBgPlayer = nil; }
     gBgLooper = nil;
@@ -167,6 +184,11 @@ static BOOL KZBGInAperture(UIView *v) {
     return NO;
 }
 
+// 2.7.2：只摘不还（除非用户关掉「岛背景」开关或清掉素材）。
+// 2.7.1 的日志里 gain hidden n=3 / gain restored 每 0.6 秒来回跳十几次 —— 因为
+// KZContainerBGSync 在非 ok 帧调了 KZBGainSweep(NO)，跟 KZBGSyncAll 的 (YES) 互相打架，
+// 增益图被插回→下一 tick 又摘 → 画面闪。现在：摘了就一直保持，直到开关关。
+static BOOL gGainWantHide = NO;
 static void KZBGainRestoreAll(BOOL force) {
     if (gGainBusy || ![NSThread isMainThread]) return;
     gGainBusy = YES;
@@ -185,13 +207,18 @@ static void KZBGainRestoreAll(BOOL force) {
     KZBGDiag(@"gain restored");
 }
 
-// 扫全部窗口，把灵动岛里的 _SBGainMapView 摘掉（记账）；开关关了/没有背景素材时还原
+// 扫全部窗口，把灵动岛里的 _SBGainMapView 摘掉（记账）
 static void KZBGainSweep(BOOL wantHide) {
     if (![NSThread isMainThread] || gGainBusy) return;
-    if (!wantHide) {
-        if (gGainRemoved().count) KZBGainRestoreAll(NO);
-        return;
+    if (wantHide != gGainWantHide) {
+        gGainWantHide = wantHide;
+        if (!wantHide) {
+            // 只在真正"关掉"时还原一次
+            if (gGainRemoved().count) KZBGainRestoreAll(NO);
+            return;
+        }
     }
+    if (!wantHide) return;   // 已经还原过了，别每帧重复
     BOOL any = NO;
     for (UIWindow *w in KZAllWindows()) {
         NSMutableArray *stack = [NSMutableArray arrayWithObject:w];
@@ -238,6 +265,7 @@ static BOOL KZBGLayoutOn(UIView *host, CGSize size) {
         gBgLoadedPath = path;
         if (isVideo) {
             @try {
+                KZBGSetupAudioSession();
                 gBgPlayer = [AVQueuePlayer queuePlayerWithItems:@[]];
                 gBgPlayer.muted = YES;
                 gBgPlayer.actionAtItemEnd = AVPlayerActionAtItemEndNone;
@@ -319,8 +347,6 @@ void KZContainerBGSync(UIView *cont, CGSize modelSize) {
             if (gBgPlayer) [gBgPlayer pause];
             if (gBgImage && gBgImage.isAnimating) [gBgImage stopAnimating];
         }
-        // 这一帧没铺到任何岛 → 把增益图还原
-        KZBGainSweep(NO);
         KZBGDiag([NSString stringWithFormat:@"bg on=%d sz=%d(%.0fx%.0f) gate=%d pause=%d path=%d",
                   on, okSize, modelSize.width, modelSize.height, gate, paused, path != nil]);
         return;
@@ -333,7 +359,6 @@ void KZContainerBGSync(UIView *cont, CGSize modelSize) {
     } @catch (id e) { KZCaught(@"KZBG.xm:sync", e); }
 
     if (KZBGLayoutOn(cont, size)) {
-        KZBGainSweep(YES);
         KZBGDiag([NSString stringWithFormat:@"bg show rec %.0fx%.0f", size.width, size.height]);
     }
 }
@@ -380,13 +405,11 @@ void KZBGSyncAll(NSInteger mode) {
             if (gBgPlayer) [gBgPlayer pause];
             if (gBgImage && gBgImage.isAnimating) [gBgImage stopAnimating];
         }
-        KZBGainSweep(NO);
         return;
     }
     NSArray<UIView *> *islands = KZBGIslandViews();
     if (!islands.count) {
         if (gBgView && gBgView.superview) gBgView.hidden = YES;
-        KZBGainSweep(NO);
         return;
     }
     // 选「最大」的那块作为主宿主（展开大卡 > 长条 > 小圆岛）
@@ -408,8 +431,6 @@ void KZBGSyncAll(NSInteger mode) {
 
     if (KZBGLayoutOn(best, size)) {
         KZBGainSweep(YES);
-    } else {
-        KZBGainSweep(NO);
     }
     KZBGDiag([NSString stringWithFormat:@"bg all n=%lu mode=%ld best=%@ %.0fx%.0f",
               (unsigned long)islands.count, (long)mode,
