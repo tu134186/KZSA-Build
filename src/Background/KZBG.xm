@@ -47,13 +47,25 @@ static NSString *KZBGRoot(void) {
     return nil;
 }
 
+// 2.7.3 性能：这个函数被 displaylink 每帧（60/s）调用，里面有 fileExistsAtPath（stat 系统调用）
+// 和字符串拼接 → 每帧 2 次 stat 的元凶之一。缓存 0.5 秒；KZBGInvalidate 会清缓存。
+static NSString *gBgPathCache = nil;
+static double gBgPathAt = 0;
 static NSString *KZBGPath(void) {
+    double nowP = CACurrentMediaTime();
+    if (gBgPathAt > 0 && nowP - gBgPathAt < 0.5) return gBgPathCache;
     NSString *name = KZPrefStr(kKZKeyBGSet);
-    if (![name isKindOfClass:[NSString class]] || !name.length) return nil;
-    NSString *root = KZBGRoot();
-    if (!root) return nil;
-    NSString *p = [root stringByAppendingPathComponent:name];
-    return [[NSFileManager defaultManager] fileExistsAtPath:p] ? p : nil;
+    NSString *p = nil;
+    if ([name isKindOfClass:[NSString class]] && name.length) {
+        NSString *root = KZBGRoot();
+        if (root) {
+            NSString *cand = [root stringByAppendingPathComponent:name];
+            if ([[NSFileManager defaultManager] fileExistsAtPath:cand]) p = cand;
+        }
+    }
+    gBgPathCache = p;
+    gBgPathAt = nowP;
+    return p;
 }
 
 static BOOL KZBGIsVideo(NSString *p) {
@@ -134,7 +146,7 @@ static void KZBGTearDown(void) {
     gBgLoadedPath = nil;
 }
 
-void KZBGInvalidate(void) { gBgLoadedPath = @""; }
+void KZBGInvalidate(void) { gBgLoadedPath = @""; gBgPathAt = 0; gBgPathCache = nil; }
 
 void KZBGRemoveAll(void) {
     KZBGTearDown();
@@ -348,8 +360,10 @@ void KZContainerBGSync(UIView *cont, CGSize modelSize) {
             if (gBgPlayer) [gBgPlayer pause];
             if (gBgImage && gBgImage.isAnimating) [gBgImage stopAnimating];
         }
-        KZBGDiag([NSString stringWithFormat:@"bg on=%d sz=%d(%.0fx%.0f) gate=%d pause=%d path=%d",
-                  on, okSize, modelSize.width, modelSize.height, gate, paused, path != nil]);
+        if (KZDiagOn()) {
+            KZBGDiag([NSString stringWithFormat:@"bg on=%d sz=%d(%.0fx%.0f) gate=%d pause=%d path=%d",
+                      on, okSize, modelSize.width, modelSize.height, gate, paused, path != nil]);
+        }
         return;
     }
 
@@ -360,7 +374,7 @@ void KZContainerBGSync(UIView *cont, CGSize modelSize) {
     } @catch (id e) { KZCaught(@"KZBG.xm:sync", e); }
 
     if (KZBGLayoutOn(cont, size)) {
-        KZBGDiag([NSString stringWithFormat:@"bg show rec %.0fx%.0f", size.width, size.height]);
+        if (KZDiagOn()) KZBGDiag([NSString stringWithFormat:@"bg show rec %.0fx%.0f", size.width, size.height]);
     }
 }
 
