@@ -369,14 +369,6 @@ static NSArray<UIView *> *KZBGIslandViews(void) {
     return out;
 }
 
-static UIWindow *KZBGApertureWindow(void) {
-    for (UIWindow *w in KZAllWindows()) {
-        NSString *cn = NSStringFromClass(w.class);
-        if ([cn containsString:@"SystemAperture"]) return w;
-    }
-    return nil;
-}
-
 // group: 0 = 录屏岛（193 胶囊）；1 = 音乐岛 / 大卡 / 分开的小圆岛+长条
 // （2.7.1：录屏和音乐两种形态都铺；只要开 bgOn 且选了素材就铺，不要求录屏）
 void KZBGSyncAll(NSInteger mode) {
