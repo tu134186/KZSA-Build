@@ -87,11 +87,10 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"音乐岛画布";
-    ICInstallPreferencesObserver();
-    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-    [center addObserver:self selector:@selector(refreshPreferences) name:ICPrefsLibraryDidChangeNotification object:nil];
-    [center addObserver:self selector:@selector(refreshPreferences) name:UIApplicationDidBecomeActiveNotification object:nil];
-    [center addObserver:self selector:@selector(refreshPreferences) name:UIContentSizeCategoryDidChangeNotification object:nil];
+    // 2.6.1：不再在每次设置变更/激活时 reloadSpecifiers。
+    // 真机拨动开关时：ICWriteSettings → Darwin 通知 → 异步 refreshPreferences → reloadSpecifiers，
+    // 会在 Preferences 的表格正在处理开关事件时重建全部 specifier → 设置 App 崩（SIGABRT）。
+    // 开关/滑块的值由 cell 自己刷新，本页不需要整页重建。
 }
 - (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
 - (NSMutableArray *)specifiers {
@@ -122,12 +121,13 @@
     [self reloadSpecifiers];
 }
 - (void)refreshPreferences {
-    if (self.isViewLoaded && self.view.window && !self.presentedViewController && self.navigationController.topViewController == self) {
-        // Do not destroy a slider while the user is dragging it.
-        for (UITableViewCell *cell in self.tableView.visibleCells) {
-            if ([cell isKindOfClass:ICSliderCell.class] && [(ICSliderCell *)cell slider].tracking) return;
-        }
-        [self reloadSpecifiers];
+    // 2.6.1：保留方法但不整页重建（见 viewDidLoad 注释）。
+    if (!self.isViewLoaded || !self.view.window || self.presentedViewController) return;
+    for (UITableViewCell *cell in self.tableView.visibleCells) {
+        if ([cell isKindOfClass:ICSliderCell.class] && [(ICSliderCell *)cell slider].tracking) return;
+    }
+    for (PSSpecifier *specifier in self.specifiers) {
+        if (specifier.target == self) [self reloadSpecifier:specifier animated:NO];
     }
 }
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
