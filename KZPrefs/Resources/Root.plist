@@ -358,6 +358,20 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>音乐岛画布（IslandCanvas）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>detail</key>
+			<string>ICRootListController</string>
+			<key>label</key>
+			<string>画布设置与素材库</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>诊断</string>
 		</dict>
 		<dict>
