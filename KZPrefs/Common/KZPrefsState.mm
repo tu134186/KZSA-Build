@@ -47,12 +47,11 @@ NSString *const kKZKeyDanceScale = @"danceScale";
 NSString *const kKZKeyDanceOffX = @"danceOffX";
 NSString *const kKZKeyDanceOffY = @"danceOffY";
 NSString *const kKZKeyDiagMode = @"diagMode";
-NSString *const kKZKeyMidOn = @"midOn";
-NSString *const kKZKeyMidSet = @"midSet";
-NSString *const kKZKeyMidRoot = @"midRoot";
-NSString *const kKZKeyMidScale = @"midScale";
-NSString *const kKZKeyMidOffX = @"midOffX";
-NSString *const kKZKeyMidOffY = @"midOffY";
+NSString *const kKZKeyBGOn = @"bgOn";
+NSString *const kKZKeyBGSet = @"bgSet";
+NSString *const kKZKeyBGScale = @"bgScale";
+NSString *const kKZKeyBGOffX = @"bgOffX";
+NSString *const kKZKeyBGOffY = @"bgOffY";
 
 
 void KZShowAlert(UIViewController *vc, NSString *title, NSString *msg) {
@@ -363,65 +362,34 @@ NSArray<NSString *> *KZDanceSetNames(void) {
     return [a sortedArrayUsingSelector:@selector(compare:)];
 }
 
-#pragma mark - 中间动画素材（GIF / 视频，单文件）
+#pragma mark - 岛背景素材（GIF / MP4 单文件，2.7.0）
 
-NSArray *KZMidPickTypes(void) {
-    NSMutableArray *types = [NSMutableArray array];
-    Class UTTypeCls = NSClassFromString(@"UTType");
-    if (UTTypeCls && [UTTypeCls respondsToSelector:@selector(typeWithIdentifier:)]) {
-        for (NSString *ident in @[@"com.compuserve.gif", @"public.movie", @"public.mpeg-4", @"com.apple.quicktime-movie"]) {
-            id t = ((id (*)(id, SEL, id))objc_msgSend)(UTTypeCls, @selector(typeWithIdentifier:), ident);
-            if (t) [types addObject:t];
-        }
-    }
-    return types;
-}
-
-NSString *KZMidRootEnsure(void) {
+NSString *KZBGRootEnsure(void) {
     NSFileManager *fm = [NSFileManager defaultManager];
-    NSMutableArray *cands = [NSMutableArray array];
-    NSString *saved = KZPrefStr(kKZKeyMidRoot);
-    if ([saved isKindOfClass:[NSString class]] && saved.length) [cands addObject:saved];
-    [cands addObject:@"/var/mobile/DynamicIsland/mid"];
-    [cands addObject:@"/var/jb/var/mobile/DynamicIsland/mid"];
-    NSArray *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
-    if (docs.count) [cands addObject:[docs[0] stringByAppendingPathComponent:@"kzsa_mid"]];
+    NSArray *cands = @[ @"/var/mobile/DynamicIsland/bg", @"/var/jb/var/mobile/DynamicIsland/bg" ];
     for (NSString *c in cands) {
         BOOL isDir = NO;
         if (![fm fileExistsAtPath:c isDirectory:&isDir]) {
             [fm createDirectoryAtPath:c withIntermediateDirectories:YES attributes:nil error:nil];
         }
-        if (KZDirWritable(c)) {
-            if (!saved || ![c isEqualToString:saved]) KZPrefSet(kKZKeyMidRoot, c);
-            return c;
-        }
+        if (KZDirWritable(c)) return c;
     }
     return nil;
 }
 
-static BOOL KZMidIsMediaFile(NSString *f) {
-    NSString *ext = [f pathExtension].lowercaseString;
-    return [ext isEqualToString:@"gif"] || [ext isEqualToString:@"mp4"] ||
-           [ext isEqualToString:@"mov"] || [ext isEqualToString:@"m4v"];
-}
-
-NSArray<NSString *> *KZMidFileNames(void) {
-    NSString *root = KZMidRootEnsure();
-    if (!root) return @[];
-    NSArray *items = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:root error:nil];
-    NSMutableArray *names = [NSMutableArray array];
-    for (NSString *f in items) {
-        if ([f hasPrefix:@"."]) continue;
-        if (!KZMidIsMediaFile(f)) continue;
-        [names addObject:f];
+NSArray<NSString *> *KZBGFileNames(void) {
+    NSMutableArray *out = [NSMutableArray array];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    for (NSString *root in @[ @"/var/mobile/DynamicIsland/bg", @"/var/jb/var/mobile/DynamicIsland/bg" ]) {
+        NSArray *items = [fm contentsOfDirectoryAtPath:root error:nil];
+        for (NSString *n in items) {
+            if ([n hasPrefix:@"."]) continue;
+            NSString *e = n.pathExtension.lowercaseString;
+            if ([e isEqualToString:@"gif"] || [e isEqualToString:@"mp4"] ||
+                [e isEqualToString:@"mov"] || [e isEqualToString:@"m4v"]) {
+                if (![out containsObject:n]) [out addObject:n];
+            }
+        }
     }
-    return [names sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
-}
-
-NSString *KZMidFilePath(NSString *name) {
-    if (!name.length) return nil;
-    NSString *root = KZMidRootEnsure();
-    if (!root) return nil;
-    NSString *p = [root stringByAppendingPathComponent:name];
-    return [[NSFileManager defaultManager] fileExistsAtPath:p] ? p : nil;
+    return [out sortedArrayUsingSelector:@selector(compare:)];
 }

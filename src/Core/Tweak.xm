@@ -1,7 +1,6 @@
 #import "../Common/KZTweakCommon.h"
 #import "../Eye/KZEyeAPI.h"
 #import "../Dance/KZDanceAPI.h"
-#import "../Mid/KZMidAPI.h"
 
 #pragma mark - hooks
 
@@ -228,7 +227,6 @@ static void KZReapply(void) {
         KZOnceReset();
         KZInvalidateDanceFrames();
         KZInvalidateEyeMaterial();
-        KZMidInvalidate();
         if (!KZPrefBool(kKZKeyEnabled, YES)) {
             KZRemoveAllEyes();
             KZReleaseDanceFrames();

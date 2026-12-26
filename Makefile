@@ -8,8 +8,8 @@ include $(THEOS)/makefiles/common.mk
 SUBPROJECTS += KZPrefs
 
 TWEAK_NAME = KZSA
-KZSA_FILES = src/Common/KZCommon.mm src/Core/Tweak.xm src/Eye/KZEye.xm src/Dance/KZDance.xm src/Mid/KZMid.xm src/Canvas/ICTweak.m src/Canvas/ICShared.m
-KZSA_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-nullability-completeness
+KZSA_FILES = src/Common/KZCommon.mm src/Core/Tweak.xm src/Eye/KZEye.xm src/Dance/KZDance.xm src/Background/KZBG.xm
+KZSA_CFLAGS = -fobjc-arc
 KZSA_FRAMEWORKS = UIKit Foundation QuartzCore AVFoundation ImageIO CoreMedia CoreGraphics
 
 include $(THEOS_MAKE_PATH)/tweak.mk

@@ -60,12 +60,11 @@ NSString *const kKZKeyDanceScale = @"danceScale";
 NSString *const kKZKeyDanceOffX = @"danceOffX";
 NSString *const kKZKeyDanceOffY = @"danceOffY";
 NSString *const kKZKeyDiagMode = @"diagMode";
-NSString *const kKZKeyMidOn = @"midOn";
-NSString *const kKZKeyMidSet = @"midSet";
-NSString *const kKZKeyMidRoot = @"midRoot";
-NSString *const kKZKeyMidScale = @"midScale";
-NSString *const kKZKeyMidOffX = @"midOffX";
-NSString *const kKZKeyMidOffY = @"midOffY";
+NSString *const kKZKeyBGOn = @"bgOn";
+NSString *const kKZKeyBGSet = @"bgSet";
+NSString *const kKZKeyBGScale = @"bgScale";
+NSString *const kKZKeyBGOffX = @"bgOffX";
+NSString *const kKZKeyBGOffY = @"bgOffY";
 
 // 2.0.22：偏好快照缓存（0.5 秒 TTL；收到设置变更通知立刻清空，立即生效）
 static NSDictionary *gPrefSnap = nil;
@@ -80,7 +79,7 @@ static NSArray<NSString *> *KZPrefSnapKeys(void) {
                   kKZKeyDuration, kKZKeyEyeRoot, kKZKeyEyeSet, kKZKeyDanceRoot,
                   kKZKeyDanceSet, kKZKeyDanceSpeed, kKZKeyDanceOn, kKZKeyStretchOn,
                   kKZKeyReverseSpin, kKZKeyDanceScale, kKZKeyDanceOffX, kKZKeyDanceOffY, kKZKeyDiagMode,
-                  kKZKeyMidOn, kKZKeyMidSet, kKZKeyMidRoot, kKZKeyMidScale, kKZKeyMidOffX, kKZKeyMidOffY ];
+                  kKZKeyBGOn, kKZKeyBGSet, kKZKeyBGScale, kKZKeyBGOffX, kKZKeyBGOffY ];
     }
     return keys;
 }
@@ -115,7 +114,7 @@ NSString *KZPrefStr(NSString *key) {
 }
 
 // 2.0.26：诊断模式（设置页开关，默认关；开才记录注入/拉伸/跳舞的详细日志）
-extern "C" BOOL KZDiagOn(void) { return KZPrefBool(kKZKeyDiagMode, NO); }
+BOOL KZDiagOn(void) { return KZPrefBool(kKZKeyDiagMode, NO); }
 
 #pragma mark - 录屏状态
 
@@ -183,7 +182,7 @@ static NSMutableString *gCVLogBuf = nil;
 static BOOL gCVLogDirty = NO;
 static double gCVLogFlushedAt = 0;
 
-extern "C" void KZCVLogFlush(BOOL force) {
+void KZCVLogFlush(BOOL force) {
     if (!gCVLogDirty) return;
     double now = CACurrentMediaTime();
     if (!force && gCVLogFlushedAt > 0 && now - gCVLogFlushedAt < 0.5) return;
@@ -197,7 +196,7 @@ extern "C" void KZCVLogFlush(BOOL force) {
                       encoding:NSUTF8StringEncoding error:nil];
     } @catch (id e) { KZCaught(@"KZCommon.mm:KZCVLogFlush", e); }
 }
-extern "C" void KZCVLog(NSString *line) {
+void KZCVLog(NSString *line) {
     if (gCVLogLast && [gCVLogLast isEqualToString:line]) return;
     gCVLogLast = line;
     if (!gCVLogBuf) gCVLogBuf = [NSMutableString string];

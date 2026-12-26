@@ -241,9 +241,6 @@ static void KZPaintRed(UIView *v) {
                     @"素材目录：用 Filza 打开 /var/mobile/DynamicIsland\n"
                     @"左岛眼睛：动画速度 / 素材大小 / 水平位置 / 垂直位置 / 呼吸快慢 / 闪到多暗\n"
                     @"右岛跳舞：跳舞大小 / 跳舞速度 / 水平位置 / 垂直位置（独立不共用）\n"
-                    @"中间动画：录屏加长后岛中间那块空地方，放 GIF 或 视频；点「中间素材」导入并选择（GIF / mp4 / mov / m4v）\n"
-                    @"音乐岛画布（IslandCanvas）：播音乐时把灵动岛右侧小附件换成自己的图片/GIF/视频（另有兼容浮动模式）；点「画布设置与素材库」单独设置\n"
-                    @"   中间大小 / 水平位置 / 垂直位置：中间素材的大小和位置微调\n"
                     @"\n"
                     @"【素材格式（一眼看懂）】\n"
                     @"● 写轮眼：PNG 单张 · 透明底 · 建议 256×256\n"
@@ -291,11 +288,11 @@ static void KZPaintRed(UIView *v) {
     KZPrefClear(kKZKeyDanceOffX);
     KZPrefClear(kKZKeyDanceOffY);
     KZPrefClear(kKZKeyDiagMode);
-    KZPrefClear(kKZKeyMidOn);
-    KZPrefClear(kKZKeyMidSet);
-    KZPrefClear(kKZKeyMidScale);
-    KZPrefClear(kKZKeyMidOffX);
-    KZPrefClear(kKZKeyMidOffY);
+    KZPrefClear(kKZKeyBGOn);
+    KZPrefClear(kKZKeyBGSet);
+    KZPrefClear(kKZKeyBGScale);
+    KZPrefClear(kKZKeyBGOffX);
+    KZPrefClear(kKZKeyBGOffY);
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];

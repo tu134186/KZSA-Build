@@ -284,7 +284,9 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>中间动画</string>
+			<string>岛背景（GIF / 视频）</string>
+			<key>footerText</key>
+			<string>录屏时灵动岛中间那块黑的地方变成你的素材（GIF 或 MP4）。素材贴在岛最底层，系统图标文字照常显示在上面；只在录屏岛拉长后（正常胶囊大小）生效。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -292,19 +294,19 @@
 			<key>default</key>
 			<false/>
 			<key>key</key>
-			<string>midOn</string>
+			<string>bgOn</string>
 			<key>label</key>
-			<string>中间动画</string>
+			<string>岛背景</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSLinkCell</string>
 			<key>detail</key>
-			<string>KZMidListController</string>
+			<string>KZBGListController</string>
 			<key>key</key>
-			<string>midSet</string>
+			<string>bgSet</string>
 			<key>label</key>
-			<string>中间素材</string>
+			<string>背景素材</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -312,9 +314,9 @@
 			<key>default</key>
 			<real>1.0</real>
 			<key>key</key>
-			<string>midScale</string>
+			<string>bgScale</string>
 			<key>label</key>
-			<string>中间大小</string>
+			<string>素材大小</string>
 			<key>max</key>
 			<real>3.0</real>
 			<key>min</key>
@@ -328,7 +330,7 @@
 			<key>default</key>
 			<real>0.0</real>
 			<key>key</key>
-			<string>midOffX</string>
+			<string>bgOffX</string>
 			<key>label</key>
 			<string>水平位置</string>
 			<key>max</key>
@@ -344,7 +346,7 @@
 			<key>default</key>
 			<real>0.0</real>
 			<key>key</key>
-			<string>midOffY</string>
+			<string>bgOffY</string>
 			<key>label</key>
 			<string>垂直位置</string>
 			<key>max</key>
@@ -353,20 +355,6 @@
 			<real>-12.0</real>
 			<key>step</key>
 			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>音乐岛画布（IslandCanvas）</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkCell</string>
-			<key>detail</key>
-			<string>ICRootListController</string>
-			<key>label</key>
-			<string>画布设置与素材库</string>
 		</dict>
 		<dict>
 			<key>cell</key>

@@ -1,7 +1,7 @@
 #import "../Common/KZTweakCommon.h"
 #import "../Eye/KZEyeAPI.h"
 #import "KZDanceAPI.h"
-#import "../Mid/KZMidAPI.h"
+#import "../Background/KZBGAPI.h"
 
 #pragma mark - 跳舞式（复刻 DynamicIslandDance）
 
@@ -169,7 +169,7 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
     // 所以必须用传进来的目标尺寸 passedSize（r.size）；没有有效传入（<=1）才退回 cont.bounds。
     // 之前 (void)passedSize 丢掉目标尺寸→切到大岛那一帧仍按旧 193x38 判断“正常”，狗晚一帧才隐藏 = 残影。
     CGSize modelSize = (passedSize.width > 1.0 && passedSize.height > 1.0) ? passedSize : cont.bounds.size;
-    KZMidSync(cont, modelSize);   // 2.5.0：中间动画（GIF/视频）
+    KZContainerBGSync(cont, modelSize);   // 2.7.0：岛背景（GIF / MP4）
     KZDanceView *mv = nil;
     for (UIView *s in cont.subviews) {
         if (s.tag == KZ_DANCE_TAG) { mv = (KZDanceView *)s; break; }
@@ -288,8 +288,8 @@ static void KZSweepDance(UIView *v, NSInteger depth) {
     }
 }
 void KZRemoveAllDance(void) {
+    KZBGRemoveAll();   // 2.7.0：岛背景一起清
     for (UIWindow *w in KZAllWindows()) KZSweepDance(w, 0);
-    KZMidRemoveAll();   // 2.5.0：中间动画一起清
 }
 
 // 跳舞式核心：直接改灵动岛容器的 frame，把录屏岛拉长（复刻 DynamicIslandDance 的常量）
