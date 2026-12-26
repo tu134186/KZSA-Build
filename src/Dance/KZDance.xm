@@ -288,6 +288,7 @@ static void KZSweepDance(UIView *v, NSInteger depth) {
     }
 }
 void KZRemoveAllDance(void) {
+    KZBGRemoveAll();   // 2.7.0：岛背景一起清
     for (UIWindow *w in KZAllWindows()) KZSweepDance(w, 0);
 }
 
