@@ -316,6 +316,7 @@ static BOOL KZBGLayoutOn(UIView *host, CGSize size) {
     CGFloat cx = size.width / 2.0 + KZPrefNum(kKZKeyBGOffX, 0.0);
     CGFloat cy = size.height / 2.0 + KZPrefNum(kKZKeyBGOffY, 0.0);
     CGRect f = CGRectMake(cx - w / 2.0, cy - h / 2.0, w, h);
+    // 2.7.3 性能：几何没变就别碰 layer（每次写 frame/cornerRadius 都会触发 CA 重排）
     if (!CGRectEqualToRect(gBgView.frame, f)) gBgView.frame = f;
     CGFloat rad = size.height / 2.0;
     if (gBgView.layer.cornerRadius != rad) gBgView.layer.cornerRadius = rad;
@@ -367,7 +368,13 @@ void KZContainerBGSync(UIView *cont, CGSize modelSize) {
 
 // 扫全屏的「SBSystemApertureContainerView」（去掉互相嵌套，只留最外层）——
 // 照 DriftIsland 的 findTopLevelIslands 做法。
+// 2.7.3 性能：全屏扫视图树很贵（最多 6000 节点 × 每 0.12 秒），缓存 0.35 秒复用。
+// 岛变形/出现由 cadisplaylink 的 KZContainerBGSync（已有实时宿主）负责，这里是兜底找宿主。
 static NSArray<UIView *> *KZBGIslandViews(void) {
+    static NSArray<UIView *> *cached = nil;
+    static double cachedAt = 0;
+    double nowT = CACurrentMediaTime();
+    if (cached && nowT - cachedAt < 0.35 && nowT >= cachedAt) return cached;
     NSMutableArray<UIView *> *all = [NSMutableArray array];
     for (UIWindow *w in KZAllWindows()) {
         NSMutableArray *stack = [NSMutableArray arrayWithObject:w];
@@ -391,6 +398,7 @@ static NSArray<UIView *> *KZBGIslandViews(void) {
         }
         if (!nested) [out addObject:v];
     }
+    cached = out; cachedAt = nowT;
     return out;
 }
 
@@ -432,9 +440,14 @@ void KZBGSyncAll(NSInteger mode) {
     if (KZBGLayoutOn(best, size)) {
         KZBGainSweep(YES);
     }
-    KZBGDiag([NSString stringWithFormat:@"bg all n=%lu mode=%ld best=%@ %.0fx%.0f",
-              (unsigned long)islands.count, (long)mode,
-              best ? NSStringFromClass(best.class) : @"-", size.width, size.height]);
+    // 2.7.3 性能：这条以前每个 tick（0.12s）都写一次 → 诊断模式开时大量字符串+写盘。
+    // 只在数量或尺寸真的变了才打。
+    {
+        static NSString *lastAll = nil;
+        NSString *cur = [NSString stringWithFormat:@"bg all n=%lu mode=%ld %.0fx%.0f",
+                         (unsigned long)islands.count, (long)mode, size.width, size.height];
+        if (![cur isEqualToString:lastAll ?: @""]) { lastAll = cur; KZBGDiag(cur); }
+    }
 }
 
 #pragma mark - 2.7.1：_SBGainMapView 挂回来就摘掉（hook layoutSubviews）
