@@ -1,6 +1,7 @@
 #import "../Common/KZTweakCommon.h"
 #import "../Eye/KZEyeAPI.h"
 #import "../Dance/KZDanceAPI.h"
+#import "../Background/KZBGAPI.h"
 
 #pragma mark - hooks
 
@@ -86,6 +87,7 @@ static void KZInstall(void) {
             n++;
         }
     }
+    KZBGInstallGainHook();
     if (n) { gHooked = YES; PLog(@"[hook] hook 了 %d 个方法", n); }
 }
 
@@ -152,6 +154,7 @@ static void KZTick(void) {
             gSwitchWasOn = NO;
             KZStopDanceLink();
             KZRemoveAllEyes();
+            KZBGRemoveAll();
             KZReleaseDanceFrames();
             KZCVLogFlush(YES);
             PLog(@"[switch] 总开关关闭，已移除全部素材");
@@ -167,6 +170,8 @@ static void KZTick(void) {
 
     BOOL active = KZRecordingActive();
     double now = CACurrentMediaTime();
+    // 2.7.1：不管在不在录屏，每 tick 扫一次岛（音乐岛 / 小圆岛 / 长条 / 大卡）铺背景
+    KZBGSyncAll(active ? 1 : 0);
 
     if (active) {
         gLastActiveAt = now;
@@ -227,6 +232,7 @@ static void KZReapply(void) {
         KZOnceReset();
         KZInvalidateDanceFrames();
         KZInvalidateEyeMaterial();
+        KZBGInvalidate();
         if (!KZPrefBool(kKZKeyEnabled, YES)) {
             KZRemoveAllEyes();
             KZReleaseDanceFrames();
