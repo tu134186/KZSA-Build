@@ -3,117 +3,54 @@
 #import <ImageIO/ImageIO.h>
 #import <AVFoundation/AVFoundation.h>
 #import <AVFoundation/AVAudioSession.h>
+#import <CoreMedia/CoreMedia.h>
+#import <objc/runtime.h>
+#import <QuartzCore/QuartzCore.h>
 
-// ============================================================================
-// KZSA 岛背景（bg）2.7.5 —— 照「漂流岛 DriftIsland」的做法重写
-// ----------------------------------------------------------------------------
-// 借鉴（并在源码里写明）：漂流岛 DriftIsland v3.2.90，作者 独白
-//   GitHub: abgg332/driftisland-pub
-// 我们采用了它下面这几个关键做法（细节对应的行号见 README）：
-//   1. 素材层用 insertSubview:atIndex:0 垫到「岛容器」最底层，系统图标文字照常画在上面
-//   2. **每个岛容器各挂一个自己的素材层**，层自带 CADisplayLink，
-//      每帧把 frame 对齐到宿主的 presentationLayer.bounds（外扩 2pt），
-//      cornerRadius 跟着宿主 —— 岛变形动画期间也跟手
-//   3. 视频层 +layerClass 返回 AVPlayerLayer；AVQueuePlayer + AVPlayerLooper 循环，
-//      muted；audio session 只设 Ambient+MixWithOthers、绝不 setActive
-//   4. 摘掉系统铺在岛底的 _SBGainMapView（HDR 增益图，黑色遮挡黑块），视频才露得出来
-//   5. 几何静止时 displaylink 降到 30fps 省电
-// 不再用「一个全局层在岛之间搬来搬去」（2.7.0~2.7.4 的做法，也是卡顿根源）。
-// ============================================================================
+// KZSA 2.7.5 background port.
+// Upstream implementation: DriftIsland / OwnGoal Studio, DIIslandBackground324.inc
+// and DIBackgroundAnimation327.inc. See THIRD_PARTY_NOTICES.md for attribution.
+// The upstream module is retained with minimal host/settings adapters below.
 
 #define KZ_BG_TAG 0x4B60
 
-static NSString *gBgDiagLast = nil;
+static NSString *gKZBGPathCache = nil;
+static CFTimeInterval gKZBGPathAt = 0;
 
-#pragma mark - 诊断
-
-void KZBGDiag(NSString *line) {
-    if (!KZDiagOn() || !line.length) return;
-    if (gBgDiagLast && [gBgDiagLast isEqualToString:line]) return;
-    gBgDiagLast = line;
-    KZCVLog(line);
+static BOOL KZBGIsEnabled(void) {
+    return KZPrefBool(kKZKeyEnabled, YES) && KZPrefBool(kKZKeyBGOn, NO);
 }
-
-#pragma mark - 素材路径（缓存 0.5s：这个函数以前被 displaylink 每帧调到）
-
 static NSString *KZBGRoot(void) {
-    NSArray *cands = @[ @"/var/mobile/DynamicIsland/bg",
-                        @"/var/jb/var/mobile/DynamicIsland/bg" ];
-    NSFileManager *fm = [NSFileManager defaultManager];
+    NSArray *cands = @[@"/var/mobile/DynamicIsland/bg",
+                       @"/var/jb/var/mobile/DynamicIsland/bg"];
+    NSFileManager *fm = NSFileManager.defaultManager;
     for (NSString *p in cands) {
         BOOL isDir = NO;
         if ([fm fileExistsAtPath:p isDirectory:&isDir] && isDir) return p;
     }
     return nil;
 }
-
-static NSString *gBgPathCache = nil;
-static double gBgPathAt = 0;
-
 static NSString *KZBGPath(void) {
-    double nowP = CACurrentMediaTime();
-    if (gBgPathAt > 0 && nowP - gBgPathAt < 0.5) return gBgPathCache;
+    CFTimeInterval now = CACurrentMediaTime();
+    if (gKZBGPathAt > 0 && now >= gKZBGPathAt && now - gKZBGPathAt < .5)
+        return gKZBGPathCache;
     NSString *name = KZPrefStr(kKZKeyBGSet);
-    NSString *p = nil;
-    if ([name isKindOfClass:[NSString class]] && name.length) {
-        NSString *root = KZBGRoot();
-        if (root) {
-            NSString *cand = [root stringByAppendingPathComponent:name];
-            if ([[NSFileManager defaultManager] fileExistsAtPath:cand]) p = cand;
+    NSString *path = nil;
+    if ([name isKindOfClass:NSString.class] && name.length) {
+        if ([name hasPrefix:@"/"] && [NSFileManager.defaultManager fileExistsAtPath:name]) {
+            path = name;
+        } else {
+            NSString *root = KZBGRoot();
+            if (root) {
+                NSString *candidate = [root stringByAppendingPathComponent:name];
+                if ([NSFileManager.defaultManager fileExistsAtPath:candidate]) path = candidate;
+            }
         }
     }
-    gBgPathCache = p;
-    gBgPathAt = nowP;
-    return p;
+    gKZBGPathCache = path;
+    gKZBGPathAt = now;
+    return path;
 }
-
-static BOOL KZBGIsVideo(NSString *p) {
-    NSString *e = p.pathExtension.lowercaseString;
-    return [e isEqualToString:@"mp4"] || [e isEqualToString:@"mov"] || [e isEqualToString:@"m4v"];
-}
-
-#pragma mark - GIF 拆帧
-
-static NSArray<UIImage *> *KZBGGifFrames(NSString *path, double *outDur) {
-    NSMutableArray<UIImage *> *arr = [NSMutableArray array];
-    double total = 0;
-    CGImageSourceRef src = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
-    if (!src) return nil;
-    size_t n = CGImageSourceGetCount(src);
-    if (n > 300) n = 300;
-    for (size_t i = 0; i < n; i++) {
-        @autoreleasepool {
-            CGImageRef cg = CGImageSourceCreateImageAtIndex(src, i, NULL);
-            if (cg) {
-                UIImage *img = [UIImage imageWithCGImage:cg];
-                CGImageRelease(cg);
-                if (img) [arr addObject:img];
-            }
-            double d = 0.08;
-            CFDictionaryRef props = CGImageSourceCopyPropertiesAtIndex(src, i, NULL);
-            if (props) {
-                CFDictionaryRef gd = (CFDictionaryRef)CFDictionaryGetValue(props, kCGImagePropertyGIFDictionary);
-                if (gd) {
-                    CFNumberRef num = (CFNumberRef)CFDictionaryGetValue(gd, kCGImagePropertyGIFUnclampedDelayTime);
-                    if (!num) num = (CFNumberRef)CFDictionaryGetValue(gd, kCGImagePropertyGIFDelayTime);
-                    if (num) {
-                        double v = 0;
-                        CFNumberGetValue(num, kCFNumberDoubleType, &v);
-                        if (v > 0.01) d = v;
-                    }
-                }
-                CFRelease(props);
-            }
-            total += d;
-        }
-    }
-    CFRelease(src);
-    if (outDur) *outDur = total;
-    return arr.count ? arr : nil;
-}
-
-#pragma mark - 音频会话（DriftIsland 踩过的坑：只设类别，绝不 setActive）
-
 static void KZBGSetupAudioSession(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -121,227 +58,82 @@ static void KZBGSetupAudioSession(void) {
             [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryAmbient
                                              withOptions:AVAudioSessionCategoryOptionMixWithOthers
                                                    error:NULL];
-        } @catch (id e) { }
+        } @catch (__unused NSException *e) {}
     });
 }
-
-#pragma mark - 媒体（全局一份：一个播放器 / 一份 GIF 帧，多个层共用）
-
-static AVQueuePlayer *gBgPlayer = nil;
-static AVPlayerLooper *gBgLooper = nil;
-static NSArray<UIImage *> *gBgFrames = nil;
-static double gBgFrameDur = 0.08;
-static NSString *gBgLoadedPath = nil;
-
-static void KZBGTearDownMedia(void) {
-    if (gBgPlayer) { [gBgPlayer pause]; [gBgPlayer removeAllItems]; gBgPlayer = nil; }
-    gBgLooper = nil;
-    gBgFrames = nil;
-    gBgLoadedPath = nil;
-}
-
-static BOOL KZBGLoadMedia(NSString *path) {
-    if (!path.length) return NO;
-    if (gBgLoadedPath && [gBgLoadedPath isEqualToString:path] && (gBgPlayer || gBgFrames)) return YES;
-    KZBGTearDownMedia();
-    gBgLoadedPath = path;
-    if (KZBGIsVideo(path)) {
-        @try {
-            KZBGSetupAudioSession();
-            AVPlayerItem *item = [AVPlayerItem playerItemWithURL:[NSURL fileURLWithPath:path]];
-            AVQueuePlayer *p = [AVQueuePlayer queuePlayerWithItems:@[]];
-            p.muted = YES;
-            p.actionAtItemEnd = AVPlayerActionAtItemEndNone;
-            gBgPlayer = p;
-            gBgLooper = [AVPlayerLooper playerLooperWithPlayer:p templateItem:item];
-        } @catch (id e) { KZCaught(@"KZBG.xm:video", e); }
-        if (!gBgPlayer) { gBgLoadedPath = nil; return NO; }
-        return YES;
+static UIImage *KZBGAnimatedGIFAtPath(NSString *path) {
+    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    if (!source) return nil;
+    size_t count = CGImageSourceGetCount(source);
+    if (count == 0 || count > 240) {
+        CFRelease(source);
+        return nil;
     }
-    double dur = 0;
-    gBgFrames = KZBGGifFrames(path, &dur);
-    if (gBgFrames.count > 0) gBgFrameDur = dur / (double)gBgFrames.count;
-    if (gBgFrameDur < 0.02) gBgFrameDur = 0.02;
-    if (gBgFrameDur > 0.5) gBgFrameDur = 0.5;
-    if (!gBgFrames.count) { gBgLoadedPath = nil; return NO; }
-    return YES;
-}
-
-#pragma mark - 每宿主一个素材层（自带 displaylink 逐帧贴合宿主）
-
-@interface KZBGVideoView : UIView
-@end
-@implementation KZBGVideoView
-+ (Class)layerClass { return [AVPlayerLayer class]; }
-@end
-
-static NSMapTable *gBgViews = nil;      // host(weak) -> view(strong)
-static CADisplayLink *gBgLink = nil;
-static id gBgLinkTarget = nil;
-static NSInteger gBgIdleFrames = 0;
-
-static void KZBGGeometryFor(UIView *host, UIView *view) {
-    if (!host || !view || view.superview != host) return;
-    CALayer *pl = host.layer.presentationLayer ?: host.layer;
-    CGRect b = pl ? pl.bounds : host.bounds;
-    if (b.size.width < 2 || b.size.height < 2) return;
-
-    // 外扩 2pt（照 DriftIsland：盖住取整缝隙）
-    CGRect f = CGRectInset(b, -2, -2);
-
-    double sc = KZPrefNum(kKZKeyBGScale, 1.0);
-    if (sc < 0.3) sc = 0.3;
-    if (sc > 3.0) sc = 3.0;
-    if (sc != 1.0) {
-        CGFloat cxm = CGRectGetMidX(f), cym = CGRectGetMidY(f);
-        CGFloat w = f.size.width * (CGFloat)sc, h = f.size.height * (CGFloat)sc;
-        f = CGRectMake(cxm - w / 2.0, cym - h / 2.0, w, h);
-    }
-    CGFloat ox = (CGFloat)KZPrefNum(kKZKeyBGOffX, 0.0);
-    CGFloat oy = (CGFloat)KZPrefNum(kKZKeyBGOffY, 0.0);
-    if (ox != 0.0 || oy != 0.0) f = CGRectOffset(f, ox, oy);
-
-    if (!CGRectEqualToRect(view.frame, f)) {
-        view.frame = f;
-        gBgIdleFrames = 0;
-        if (gBgLink && gBgLink.preferredFramesPerSecond != 60) gBgLink.preferredFramesPerSecond = 60;
-    } else if (++gBgIdleFrames > 60 && gBgLink && gBgLink.preferredFramesPerSecond != 30) {
-        gBgLink.preferredFramesPerSecond = 30;   // 几何静止约 1 秒 → 降到 30fps 省电
-    }
-    CGFloat rad = (pl && pl.cornerRadius > 0.5) ? pl.cornerRadius : (b.size.height / 2.0);
-    if (view.layer.cornerRadius != rad) view.layer.cornerRadius = rad;
-}
-
-@interface KZBGLinkTarget : NSObject
-@end
-@implementation KZBGLinkTarget
-- (void)tick:(CADisplayLink *)link {
-    @try {
-        if (!gBgViews || gBgViews.count == 0) { link.paused = YES; return; }
-        NSArray *hosts = [[gBgViews keyEnumerator] allObjects];
-        for (UIView *host in hosts) {
-            UIView *v = [gBgViews objectForKey:host];
-            if (!v) { [gBgViews removeObjectForKey:host]; continue; }
-            if (host.window == nil) { [v removeFromSuperview]; [gBgViews removeObjectForKey:host]; continue; }
-            KZBGGeometryFor(host, v);
-        }
-    } @catch (id e) { KZCaught(@"KZBG.xm:tick", e); }
-}
-@end
-
-static void KZBGEnsureLink(void) {
-    if (gBgLink) return;
-    gBgLinkTarget = [KZBGLinkTarget new];
-    gBgLink = [CADisplayLink displayLinkWithTarget:gBgLinkTarget selector:@selector(tick:)];
-    gBgLink.preferredFramesPerSecond = 60;
-    [gBgLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
-}
-
-static void KZBGStopLink(void) {
-    if (gBgLink) { [gBgLink invalidate]; gBgLink = nil; }
-    gBgLinkTarget = nil;
-    gBgIdleFrames = 0;
-}
-
-static UIView *KZBGViewFor(UIView *host) {
-    if (!gBgViews) gBgViews = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsWeakMemory | NSPointerFunctionsObjectPointerPersonality
-                                                  valueOptions:NSPointerFunctionsStrongMemory];
-    UIView *v = [gBgViews objectForKey:host];
-    if (v) return v;
-
-    NSString *path = KZBGPath();
-    if (!path.length) return nil;
-    BOOL isVideo = KZBGIsVideo(path);
-
-    if (isVideo) {
-        KZBGVideoView *vv = [[KZBGVideoView alloc] initWithFrame:host.bounds];
-        vv.tag = KZ_BG_TAG;
-        vv.userInteractionEnabled = NO;
-        vv.backgroundColor = [UIColor clearColor];
-        vv.clipsToBounds = YES;
-        ((AVPlayerLayer *)vv.layer).videoGravity = AVLayerVideoGravityResizeAspectFill;
-        ((AVPlayerLayer *)vv.layer).player = gBgPlayer;
-        v = vv;
-    } else {
-        UIImageView *iv = [[UIImageView alloc] initWithFrame:host.bounds];
-        iv.tag = KZ_BG_TAG;
-        iv.userInteractionEnabled = NO;
-        iv.backgroundColor = [UIColor clearColor];
-        iv.contentMode = UIViewContentModeScaleAspectFill;
-        iv.clipsToBounds = YES;
-        iv.animationImages = gBgFrames;
-        iv.animationDuration = gBgFrameDur * (double)gBgFrames.count;
-        iv.animationRepeatCount = 0;
-        v = iv;
-    }
-    [gBgViews setObject:v forKey:host];
-    return v;
-}
-
-static void KZBGAttach(UIView *host) {
-    if (!host) return;
-    UIView *v = KZBGViewFor(host);
-    if (!v) return;
-    if (v.superview != host) {
-        [v removeFromSuperview];
-        [host insertSubview:v atIndex:0];   // 最底层：系统图标文字在上面
-        gBgIdleFrames = 0;
-    } else if (host.subviews.firstObject != v) {
-        [host sendSubviewToBack:v];
-    }
-    v.hidden = NO;
-    if ([v isKindOfClass:UIImageView.class]) {
-        UIImageView *iv = (UIImageView *)v;
-        if (!iv.isAnimating) [iv startAnimating];
-    } else if (gBgPlayer && gBgPlayer.rate == 0.0) {
-        [gBgPlayer play];
-    }
-    KZBGEnsureLink();
-    if (gBgLink && gBgLink.paused) gBgLink.paused = NO;
-    KZBGGeometryFor(host, v);
-}
-
-static void KZBGDetachAll(void) {
-    if (gBgViews) {
-        for (UIView *host in [[gBgViews keyEnumerator] allObjects]) {
-            UIView *v = [gBgViews objectForKey:host];
-            if (v) [v removeFromSuperview];
-        }
-        [gBgViews removeAllObjects];
-    }
-    if (gBgPlayer) [gBgPlayer pause];
-    KZBGStopLink();
-}
-
-void KZBGRemoveAll(void) {
-    KZBGDetachAll();
-    KZBGTearDownMedia();
-    for (UIWindow *w in KZAllWindows()) {
-        NSMutableArray *stack = [NSMutableArray arrayWithObject:w];
-        NSInteger guard = 0;
-        while (stack.count && guard++ < 4000) {
-            UIView *v = [stack lastObject]; [stack removeLastObject];
-            for (UIView *s in [v.subviews copy]) {
-                if (s.tag == KZ_BG_TAG) { [s removeFromSuperview]; continue; }
-                [stack addObject:s];
+    NSMutableArray<UIImage *> *frames = [NSMutableArray arrayWithCapacity:count];
+    double total = 0;
+    for (size_t i = 0; i < count; i++) {
+        @autoreleasepool {
+            CGImageRef cg = CGImageSourceCreateImageAtIndex(source, i, NULL);
+            if (cg) {
+                UIImage *frame = [UIImage imageWithCGImage:cg scale:UIScreen.mainScreen.scale orientation:UIImageOrientationUp];
+                if (frame) [frames addObject:frame];
+                CGImageRelease(cg);
             }
+            double delay = .08;
+            CFDictionaryRef props = CGImageSourceCopyPropertiesAtIndex(source, i, NULL);
+            if (props) {
+                CFDictionaryRef gif = CFDictionaryGetValue(props, kCGImagePropertyGIFDictionary);
+                if (gif) {
+                    CFNumberRef n = CFDictionaryGetValue(gif, kCGImagePropertyGIFUnclampedDelayTime);
+                    if (!n) n = CFDictionaryGetValue(gif, kCGImagePropertyGIFDelayTime);
+                    if (n) {
+                        double value = 0;
+                        CFNumberGetValue(n, kCFNumberDoubleType, &value);
+                        if (value >= .02 && value <= 2.0) delay = value;
+                    }
+                }
+                CFRelease(props);
+            }
+            total += delay;
         }
     }
-    KZBGDiag(@"bg removed all");
+    CFRelease(source);
+    if (!frames.count) return nil;
+    if (frames.count == 1) return frames.firstObject;
+    // UIImage's built-in animated image uses an averaged frame cadence.
+    // The per-frame delay values are still parsed and contribute to total duration.
+    return [UIImage animatedImageWithImages:frames duration:MAX(.1, total)];
 }
 
-void KZBGInvalidate(void) {
-    // 改了设置：清路径缓存；只有「素材真的换了」才销毁重来（否则拖滑块会反复重启播放器）=
-    gBgPathAt = 0;
-    gBgPathCache = nil;
-    NSString *nowPath = KZBGPath();
-    if (!nowPath || !gBgLoadedPath || ![nowPath isEqualToString:gBgLoadedPath]) {
-        KZBGDetachAll();
-        KZBGTearDownMedia();
-    }
-}
+// Compatibility adapters for the imported DriftIsland background module.
+// KZSA has one selected background asset, so it feeds that same selection to
+// compact/expanded/right-satellite routes while retaining independent players per host.
+#define setupAudioSession() KZBGSetupAudioSession()
+#define enabled (KZBGIsEnabled())
+#define gLocked NO
+#define gScreenOff328 NO
+#define notifyBgOff NO
+#define logEnabled (KZDiagOn())
+#define recOn (KZBGIsEnabled())
+#define smallOn (KZBGIsEnabled())
+#define expandOn (KZBGIsEnabled())
+#define recIdx 0
+#define animScale 1.0
+#define animOffsetX 0.0
+#define animOffsetY 0.0
+#define RLog(...) KZBGDiag([NSString stringWithFormat:__VA_ARGS__])
+static NSString *materialPathFor(BOOL expanded) { (void)expanded; return KZBGPath(); }
+static NSString *recVideoPath(void) { return KZBGPath(); }
+static BOOL diIsNowPlayingHostCached(UIView *host) { (void)host; return NO; }
+static char kHostIsNotif, kCapIsNotif;
+
+// Imported upstream implementation. It owns one independent surface/player pair per host.
+#include "DIIslandBackground324.inc"
 
 #pragma mark - 藏黑色增益图（_SBGainMapView）
+// 2.7.1 真机验证过：系统在灵动岛容器里铺了一张 _SBGainMapView（HDR 增益图），
+// 素材垫在最底层会被它整块盖黑（中间看不到素材）。这里在「岛背景开着且有素材」时
+// 把它记账并摘掉；关掉开关/没有素材时按原位置插回。
 
 @interface KZBGainRec : NSObject
 @property (nonatomic, strong) UIView *view;
@@ -370,7 +162,6 @@ static BOOL KZBGInAperture(UIView *v) {
     }
     return NO;
 }
-
 static void KZBGainRestoreAll(void) {
     if (gGainBusy || ![NSThread isMainThread]) return;
     gGainBusy = YES;
@@ -388,8 +179,6 @@ static void KZBGainRestoreAll(void) {
     gGainBusy = NO;
     KZBGDiag(@"gain restored");
 }
-
-// wantHide：开关状态（摘了就一直保持，直到关掉——避免「摘/还」来回抖）
 static void KZBGainSweep(BOOL wantHide) {
     if (![NSThread isMainThread] || gGainBusy) return;
     if (wantHide != gGainWantHide) {
@@ -429,7 +218,6 @@ static void KZBGainSweep(BOOL wantHide) {
     }
     if (any) KZBGDiag([NSString stringWithFormat:@"gain hidden n=%lu", (unsigned long)gGainRemoved().count]);
 }
-
 static IMP gOrigGainLayout = NULL;
 static void KZBGainLayout(id self, SEL _cmd) {
     if (gOrigGainLayout) ((void (*)(id, SEL))gOrigGainLayout)(self, _cmd);
@@ -451,7 +239,6 @@ static void KZBGainLayout(id self, SEL _cmd) {
     @try { [v removeFromSuperview]; } @finally { gGainBusy = NO; }
     KZBGDiag(@"gain hook removed");
 }
-
 void KZBGInstallGainHook(void) {
     if (gOrigGainLayout) return;
     Class c = NSClassFromString(@"_SBGainMapView");
@@ -478,92 +265,47 @@ void KZBGInstallGainHook(void) {
     KZBGDiag(@"gain hook installed");
 }
 
-#pragma mark - 扫岛（缓存 0.35s）
 
-static NSArray<UIView *> *KZBGIslandViews(void) {
-    static NSArray<UIView *> *cached = nil;
-    static double cachedAt = 0;
-    double nowT = CACurrentMediaTime();
-    if (cached && nowT - cachedAt < 0.35 && nowT >= cachedAt) return cached;
-    NSMutableArray<UIView *> *all = [NSMutableArray array];
-    for (UIWindow *w in KZAllWindows()) {
-        NSMutableArray *stack = [NSMutableArray arrayWithObject:w];
-        NSInteger guard = 0;
-        while (stack.count && guard++ < 6000) {
-            UIView *v = [stack lastObject]; [stack removeLastObject];
-            NSString *cn = NSStringFromClass(v.class);
-            if ([cn rangeOfString:@"SBSystemApertureContainerView"].location != NSNotFound &&
-                [cn rangeOfString:@"ContentView"].location == NSNotFound) {
-                if (v.window && !v.hidden && v.alpha > 0.01 && v.bounds.size.width > 2) [all addObject:v];
-            }
-            for (UIView *s in v.subviews) [stack addObject:s];
-        }
-    }
-    NSMutableArray<UIView *> *out = [NSMutableArray array];
-    for (UIView *v in all) {
-        BOOL nested = NO;
-        for (UIView *o in all) {
-            if (o == v) continue;
-            if ([v isDescendantOfView:o]) { nested = YES; break; }
-        }
-        if (!nested) [out addObject:v];
-    }
-    cached = out; cachedAt = nowT;
-    return out;
+void KZBGDiag(NSString *line) {
+    if (!KZDiagOn() || !line.length) return;
+    KZCVLog(line);
 }
 
-#pragma mark - 对外入口
+void KZBGInvalidate(void) {
+    gKZBGPathAt = 0;
+    gKZBGPathCache = nil;
+    KZBGainSweep(KZBGIsEnabled() && KZBGPath().length > 0);
+    for (DIIslandBackground324 *surface in diBackgrounds324.allObjects) {
+        @try { [surface refresh]; } @catch (__unused NSException *e) {}
+    }
+}
 
-// 录屏岛同步：每帧被 KZDanceLinker 调。这里只负责「确保这个宿主有层」（便宜操作）
+void KZBGRemoveAll(void) {
+    KZBGainSweep(NO);
+    NSArray *surfaces = diBackgrounds324.allObjects ?: @[];
+    for (DIIslandBackground324 *surface in surfaces) {
+        UIView *host = surface.host;
+        [surface stop];
+        [surface removeFromSuperview];
+        if (host) objc_setAssociatedObject(host, &kDIBackground324, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    [diBackgrounds324 removeAllObjects];
+}
+
 void KZContainerBGSync(UIView *cont, CGSize modelSize) {
     (void)modelSize;
-    if (!cont) return;
-    BOOL on = KZPrefBool(kKZKeyEnabled, YES) && KZPrefBool(kKZKeyBGOn, NO);
-    NSString *path = KZBGPath();
-    if (!on || !path.length) return;
-    if (!KZBGLoadMedia(path)) return;
-    KZBGAttach(cont);
+    if (!cont || !NSThread.isMainThread) return;
+    diDirectBackgroundHost324(cont);
 }
 
-// 每 tick（0.12s）：扫全屏所有岛，把每个岛都挂上素材层
 void KZBGSyncAll(NSInteger mode) {
-    BOOL on = KZPrefBool(kKZKeyEnabled, YES) && KZPrefBool(kKZKeyBGOn, NO);
-    NSString *path = KZBGPath();
-    if (!on || !path.length) {
-        if (gBgViews && gBgViews.count) KZBGDetachAll();
-        KZBGainSweep(NO);
+    (void)mode;
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ KZBGSyncAll(mode); });
         return;
     }
-    if (!KZBGLoadMedia(path)) return;
-
-    NSArray<UIView *> *islands = KZBGIslandViews();
-    if (!islands.count) {
-        if (gBgViews && gBgViews.count) KZBGDetachAll();
-        return;
-    }
-    // 先摘掉已经不在列表里的宿主
-    if (gBgViews && gBgViews.count) {
-        NSArray *hosts = [[gBgViews keyEnumerator] allObjects];
-        for (UIView *h in hosts) {
-            if (![islands containsObject:h]) {
-                UIView *v = [gBgViews objectForKey:h];
-                if (v) [v removeFromSuperview];
-                [gBgViews removeObjectForKey:h];
-            }
-        }
-    }
-    for (UIView *h in islands) {
-        CGSize s = h.bounds.size;
-        if (s.width < 20 || s.height < 20) continue;
-        KZBGAttach(h);
-    }
-    KZBGainSweep(YES);
-
-    if (KZDiagOn()) {
-        static NSString *lastAll = nil;
-        NSString *cur = [NSString stringWithFormat:@"bg all n=%lu mode=%ld views=%lu",
-                         (unsigned long)islands.count, (long)mode,
-                         (unsigned long)(gBgViews ? gBgViews.count : 0)];
-        if (![cur isEqualToString:lastAll ?: @""]) { lastAll = cur; KZBGDiag(cur); }
-    }
+    diDirectBackgroundTick324();
+    // 岛背景真在显示（开关开 + 素材存在）才摘增益图；否则按原位置插回
+    KZBGainSweep(KZBGIsEnabled() && KZBGPath().length > 0);
 }
+
