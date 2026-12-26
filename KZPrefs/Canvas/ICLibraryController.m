@@ -12,6 +12,27 @@
 #import <errno.h>
 #import <math.h>
 #import <string.h>
+// 2.6.2 诊断：设置侧（Preferences 进程）也往 KZSA 的 cvlog 写几行（写进 /var/mobile/DynamicIsland/cvlog.txt
+// 由 KZSA 运行时读的同一个 CFPreferences 域），这样设置里到底有没有导入成功、选用成功，
+// 诊断信息页能直接看到，不用猜。
+static void ICDiagPrefs(NSString *line) {
+    @try {
+        NSString *path = @"/var/mobile/DynamicIsland/cvlog.txt";
+        NSData *old = [NSFileManager.defaultManager contentsAtPath:path];
+        if (old) {
+            NSMutableData *buf = [old mutableCopy];
+            if (buf.length > 60000) [buf replaceBytesInRange:NSMakeRange(0, buf.length - 50000) withBytes:NULL length:0];
+            [buf appendData:[[line stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding]];
+            [NSFileManager.defaultManager createFileAtPath:path contents:buf attributes:nil];
+        }
+        CFPropertyListRef v = CFPreferencesCopyAppValue(CFSTR("cvlog"), CFSTR("com.minis.kzprobe"));
+        NSMutableString *cb = v ? [NSMutableString stringWithFormat:@"%@", v] : [NSMutableString string];
+        if (cb.length > 60000) [cb deleteCharactersInRange:NSMakeRange(0, cb.length - 50000)];
+        [cb appendFormat:@"%@\n", line];
+        CFPreferencesSetAppValue(CFSTR("cvlog"), (__bridge CFPropertyListRef)[cb copy], CFSTR("com.minis.kzprobe"));
+        CFPreferencesAppSynchronize(CFSTR("com.minis.kzprobe"));
+    } @catch (id e) { }
+}
 
 // Required frameworks: Foundation UIKit Preferences PhotosUI UniformTypeIdentifiers AVFoundation ImageIO.
 // No Photos authorization request, private photo APIs, or third-party UI frameworks are used.
@@ -545,6 +566,7 @@ static NSProgress *ICStageProvider(NSItemProvider *provider, ICStageCompletion c
     self.importItems = nil;
     for (NSURL *url in self.scopedURLs) [url stopAccessingSecurityScopedResource];
     self.scopedURLs = nil;
+    ICDiagPrefs([NSString stringWithFormat:@"icp import ok=%lu err=%lu", (unsigned long)self.importSuccess, (unsigned long)self.importErrors.count]);
     NSMutableString *message = [NSMutableString stringWithFormat:@"已成功导入 %lu 项。", (unsigned long)self.importSuccess];
     if (self.importSuccess) [message appendString:@"\n点开素材可预览并设为当前选用项；总开关保持不变。"];
     if (self.importErrors.count) {
@@ -776,10 +798,13 @@ static NSProgress *ICStageProvider(NSItemProvider *provider, ICStageCompletion c
 - (void)selectAsset {
     NSString *assetID = [self.selectedID isEqualToString:self.asset[@"id"]] ? @"" : self.asset[@"id"];
     if (!assetID) return;
+    ICDiagPrefs([NSString stringWithFormat:@"icp select %@ id=%@", ICKindLabel(self.asset), assetID]);
     [self performChange:^BOOL(NSError **error) {
         // Partial update preserves concurrent changes and never enables the tweak.
         return ICWriteSettings(@{@"selectedID":assetID}, error);
-    } completion:nil];
+    } completion:^{
+        ICDiagPrefs(@"icp select ok");
+    }];
 }
 - (NSString *)cleanName:(NSString *)name {
     return [[[name ?: @"" componentsSeparatedByCharactersInSet:NSCharacterSet.controlCharacterSet] componentsJoinedByString:@""] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];

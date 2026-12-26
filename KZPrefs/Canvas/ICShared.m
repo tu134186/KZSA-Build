@@ -88,7 +88,7 @@ static BOOL ICBoolean(id value, BOOL fallback) {
 static NSDictionary *ICDefaults(void) {
     return @{ @"enabled":@NO, @"mode":@0, @"selectedID":@"", @"speed":@1.0,
         @"size":@28.0, @"offsetX":@0.0, @"offsetY":@0.0, @"opacity":@1.0,
-        @"fitMode":@0, @"showWhenPaused":@NO };
+        @"fitMode":@0, @"showWhenPaused":@NO, @"alsoRecording":@YES };
 }
 static NSDictionary *ICNormalizeSettings(NSDictionary *s) {
     return @{ @"enabled":@(ICBoolean(s[@"enabled"], NO)),
@@ -100,7 +100,8 @@ static NSDictionary *ICNormalizeSettings(NSDictionary *s) {
         @"offsetY":@(ICNumber(s[@"offsetY"], 0, -60, 160)),
         @"opacity":@(ICNumber(s[@"opacity"], 1, 0, 1)),
         @"fitMode":@((NSInteger)ICNumber(s[@"fitMode"], 0, 0, 1)),
-        @"showWhenPaused":@(ICBoolean(s[@"showWhenPaused"], NO)) };
+        @"showWhenPaused":@(ICBoolean(s[@"showWhenPaused"], NO)),
+        @"alsoRecording":@(ICBoolean(s[@"alsoRecording"], YES)) };
 }
 
 /* All store operations serialize in-process, then flock across Preferences and
@@ -294,6 +295,21 @@ static BOOL ICRemoveDirectory(int parent, const char *name, NSUInteger depth) {
     return ok && unlinkat(parent, name, AT_REMOVEDIR) == 0;
 }
 static void ICNotify(void) { (void)notify_post(ICSettingsNotification.UTF8String); }
+/* 2.6.2 诊断：画布模块自己写一行到 /var/mobile/DynamicIsland/cvlog.txt（设置里「诊断信息」可见）。
+ * 只在已经存在该文件（KZSA 诊断模式在写）时追加，不改动 KZSA 的逻辑。 */
+static void __attribute__((unused)) ICLogToKZ(NSString *line) {
+    @try {
+        NSString *path = @"/var/mobile/DynamicIsland/cvlog.txt";
+        NSFileManager *fm = NSFileManager.defaultManager;
+        NSData *old = [fm contentsAtPath:path];
+        if (!old) return;
+        NSMutableData *buf = [old mutableCopy];
+        if (buf.length > 60000) [buf replaceBytesInRange:NSMakeRange(0, buf.length - 50000) withBytes:NULL length:0];
+        NSData *add = [[line stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding];
+        [buf appendData:add];
+        [fm createFileAtPath:path contents:buf attributes:nil];
+    } @catch (id e) { }
+}
 static NSCache<NSString *, UIImage *> *ICThumbnailCache(void) {
     static NSCache *cache;
     static dispatch_once_t once;

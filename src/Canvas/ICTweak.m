@@ -50,6 +50,7 @@
 #import <stdlib.h>
 #import <string.h>
 #import "ICShared.h"
+#import "../Common/KZTweakCommon.h"
 
 #if defined(__APPLE__) && TARGET_OS_IOS
 /* Declaration only; never use [SAUIElementView class], which would link it. */
@@ -80,6 +81,27 @@ static BOOL ICFiniteRect(CGRect r) {
     return isfinite(r.origin.x) && isfinite(r.origin.y) &&
         isfinite(r.size.width) && isfinite(r.size.height) &&
         r.size.width > 0 && r.size.height > 0;
+}
+
+/* 2.6.2 诊断：IslandCanvas 只认「紧凑音乐岛 + 右侧 ≤64pt 附件 + 正在播音频」。
+ * 关掉总开关时 KZSA 其他模块照常工作（写帧日志 e/f），画布是不是被拒没法看出来，
+ * 所以这里在诊断模式下把每次判定的关键事实写一行进 KZSA 的 cvlog（设置→诊断信息可见）。 */
+static NSString *ICDiagKey = nil;
+static void ICDiag(NSString *line) {
+    if (!KZDiagOn()) return;
+    if (ICDiagKey && [ICDiagKey isEqualToString:line]) return;
+    ICDiagKey = line;
+    KZCVLog(line);
+    @try {
+        NSString *path = @"/var/mobile/DynamicIsland/cvlog.txt";
+        NSData *old = [NSFileManager.defaultManager contentsAtPath:path];
+        if (old) {
+            NSMutableData *buf = [old mutableCopy];
+            if (buf.length > 60000) [buf replaceBytesInRange:NSMakeRange(0, buf.length - 50000) withBytes:NULL length:0];
+            [buf appendData:[[line stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding]];
+            [NSFileManager.defaultManager createFileAtPath:path contents:buf attributes:nil];
+        }
+    } @catch (id e) { }
 }
 
 @interface ICLayerSnapshot : NSObject
@@ -269,6 +291,11 @@ static BOOL ICText(id value) {
 }
 static BOOL ICPlaybackAllowed(void) {
     if (!ICMRGetInfo || ICLocked) return NO;
+    /* 2.6.2：roscr（录屏模式）。原版只认「音乐正在播放」，所以 kzsa 录屏时
+     * 即使把画布总开关打开，素材也不会出现（没有任何日志能看出来）。
+     * 新增 ICSettings[@"alsoRecording"]：关掉后只要有素材 + 总开关就显示，
+     * 不再要求 MediaRemote 在播音频；是否真的显示仍由宿主/附件识别把关。 */
+    if ([ICSettings[@"alsoRecording"] boolValue]) return YES;
     /* A negative/empty/expired MR result must never fall through to generic
      * audio: that would turn a known video, pause, alarm or failed probe on. */
     if (!ICNowPlaying.count || CACurrentMediaTime() - ICSampleTime > 7) return NO;
@@ -524,6 +551,10 @@ static CALayer *ICPortalSource(CALayer *layer) {
     return [source isKindOfClass:CALayer.class] ? source : nil;
 }
 static BOOL ICHostSaysMusic(ICHostState *state, NSArray<ICAttachment *> *attachments) {
+    /* 2.6.2：录屏模式（alsoRecording）下宿主是「录屏岛」而不是「音乐岛」，
+     * 类名/标识里带 ScreenRecording 等词会被 ICIdentityKind 判成 -1（拒绝）。
+     * 这时只要附件唯一且确实是右侧 portal 图层，就不再用身份字样卡死。 */
+    BOOL relax = [ICSettings[@"alsoRecording"] boolValue];
     BOOL positive = NO;
     UIView *host = state.container;
     UIView *ancestor = host;
@@ -531,12 +562,12 @@ static BOOL ICHostSaysMusic(ICHostState *state, NSArray<ICAttachment *> *attachm
         if (ancestor == host.window) break;
         if (ancestor != host && ancestor.bounds.size.width >= host.window.bounds.size.width * .95) break;
         NSInteger kind = ICIdentityKind(ancestor);
-        if (kind < 0) return NO;
+        if (kind < 0) { if (!relax) return NO; else kind = 0; }
         positive |= kind > 0;
         UIResponder *responder = ancestor.nextResponder;
         if ([responder isKindOfClass:UIViewController.class]) {
             kind = ICIdentityKind(responder);
-            if (kind < 0) return NO;
+            if (kind < 0) { if (!relax) return NO; else kind = 0; }
             positive |= kind > 0;
         }
     }
@@ -550,7 +581,7 @@ static BOOL ICHostSaysMusic(ICHostState *state, NSArray<ICAttachment *> *attachm
         /* A nested aperture element has its own identity, not its parent's. */
         /* Small nested SAUIElementViews are often the actual waveform hosts. */
         NSInteger kind = ICIdentityKind(view);
-        if (kind < 0) return NO;
+        if (kind < 0) { if (!relax) return NO; else kind = 0; }
         positive |= kind > 0;
         [stack addObjectsFromArray:view.subviews.copy];
     }
@@ -566,13 +597,13 @@ static BOOL ICHostSaysMusic(ICHostState *state, NSArray<ICAttachment *> *attachm
                     cursor.bounds.size.width > 320) break;
                 NSInteger kind = ICIdentityKind(cursor);
                 NSInteger delegateKind = ICIdentityKind(cursor.delegate);
-                if (kind < 0 || delegateKind < 0) return NO;
-                positive |= kind > 0 || delegateKind > 0;
+                if (kind < 0 || delegateKind < 0) { if (!relax) return NO; }
+                else positive |= kind > 0 || delegateKind > 0;
                 if (cursor == host.layer) break;
             }
         }
     }
-    return positive;
+    return positive || relax;
 }
 static CGRect ICNativeFrame(UIView *host, NSArray<ICAttachment *> *attachments) {
     CGRect b = host.bounds;
@@ -890,6 +921,18 @@ static void ICRefresh(void) {
         BOOL enabled = !ICLocked && [ICSettings[@"enabled"] boolValue] && ICAsset &&
             [ICSettings[@"opacity"] doubleValue] > 0 && ICPlaybackAllowed();
         NSInteger mode = [ICSettings[@"mode"] integerValue];
+        {
+            NSString *settingsDump = ICSettings.count ?
+                [NSString stringWithFormat:@"en=%@ mode=%ld asset=%@ op=%.2f size=%.0f sel=%@",
+                 [ICSettings[@"enabled"] boolValue] ? @"1" : @"0", (long)[ICSettings[@"mode"] integerValue],
+                 ICAsset ? (ICAsset[@"kind"] ?: @"?") : @"-", [ICSettings[@"opacity"] doubleValue],
+                 [ICSettings[@"size"] doubleValue], [ICSettings[@"selectedID"] length] ? @"set" : @"none"] :
+                @"settings=NIL";
+            ICDiag([NSString stringWithFormat:@"ic %@ lock=%d hosts=%lu mr=%d np=%d probe=%ld played=%d/%d playOK=%d",
+                    settingsDump, (int)ICLocked, (unsigned long)states.count,
+                    ICMRGetInfo ? 1 : 0, (int)ICNowPlaying.count, (long)ICProbeFailures,
+                    (int)ICPlayingKnown, (int)ICPlaying, (int)ICPlaybackAllowed()]);
+        }
         ICHostState *selected = nil;
         NSArray<ICAttachment *> *selectedAttachments = nil;
         CGRect selectedFrame = CGRectZero;
@@ -905,7 +948,17 @@ static void ICRefresh(void) {
                  * owner can assess snapshots hidden by us, avoiding duplicate hides. */
                 if (ICChosenHost && ICChosenHost != state && ICChosenHost.container == host) continue;
                 NSArray<ICAttachment *> *attachments = ICFindAttachments(state);
-                if (!attachments.count || !ICHostSaysMusic(state, attachments)) continue;
+                {
+                    UIView *h = state.host;
+                    ICDiag([NSString stringWithFormat:@"ic host=%@ B=%.0fx%.0f c=%@ att=%lu music=%d",
+                            NSStringFromClass(h.class), h.bounds.size.width, h.bounds.size.height,
+                            host ? NSStringFromClass(host.class) : @"-",
+                            (unsigned long)attachments.count,
+                            (int)(attachments.count && ICHostSaysMusic(state, attachments))]);
+                }
+                BOOL sayMusic = attachments.count && ICHostSaysMusic(state, attachments);
+                if (attachments.count && !sayMusic && ![ICSettings[@"alsoRecording"] boolValue]) continue;
+                if (!attachments.count) continue;
                 CGRect frame = ICNativeFrame(host, attachments);
                 if (!ICFiniteRect(frame)) continue;
                 CGFloat score = host.bounds.size.width * host.bounds.size.height;
@@ -923,10 +976,19 @@ static void ICRefresh(void) {
         if (selected) {
             ICHideFloating();
             ICApplyNative(selected, selectedAttachments, selectedFrame);
+            ICDiag([NSString stringWithFormat:@"ic PICK native frame=%.0fx%.0f ready=%d",
+                    selectedFrame.size.width, selectedFrame.size.height,
+                    (int)ICPresentationReady(selected)]);
         } else if (enabled && mode != 1) {
             ICShowFloating(); /* mode 0 unavailable native, or mode 2 forced. */
-        } else ICHideFloating();
-    } @catch (__unused NSException *exception) {
+            ICDiag(@"ic PICK floating");
+        } else {
+            ICHideFloating();
+            ICDiag([NSString stringWithFormat:@"ic PICK none en=%d mode=%ld", (int)enabled, (long)mode]);
+        }
+    } @catch (NSException *exception) {
+        ICDiag([NSString stringWithFormat:@"ic EXC %@ %@", exception.name ?: @"?",
+                (exception.reason ?: @"").length > 80 ? [[exception.reason substringToIndex:80] copy] : (exception.reason ?: @"")]);
         /* A new private implementation must not take down SpringBoard. */
         for (ICHostState *state in ICHosts.allObjects) {
             @try { [state restore]; } @catch (__unused NSException *ignored) { }
@@ -960,6 +1022,14 @@ static void ICReloadSettings(void) {
                 if (generation != ICStoreGeneration) return;
                 ICSettings = settings ?: @{};
                 ICAsset = asset;
+                if (KZDiagOn()) {
+                    NSArray *re = ICReadLibrary();
+                    ICDiag([NSString stringWithFormat:@"ic RELOAD en=%d sel=%lu lib=%lu asset=%@ kind=%@ path=%d",
+                            [ICSettings[@"enabled"] boolValue] ? 1 : 0,
+                            (unsigned long)([ICSettings[@"selectedID"] length] ? 1 : 0),
+                            (unsigned long)re.count, asset ? @"Y" : @"N",
+                            asset[@"kind"] ?: @"-", ICSelectedAsset() ? 1 : 0]);
+                }
                 if (![ICSettings[@"enabled"] boolValue]) ICInvalidatePlayback();
                 ICInstallHook();
                 ICScanExistingHosts();
