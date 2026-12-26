@@ -1,5 +1,6 @@
 #import "KZPickListController.h"
 #import "../Common/KZPrefsCommon.h"
+#import <objc/message.h>
 
 #pragma mark - 岛背景素材列表（GIF / MP4 单文件）
 
