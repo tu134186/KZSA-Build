@@ -113,7 +113,10 @@ static void KZBGPausePlayer(void) {
 }
 
 static void KZBGTearDown(void) {
-    if (gBgEndObs) { [NSNotificationCenter defaultCenter] removeObserver:gBgEndObs; gBgEndObs = nil; }
+    if (gBgEndObs) {
+        [[NSNotificationCenter defaultCenter] removeObserver:gBgEndObs];
+        gBgEndObs = nil;
+    }
     if (gBgPlayer) { [gBgPlayer pause]; [gBgPlayer removeAllItems]; gBgPlayer = nil; }
     gBgLooper = nil;
     if (gBgView) { [gBgView removeFromSuperview]; gBgView = nil; }
