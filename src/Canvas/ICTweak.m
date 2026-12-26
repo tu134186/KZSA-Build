@@ -50,7 +50,6 @@
 #import <stdlib.h>
 #import <string.h>
 #import "ICShared.h"
-#import "../Common/KZTweakCommon.h"
 
 #if defined(__APPLE__) && TARGET_OS_IOS
 /* Declaration only; never use [SAUIElementView class], which would link it. */
@@ -86,6 +85,9 @@ static BOOL ICFiniteRect(CGRect r) {
 /* 2.6.2 诊断：IslandCanvas 只认「紧凑音乐岛 + 右侧 ≤64pt 附件 + 正在播音频」。
  * 关掉总开关时 KZSA 其他模块照常工作（写帧日志 e/f），画布是不是被拒没法看出来，
  * 所以这里在诊断模式下把每次判定的关键事实写一行进 KZSA 的 cvlog（设置→诊断信息可见）。 */
+/* KZCVLog / KZDiagOn 在 KZCommon.mm 里是 extern "C" 导出（2.6.2）；.m 是 C 语言，普通声明就是 C 链接。 */
+void KZCVLog(NSString *line);
+BOOL KZDiagOn(void);
 static NSString *ICDiagKey = nil;
 static void ICDiag(NSString *line) {
     if (!KZDiagOn()) return;

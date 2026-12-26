@@ -56,7 +56,6 @@ double KZPrefNum(NSString *key, double dflt);
 BOOL KZPrefBool(NSString *key, BOOL dflt);
 NSString *KZPrefStr(NSString *key);
 void KZPrefCacheClear(void);
-BOOL KZDiagOn(void);
 
 // 日志 / 诊断
 void PLog(NSString *fmt, ...);
@@ -65,8 +64,17 @@ void KZOnceReset(void);
 void KZCaught(NSString *where, id e);
 
 // 2.0.26.8：逐帧日志缓冲（原来在 Dance 模块，挪到 Common，Eye/Dance/Core 都能写）
+// 2.6.2：KZCommon.mm 是 ObjC++，这些函数符号带 C++ 名字；Canvas/ICTweak.m（纯 ObjC）要调 KZCVLog/KZDiagOn，
+// 所以导出成 C 符号（头里给 C 链接声明，.mm 里用 extern "C" 定义）。
+#ifdef __cplusplus
+extern "C" {
+#endif
 void KZCVLog(NSString *line);
 void KZCVLogFlush(BOOL force);
+BOOL KZDiagOn(void);
+#ifdef __cplusplus
+}
+#endif
 extern NSInteger gKZCaughtCount;
 extern NSString *gKZLastCaught;
 

@@ -115,7 +115,7 @@ NSString *KZPrefStr(NSString *key) {
 }
 
 // 2.0.26：诊断模式（设置页开关，默认关；开才记录注入/拉伸/跳舞的详细日志）
-BOOL KZDiagOn(void) { return KZPrefBool(kKZKeyDiagMode, NO); }
+extern "C" BOOL KZDiagOn(void) { return KZPrefBool(kKZKeyDiagMode, NO); }
 
 #pragma mark - 录屏状态
 
@@ -183,7 +183,7 @@ static NSMutableString *gCVLogBuf = nil;
 static BOOL gCVLogDirty = NO;
 static double gCVLogFlushedAt = 0;
 
-void KZCVLogFlush(BOOL force) {
+extern "C" void KZCVLogFlush(BOOL force) {
     if (!gCVLogDirty) return;
     double now = CACurrentMediaTime();
     if (!force && gCVLogFlushedAt > 0 && now - gCVLogFlushedAt < 0.5) return;
@@ -197,7 +197,7 @@ void KZCVLogFlush(BOOL force) {
                       encoding:NSUTF8StringEncoding error:nil];
     } @catch (id e) { KZCaught(@"KZCommon.mm:KZCVLogFlush", e); }
 }
-void KZCVLog(NSString *line) {
+extern "C" void KZCVLog(NSString *line) {
     if (gCVLogLast && [gCVLogLast isEqualToString:line]) return;
     gCVLogLast = line;
     if (!gCVLogBuf) gCVLogBuf = [NSMutableString string];
