@@ -131,16 +131,6 @@
 
 #pragma mark - 主页控制器
 
-static void KZPaintRed(UIView *v) {
-    if ([v isKindOfClass:[UILabel class]]) {
-        [(UILabel *)v setTextColor:[UIColor systemRedColor]];
-    } else if ([v isKindOfClass:[UIButton class]]) {
-        UIButton *b = (UIButton *)v;
-        [b setTitleColor:[UIColor systemRedColor] forState:UIControlStateNormal];
-        b.tintColor = [UIColor systemRedColor];
-    }
-    for (UIView *s in v.subviews) KZPaintRed(s);
-}
 
 #pragma mark - 主页排版（照 DriftIsland v3.2.90：渐变卡片 + 九宫格）
 // 借鉴：漂流岛 DriftIsland，作者 独白，github.com/abgg332/driftisland-pub
