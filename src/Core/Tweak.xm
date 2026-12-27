@@ -2,11 +2,6 @@
 #import "../Eye/KZEyeAPI.h"
 #import "../Dance/KZDanceAPI.h"
 
-/* 模块开关：把 KZ_ENABLE_DI_VIDEO 改成 0 就整体停用（或直接删 src/Vendor 目录 */
-#define KZ_ENABLE_DI_VIDEO 1
-#if KZ_ENABLE_DI_VIDEO
-#import "../Vendor/DICompat.h"
-#endif
 
 #pragma mark - hooks
 
@@ -158,9 +153,6 @@ static void KZTick(void) {
             gSwitchWasOn = NO;
             KZStopDanceLink();
             KZRemoveAllEyes();
-#if KZ_ENABLE_DI_VIDEO
-            DIVendorRemoveAll();
-#endif
             KZReleaseDanceFrames();
             KZCVLogFlush(YES);
             PLog(@"[switch] 总开关关闭，已移除全部素材");
@@ -176,10 +168,6 @@ static void KZTick(void) {
 
     BOOL active = KZRecordingActive();
     double now = CACurrentMediaTime();
-#if KZ_ENABLE_DI_VIDEO
-    DIVendorSetEnabled(KZPrefBool(kKZKeyEnabled, YES) && KZPrefBool(kKZKeyBGOn, YES));
-    DIVendorSync();
-#endif
 
     if (active) {
         gLastActiveAt = now;
@@ -240,9 +228,6 @@ static void KZReapply(void) {
         KZOnceReset();
         KZInvalidateDanceFrames();
         KZInvalidateEyeMaterial();
-#if KZ_ENABLE_DI_VIDEO
-        DIInvalidateMaterials();
-#endif
         if (!KZPrefBool(kKZKeyEnabled, YES)) {
             KZRemoveAllEyes();
             KZReleaseDanceFrames();
