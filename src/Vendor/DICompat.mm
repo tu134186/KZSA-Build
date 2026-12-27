@@ -101,8 +101,25 @@ void DIInvalidateMaterials(void) { gMatCache = nil; gMatCacheAt = 0; }
 
 #pragma mark - KZSA 入口
 
-// 照抄文件里的主入口（前置声明在它自己文件里）
-extern void updateSingleVideo(UIWindow *win);
+// 桥接函数（定义在 DIVideo.mm 末尾，由 KZSA 追加）
+extern void DIVendorAttachHost(UIView *host);
+extern void DIVendorUpdateWindow(UIWindow *win);
+
+// 漂流岛原本靠 hook -[SAUIElementView layoutSubviews] 触发；这里主动扫描同样的类
+static void DIScanHosts(UIWindow *w) {
+    if (!w) return;
+    NSMutableArray *stack = [NSMutableArray arrayWithObject:w];
+    NSInteger guard = 0;
+    while (stack.count && guard++ < 6000) {
+        UIView *v = [stack lastObject]; [stack removeLastObject];
+        NSString *cn = NSStringFromClass(v.class);
+        if ([cn containsString:@"SAUIElementView"] || [cn containsString:@"SBSystemApertureContainerView"]) {
+            if (v.window && !v.hidden && v.bounds.size.width > 20 && v.bounds.size.height > 15)
+                DIVendorAttachHost(v);
+        }
+        for (UIView *sub in v.subviews) [stack addObject:sub];
+    }
+}
 
 void DIVendorSync(void) {
     static double last = 0;
@@ -113,7 +130,8 @@ void DIVendorSync(void) {
     for (UIScene *sc in [UIApplication sharedApplication].connectedScenes) {
         if (![sc isKindOfClass:[UIWindowScene class]]) continue;
         for (UIWindow *w in ((UIWindowScene *)sc).windows) {
-            @try { updateSingleVideo(w); } @catch (id e) { }
+            @try { DIScanHosts(w); } @catch (id e) { }
+            @try { DIVendorUpdateWindow(w); } @catch (id e) { }
         }
     }
 }

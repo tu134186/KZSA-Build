@@ -1029,3 +1029,19 @@ static void updateSingleVideo(UIWindow *win) {
         animV = [[DIAnimView alloc] initWithFrame:CGRectZero];
         objc_setAssociatedObject(win, &kWinVideoSpec, animV, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         static BOOL logged;
+
+
+/* ============================================================================
+ * 以下为 KZSA 追加的「桥接」代码（不是漂流岛原文，放在最后，不改动上方任何一行）
+ * 作用：把漂流岛内部两个 static 函数暴露出来，供 KZSA 的定时器驱动。
+ *       漂流岛原本靠 hook SAUIElementView 的 layoutSubviews 触发，这里改为主动扫描。
+ * ========================================================================== */
+void DIVendorAttachHost(UIView *host) {
+    if (!host) return;
+    attach(host);
+}
+
+void DIVendorUpdateWindow(UIWindow *win) {
+    if (!win) return;
+    updateSingleVideo(win);
+}

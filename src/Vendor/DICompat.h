@@ -5,6 +5,8 @@
 #import <UIKit/UIKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
 
 // ============================================================================
 // 漂流岛 DriftIsland 视频背景子系统 —— 适配层（声明）
