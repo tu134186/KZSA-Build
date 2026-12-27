@@ -225,8 +225,9 @@ static void KZBGGeometryFor(UIView *host, UIView *view) {
     CGRect b = pl ? pl.bounds : host.bounds;
     if (b.size.width < 2 || b.size.height < 2) return;
 
-    // 外扩 2pt（照 DriftIsland：盖住取整缝隙）
-    CGRect f = CGRectInset(b, -2, -2);
+    // 2.8.4：严格等于宿主 bounds（原来外扩 2pt 是为了盖取整缝隙，
+    // 但那需要宿主裁剪才不露边，而裁宿主会把岛剪凹。取整缝隙用圆角对齐即可）
+    CGRect f = b;
 
     double sc = KZPrefNum(kKZKeyBGScale, 1.0);
     if (sc < 0.3) sc = 0.3;
@@ -334,9 +335,9 @@ static void KZBGAttach(UIView *host) {
     if (v.superview != host) {
         [v removeFromSuperview];
         [host insertSubview:v atIndex:0];   // 最底层：系统图标文字在上面
-        // 【照抄 DriftIsland】挂载时把宿主容器裁到自己的 bounds：
-        // 我们的层为了盖缝隙外扩了 2pt，宿主不裁就会在岛外露出一圈 → 看着像「叠了个假岛」
-        if (!host.clipsToBounds) host.clipsToBounds = YES;
+        // 【2.8.4 修复】绝对不能改宿主的 clipsToBounds：
+        // 系统岛容器里有超出 bounds 的层（黑色胶囊底就靠它画），一裁就变成上下凹口的怪形状。
+        // 我们的层现在严格等于宿主 bounds（见 KZBGGeometryFor），所以也不需要宿主来裁。
         gBgIdleFrames = 0;
     } else if (host.subviews.firstObject != v) {
         [host sendSubviewToBack:v];

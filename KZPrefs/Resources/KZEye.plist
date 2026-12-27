@@ -7,8 +7,6 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>素材</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -23,8 +21,6 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>显示</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -59,8 +55,6 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>大小与位置</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -129,8 +123,6 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>呼吸</string>
 		</dict>
 		<dict>
 			<key>cell</key>
