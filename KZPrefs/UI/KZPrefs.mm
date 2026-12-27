@@ -202,25 +202,10 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
 @end
 
 @implementation KZRootListController {
-    BOOL _kzGridBuilt;
     CGFloat _kzHeaderWidth;
-    BOOL _kzHeaderMode;
 }
 
-#pragma mark 布局模式
-
-- (BOOL)kzGridMode {
-    id v = KZPrefRaw(@"prefsGridMode");
-    return v ? [v boolValue] : NO;
-}
-
-- (void)kzToggleLayout:(id)sender {
-    KZPrefSet(@"prefsGridMode", [self kzGridMode] ? @NO : @YES);
-    _kzHeaderMode = [self kzGridMode];
-    [self kzRebuildHome];
-}
-
-#pragma mark 欢迎语
+#pragma mark - 顶部渐变卡（照 DriftIsland 3.2.90 diMakeGridBannerWidth: 第 5462~5580 行）
 
 - (NSString *)kzWelcomeText {
     NSString *t = KZPrefStr(@"homeWelcomeText");
@@ -241,27 +226,20 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
         NSString *txt = [a.textFields.firstObject.text ?: @"" stringByTrimmingCharactersInSet:
                          [NSCharacterSet whitespaceAndNewlineCharacterSet]];
         KZPrefSet(@"homeWelcomeText", txt);
-        [ws kzRebuildHome];
+        UIView *h = ws.table.tableHeaderView;
+        for (UIView *v in h.subviews) {
+            if ([v isKindOfClass:UIButton.class]) {
+                NSString *t = [((UIButton *)v) titleForState:UIControlStateNormal];
+                if ([t containsString:@"欢迎"] || [t containsString:@"好久"] ||
+                    [t isEqualToString:@"好久不见，欢迎回来"]) {
+                    [((UIButton *)v) setTitle:[ws kzWelcomeText] forState:UIControlStateNormal];
+                    break;
+                }
+            }
+        }
     }]];
     [self presentViewController:a animated:YES completion:nil];
 }
-
-#pragma mark 九宫格条目
-
-// kind: action = 调本页方法；scroll = 切回列表并滚到分组
-- (NSArray *)kzGridItems {
-    return @[
-        @{ @"title": @"灵动背景", @"icon": @"sparkles",   @"kind": @"scroll", @"value": @"岛背景",   @"color": [UIColor systemBlueColor] },
-        @{ @"title": @"左岛眼睛", @"icon": @"eye.fill",   @"kind": @"scroll", @"value": @"左岛眼睛", @"color": [UIColor systemPinkColor] },
-        @{ @"title": @"右岛跳舞", @"icon": @"figure.dance", @"kind": @"scroll", @"value": @"右岛跳舞", @"color": [UIColor systemOrangeColor] },
-        @{ @"title": @"素材目录", @"icon": @"folder.fill", @"kind": @"action", @"value": @"openMaterialDir", @"color": [UIColor systemTealColor] },
-        @{ @"title": @"诊断信息", @"icon": @"stethoscope", @"kind": @"action", @"value": @"openDiagInfo",   @"color": [UIColor systemGreenColor] },
-        @{ @"title": @"功能说明", @"icon": @"doc.text.fill", @"kind": @"action", @"value": @"showFeatureHelp", @"color": [UIColor systemIndigoColor] },
-        @{ @"title": @"恢复默认", @"icon": @"arrow.counterclockwise", @"kind": @"action", @"value": @"resetAll", @"color": [UIColor systemRedColor] },
-    ];
-}
-
-#pragma mark 顶部渐变卡片
 
 - (NSString *)kzKeyForTag:(NSInteger)tag {
     return tag == 9101 ? kKZKeyEnabled : kKZKeyDiagMode;
@@ -274,13 +252,13 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
     BOOL on = v ? [v boolValue] : dflt;
     btn.backgroundColor = on
         ? [UIColor colorWithRed:0.29 green:0.56 blue:0.99 alpha:1.0]
-        : [UIColor colorWithWhite:1.0 alpha:0.70];
+        : [UIColor colorWithWhite:1.0 alpha:0.72];
     UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:22
                                                                                       weight:UIImageSymbolWeightSemibold];
-    UIImage *img = [[UIImage systemImageNamed:(btn.tag == 9101 ? @"power" : @"stethoscope")]
+    UIImage *img = [[UIImage systemImageNamed:(btn.tag == 9101 ? @"power" : @"waveform.path.ecg")]
                     imageByApplyingSymbolConfiguration:cfg];
     [btn setImage:img forState:UIControlStateNormal];
-    btn.tintColor = on ? [UIColor whiteColor] : [UIColor colorWithWhite:0.35 alpha:1.0];
+    btn.tintColor = on ? [UIColor whiteColor] : [UIColor colorWithWhite:0.32 alpha:1.0];
     btn.layer.shadowColor = [UIColor colorWithRed:0.29 green:0.56 blue:0.99 alpha:0.55].CGColor;
     btn.layer.shadowOffset = CGSizeZero;
     btn.layer.shadowRadius = on ? 10 : 0;
@@ -332,13 +310,6 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
                              tf.size.width, tf.size.height);
     [card addSubview:title];
 
-    UIButton *titleBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    titleBtn.frame = CGRectMake(textX, 20, textW, titleH);
-    [titleBtn addTarget:self action:@selector(kzToggleLayout:) forControlEvents:UIControlEventTouchUpInside];
-    titleBtn.accessibilityLabel = @"KZSA";
-    titleBtn.accessibilityHint = @"点击切换布局";
-    [card addSubview:titleBtn];
-
     UIButton *welcome = [UIButton buttonWithType:UIButtonTypeCustom];
     welcome.frame = CGRectMake(textX, 78, textW, 24);
     [welcome setTitle:[self kzWelcomeText] forState:UIControlStateNormal];
@@ -350,8 +321,8 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
     [card addSubview:welcome];
 
     NSArray *ctls = @[
-        @{ @"title": @"总开关", @"icon": @"power",       @"tag": @9101 },
-        @{ @"title": @"诊断",   @"icon": @"stethoscope", @"tag": @9102 },
+        @{ @"title": @"总开关", @"tag": @9101 },
+        @{ @"title": @"诊断",   @"tag": @9102 },
     ];
     CGFloat ctlTop = (H - (16 + 6 + btnW)) / 2.0;
     for (NSUInteger i = 0; i < ctls.count; i++) {
@@ -370,7 +341,7 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
         btn.layer.cornerRadius = btnW / 2.0;
         btn.layer.cornerCurve = kCACornerCurveContinuous;
         btn.layer.borderWidth = 1.0;
-        btn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.80].CGColor;
+        btn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.85].CGColor;
         btn.tag = [c[@"tag"] integerValue];
         btn.accessibilityLabel = c[@"title"];
         [btn addTarget:self action:@selector(kzBannerToggleTap:) forControlEvents:UIControlEventTouchUpInside];
@@ -380,173 +351,64 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
     return card;
 }
 
-#pragma mark 九宫格
+#pragma mark - 表头
 
-- (CGFloat)kzCellWidth {
-    CGFloat w = self.table.bounds.size.width - 32;
-    if (w < 240) w = self.table.bounds.size.width - 32;
-    return floor((w - 24) / 3.0);
-}
-
-// ===== 以下「九宫格」布局照抄 DriftIsland 3.2.90 =====
-// 来源：abgg332/driftisland-pub  prefs/Controllers.m diRebuildGrid（第 5596~5653 行，作者 独白）
-- (UIView *)kzMakeGridHeaderWidth:(CGFloat)W {
-    CGFloat margin = 16.0, gap = 12.0, ch = 112.0;
-    NSInteger cols = 3;
-    CGFloat cw = floor((W - margin * 2 - gap * (cols - 1)) / cols);
-
-    CGFloat wrapH = 152.0 + ((7 + cols - 1) / cols) * (ch + gap) + 20;
-    UIView *sv = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, wrapH)];
-
-    UIView *banner = [self kzMakeBannerWidth:W];
-    [sv addSubview:banner];
-
-    NSArray *items = [self kzGridItems];
-    CGFloat top = 152.0;
-    for (NSUInteger i = 0; i < items.count; i++) {
-        NSDictionary *it = items[i];
-        NSInteger r = (NSInteger)(i / cols), c = (NSInteger)(i % cols);
-        UIButton *card = [UIButton buttonWithType:UIButtonTypeCustom];
-        card.frame = CGRectMake(margin + c * (cw + gap), top + r * (ch + gap), cw, ch);
-        card.tag = (NSInteger)i;
-        card.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
-        card.layer.cornerRadius = 16;
-        card.layer.cornerCurve = kCACornerCurveContinuous;
-        card.clipsToBounds = YES;
-        [card addTarget:self action:@selector(kzGridCardTap:) forControlEvents:UIControlEventTouchUpInside];
-        card.accessibilityLabel = it[@"title"];
-
-        UIColor *color = it[@"color"];
-        CGFloat side = 42;
-        UIView *icoBg = [[UIView alloc] initWithFrame:CGRectMake((cw - side) / 2, 15, side, side)];
-        icoBg.backgroundColor = [color colorWithAlphaComponent:0.16];
-        icoBg.layer.cornerRadius = 12;
-        icoBg.layer.cornerCurve = kCACornerCurveContinuous;
-        icoBg.userInteractionEnabled = NO;
-        UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake((side - 22) / 2, (side - 22) / 2, 22, 22)];
-        UIImage *img = [UIImage systemImageNamed:it[@"icon"]];
-        if (!img) img = [UIImage systemImageNamed:@"square.grid.2x2.fill"];
-        iv.image = img;
-        iv.contentMode = UIViewContentModeScaleAspectFit;
-        iv.tintColor = color;
-        [icoBg addSubview:iv];
-        [card addSubview:icoBg];
-
-        UILabel *lb = [[UILabel alloc] initWithFrame:CGRectMake(4, 15 + side + 9, cw - 8, 19)];
-        lb.text = it[@"title"];
-        lb.textAlignment = NSTextAlignmentCenter;
-        lb.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
-        lb.textColor = [UIColor labelColor];
-        lb.userInteractionEnabled = NO;
-        [card addSubview:lb];
-        [sv addSubview:card];
-    }
-    return sv;
-}
-
-- (void)kzGridCardTap:(UIButton *)card {
-    NSArray *items = [self kzGridItems];
-    if (card.tag < 0 || card.tag >= (NSInteger)items.count) return;
-    NSDictionary *it = items[(NSUInteger)card.tag];
-    NSString *val = it[@"value"];
-    if ([it[@"kind"] isEqualToString:@"action"]) {
-        SEL sel = NSSelectorFromString(val);
-        if ([self respondsToSelector:sel]) {
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
-            [self performSelector:sel];
-#pragma clang diagnostic pop
-        }
-    } else {
-        KZPrefSet(@"prefsGridMode", @NO);
-        _kzHeaderMode = NO;
-        [self kzRebuildHome];
-        NSString *grp = val;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{ [self kzScrollToGroupNamed:grp]; });
-    }
-}
-
-- (void)kzScrollToGroupNamed:(NSString *)name {
-    if (!name.length) return;
-    NSArray *specs = self.specifiers;
-    for (NSUInteger i = 0; i < specs.count; i++) {
-        PSSpecifier *s = specs[i];
-        NSString *label = [s propertyForKey:@"label"];
-        if (!label) label = s.name;
-        if (![label isKindOfClass:NSString.class]) continue;
-        if ([label isEqualToString:name]) {
-            NSIndexPath *ip = [NSIndexPath indexPathForRow:(NSInteger)i inSection:0];
-            @try { [self.table scrollToRowAtIndexPath:ip atScrollPosition:UITableViewScrollPositionTop animated:YES]; }
-            @catch (...) { }
-            return;
-        }
-    }
-}
-
-#pragma mark 重建
-
-- (UIView *)kzMakeHomeHeaderWidth:(CGFloat)W {
-    if ([self kzGridMode]) return [self kzMakeGridHeaderWidth:W];
-    UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, 150)];
-    UIView *banner = [self kzMakeBannerWidth:(W - 32)];
-    banner.frame = CGRectMake(16, 8, W - 32, 138);
-    [wrap addSubview:banner];
-    return wrap;
-}
-
-// 2.8.1：不再用 reloadSpecifiers 重建（在导航转场里会打断 Preferences 的表格更新 → SIGABRT）。
-// 改成：只重设 tableHeaderView，行数据保持不动；九宫格模式用 numberOfRows 返回 0 把列表隐藏。
 - (void)kzRefreshHeader {
     CGFloat w = self.table.bounds.size.width;
     if (w < 1) w = [UIScreen mainScreen].bounds.size.width;
-    [self.table setTableHeaderView:[self kzMakeHomeHeaderWidth:w]];
-}
-
-- (void)kzRebuildHome {
-    [self.table reloadData];
-    [self kzRefreshHeader];
+    UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, 152)];
+    UIView *banner = [self kzMakeBannerWidth:(w - 32)];
+    banner.frame = CGRectMake(16, 10, w - 32, 138);
+    [wrap addSubview:banner];
+    [self.table setTableHeaderView:wrap];
 }
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGFloat w = self.table.bounds.size.width;
     if (w < 1) return;
-    if (fabs(w - _kzHeaderWidth) > 0.5 || _kzHeaderMode != [self kzGridMode]) {
+    if (fabs(w - _kzHeaderWidth) > 0.5) {
         _kzHeaderWidth = w;
-        _kzHeaderMode = [self kzGridMode];
         [self kzRefreshHeader];
     }
 }
 
-// 九宫格模式：列表行全部隐藏（不重建 specifier，最安全）
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)section {
-    if ([self kzGridMode]) return 0;
-    return [super tableView:tv numberOfRowsInSection:section];
-}
+#pragma mark - specifiers
 
-- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {
-    [super viewWillTransitionToSize:size withTransitionCoordinator:c];
-    [c animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> ctx) {
-        [self.table setTableHeaderView:[self kzMakeHomeHeaderWidth:size.width]];
-    }];
+- (void)kzResolveCells {
+    for (PSSpecifier *s in _specifiers) {
+        id cc = [s propertyForKey:@"cellClass"];
+        if ([cc isKindOfClass:NSString.class]) {
+            Class cls = NSClassFromString(cc);
+            if (cls) {
+                [s setProperty:cls forKey:@"cellClass"];
+                if ([s respondsToSelector:@selector(setCellClass:)]) [s setCellClass:cls];
+            }
+        }
+        if ([s propertyForKey:@"action"]) [s setTarget:self];
+        Class stepper = NSClassFromString(@"KZStepperCell");
+        if ([s propertyForKey:@"step"] && stepper) {
+            [s setProperty:stepper forKey:@"cellClass"];
+            if ([s respondsToSelector:@selector(setCellClass:)]) [s setCellClass:stepper];
+        }
+    }
 }
 
 - (id)specifiers {
     if (_specifiers == nil) {
         KZEyeMigrateLegacy();
         _specifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
-        Class stepper = NSClassFromString(@"KZStepperCell");
-        for (PSSpecifier *s in _specifiers) {
-            if ([s propertyForKey:@"action"]) [s setTarget:self];
-            if ([s propertyForKey:@"step"] && stepper) {
-                [s setProperty:stepper forKey:@"cellClass"];
-                if ([s respondsToSelector:@selector(setCellClass:)]) [s setCellClass:stepper];
-            }
-        }
+        [self kzResolveCells];
     }
     return _specifiers;
 }
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"KZSA";
+}
+
+#pragma mark - 偏好读写
 
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
@@ -562,15 +424,7 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
     return v;
 }
 
-// 「恢复默认」显示红色
-- (void)tableView:(UITableView *)tv willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)ip {
-    NSString *act = nil;
-    @try {
-        id sp = [cell valueForKey:@"specifier"];
-        if ([sp respondsToSelector:@selector(propertyForKey:)]) act = [sp propertyForKey:@"action"];
-    } @catch (...) {}
-    if ([act isKindOfClass:[NSString class]] && [act isEqualToString:@"resetAll"]) KZPaintRed(cell);
-}
+#pragma mark - 工具动作
 
 - (void)kzShowDirHelp:(NSString *)path {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:@"素材目录"
@@ -583,7 +437,6 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
     [self presentViewController:a animated:YES completion:nil];
 }
 
-// 打开素材目录：跳去 Filza（filza://view<路径>）；没装 Filza 就弹路径 + 复制
 - (void)openMaterialDir {
     NSString *path = @"/var/mobile/DynamicIsland";
     NSFileManager *fm = [NSFileManager defaultManager];
@@ -614,37 +467,26 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
 - (void)showFeatureHelp {
     NSString *msg = @"【开关】\n"
                     @"启用插件：总开关\n"
-                    @"隐藏红点：藏掉系统原红点，只留插件素材\n"
-                    @"呼吸闪烁：素材一明一暗\n"
-                    @"录屏加长：录屏时岛拉长到 193pt\n"
-                    @"右岛跳舞：岛右边播放跳舞素材\n"
-                    @"反向旋转：写轮眼逆转\n"
+                    @"左岛眼睛：素材 / 速度 / 大小 / 位置 / 呼吸 / 反向旋转\n"
+                    @"右岛跳舞：素材 / 大小 / 速度 / 位置（独立不共用）\n"
+                    @"岛背景：GIF、MP4 循环播放，大小与位置可调\n"
                     @"\n"
-                    @"【素材】\n"
-                    @"左岛素材：左岛 + 分离小岛共用；点一下切换，长按删除；支持图片 / zip / 多选图片\n"
-                    @"右岛素材：右侧跳舞动画；点一下切换，长按删除；支持 zip / 多选图片\n"
-                    @"素材目录：用 Filza 打开 /var/mobile/DynamicIsland\n"
-                    @"左岛眼睛：动画速度 / 素材大小 / 水平位置 / 垂直位置 / 呼吸快慢 / 闪到多暗\n"
-                    @"右岛跳舞：跳舞大小 / 跳舞速度 / 水平位置 / 垂直位置（独立不共用）\n"
-                    @"\n"
-                    @"【素材格式（一眼看懂）】\n"
+                    @"【素材目录】/var/mobile/DynamicIsland\n"
                     @"● 写轮眼：PNG 单张 · 透明底 · 建议 256×256\n"
-                    @"   文件名 = 素材名：单勾玉.png\n"
-                    @"   目录：/var/mobile/DynamicIsland/eye_sets/\n"
+                    @"   eye_sets/单勾玉.png\n"
                     @"● 跳舞素材：PNG 连续帧 replay1.png、replay2.png …\n"
-                    @"   最多 200 帧，建议 20～40 帧（10fps 播 = 2～4 秒循环）\n"
-                    @"   文件夹名 = 素材名：dance_sets/小蛇/replay1.png\n"
-                    @"   目录：/var/mobile/DynamicIsland/dance_sets/\n"
-                    @"● 内置小狗：/var/mobile/DynamicIsland/dance/replay1.png ~ replay20.png\n"
-                    @"● 导入：点最下面「导入素材」选图片 / zip（名字 = 文件名 / zip 名），也可以自己用 Filza 放进上面目录\n"
-                    @"● 坏 zip 会直接提示原因：不是 zip / 有密码 / 格式不支持 / 校验不通过 / 文件太大或太多\n"
+                    @"   最多 200 帧，建议 20～40 帧\n"
+                    @"   dance_sets/小蛇/replay1.png\n"
+                    @"● 岛背景：GIF / MP4 / MOV\n"
+                    @"   bg/你的素材.gif\n"
+                    @"● 也可以点各页「导入素材」从相册或文件选\n"
                     @"\n"
                     @"【诊断】\n"
-                    @"诊断模式：默认关；打开后逐帧记录 左眼(e 行) / 右岛(f 行) / 容器(v 行) 日志\n"
-                    @"诊断信息：显示摘要（版本 / 机型 / 屏宽 / 当前左右岛素材 / 异常计数 / 上次录屏）+ 最近日志（最多 20000 字），可复制 / 清空\n"
+                    @"诊断模式：默认关；打开后逐帧记录日志\n"
+                    @"诊断信息：查看摘要与最近日志，可复制 / 清空\n"
                     @"\n"
                     @"【恢复默认】只重置设置，不删素材";
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"插件功能详细说明"
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"功能说明"
                                                                message:msg
                                                         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"明白了" style:UIAlertActionStyleDefault handler:nil]];
@@ -652,7 +494,6 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
 }
 
 - (void)resetAll {
-    // 只重置设置，不删导入的素材（左岛素材 / 跳舞素材都留着，只是切回默认）
     KZPrefClear(kKZKeyEyePreset);
     KZPrefClear(kKZKeyScale);
     KZPrefClear(kKZKeyOffX);
@@ -681,6 +522,7 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];
+    [self kzRefreshHeader];
 }
 
 @end

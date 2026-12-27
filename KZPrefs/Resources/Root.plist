@@ -11,389 +11,199 @@
 		<dict>
 			<key>cell</key>
 			<string>PSSwitchCell</string>
+			<key>cellClass</key>
+			<string>KZIconSwitchCell</string>
 			<key>default</key>
 			<true/>
+			<key>height</key>
+			<integer>58</integer>
 			<key>key</key>
 			<string>enabled</string>
+			<key>kzColor</key>
+			<string>#0A84FF</string>
+			<key>kzIcon</key>
+			<string>power</string>
+			<key>kzSubtitle</key>
+			<string>关闭后所有素材与特效都不生效</string>
 			<key>label</key>
 			<string>启用插件</string>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>key</key>
-			<string>hideDot</string>
-			<key>label</key>
-			<string>隐藏红点</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>key</key>
-			<string>breathe</string>
-			<key>label</key>
-			<string>呼吸闪烁</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>key</key>
-			<string>stretchOn</string>
-			<key>label</key>
-			<string>录屏加长</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>key</key>
-			<string>danceOn</string>
-			<key>label</key>
-			<string>右岛跳舞</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>key</key>
-			<string>reverseSpin</string>
-			<key>label</key>
-			<string>反向旋转</string>
-		</dict>
-		<dict>
-			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>岛外观</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSLinkCell</string>
+			<key>cellClass</key>
+			<string>KZIconLinkCell</string>
 			<key>detail</key>
-			<string>KZPresetListController</string>
-			<key>key</key>
-			<string>eyePreset</string>
-			<key>label</key>
-			<string>左岛素材</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSLinkCell</string>
-			<key>detail</key>
-			<string>KZDanceListController</string>
-			<key>key</key>
-			<string>danceSet</string>
-			<key>label</key>
-			<string>右岛素材</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>openMaterialDir</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>素材目录</string>
-		</dict>
-		<dict>
-			<key>action</key>
-			<string>showFeatureHelp</string>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>label</key>
-			<string>功能说明</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
+			<string>KZSubPageController</string>
+			<key>height</key>
+			<integer>58</integer>
+			<key>kzColor</key>
+			<string>#FF2D55</string>
+			<key>kzIcon</key>
+			<string>eye.fill</string>
+			<key>kzPlist</key>
+			<string>KZEye</string>
+			<key>kzSubtitle</key>
+			<string>素材 · 速度 · 大小 · 位置 · 呼吸</string>
 			<key>label</key>
 			<string>左岛眼睛</string>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>1.5</real>
-			<key>key</key>
-			<string>duration</string>
-			<key>label</key>
-			<string>动画速度</string>
-			<key>max</key>
-			<real>5.0</real>
-			<key>min</key>
-			<real>0.2</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>1.0</real>
-			<key>key</key>
-			<string>scale</string>
-			<key>label</key>
-			<string>素材大小</string>
-			<key>max</key>
-			<real>3.0</real>
-			<key>min</key>
-			<real>0.3</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>offX</string>
-			<key>label</key>
-			<string>水平位置</string>
-			<key>max</key>
-			<real>24.0</real>
-			<key>min</key>
-			<real>-24.0</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>offY</string>
-			<key>label</key>
-			<string>垂直位置</string>
-			<key>max</key>
-			<real>12.0</real>
-			<key>min</key>
-			<real>-12.0</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.5</real>
-			<key>key</key>
-			<string>breatheDur</string>
-			<key>label</key>
-			<string>呼吸快慢</string>
-			<key>max</key>
-			<real>1.5</real>
-			<key>min</key>
-			<real>0.2</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.3</real>
-			<key>key</key>
-			<string>breatheMin</string>
-			<key>label</key>
-			<string>闪到多暗</string>
-			<key>max</key>
-			<real>1.0</real>
-			<key>min</key>
-			<real>0.1</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
+			<string>PSLinkCell</string>
+			<key>cellClass</key>
+			<string>KZIconLinkCell</string>
+			<key>detail</key>
+			<string>KZSubPageController</string>
+			<key>height</key>
+			<integer>58</integer>
+			<key>kzColor</key>
+			<string>#FF9500</string>
+			<key>kzIcon</key>
+			<string>figure.dance</string>
+			<key>kzPlist</key>
+			<string>KZDance</string>
+			<key>kzSubtitle</key>
+			<string>素材 · 大小 · 速度 · 位置</string>
 			<key>label</key>
 			<string>右岛跳舞</string>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>1.0</real>
-			<key>key</key>
-			<string>danceScale</string>
-			<key>label</key>
-			<string>跳舞大小</string>
-			<key>max</key>
-			<real>3.0</real>
-			<key>min</key>
-			<real>0.3</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.1</real>
-			<key>key</key>
-			<string>danceSpeed</string>
-			<key>label</key>
-			<string>跳舞速度</string>
-			<key>max</key>
-			<real>0.5</real>
-			<key>min</key>
-			<real>0.02</real>
-			<key>step</key>
-			<real>0.01</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>danceOffX</string>
-			<key>label</key>
-			<string>水平位置</string>
-			<key>max</key>
-			<real>24.0</real>
-			<key>min</key>
-			<real>-24.0</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>danceOffY</string>
-			<key>label</key>
-			<string>垂直位置</string>
-			<key>max</key>
-			<real>12.0</real>
-			<key>min</key>
-			<real>-12.0</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>岛背景（GIF / 视频）</string>
-			<key>footerText</key>
-			<string>录屏时灵动岛中间那块黑的地方变成你的素材（GIF 或 MP4）。素材贴在岛最底层，系统图标文字照常显示在上面；只在录屏岛拉长后（正常胶囊大小）生效。</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>key</key>
-			<string>bgOn</string>
 			<key>label</key>
 			<string>岛背景</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSLinkCell</string>
+			<key>cellClass</key>
+			<string>KZIconLinkCell</string>
 			<key>detail</key>
-			<string>KZBGListController</string>
-			<key>key</key>
-			<string>bgSet</string>
+			<string>KZSubPageController</string>
+			<key>height</key>
+			<integer>58</integer>
+			<key>kzColor</key>
+			<string>#00C7A3</string>
+			<key>kzIcon</key>
+			<string>play.rectangle.fill</string>
+			<key>kzPlist</key>
+			<string>KZBG</string>
+			<key>kzSubtitle</key>
+			<string>GIF / 视频 · 大小 · 位置</string>
 			<key>label</key>
-			<string>背景素材</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>1.0</real>
-			<key>key</key>
-			<string>bgScale</string>
-			<key>label</key>
-			<string>素材大小</string>
-			<key>max</key>
-			<real>3.0</real>
-			<key>min</key>
-			<real>0.3</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>bgOffX</string>
-			<key>label</key>
-			<string>水平位置</string>
-			<key>max</key>
-			<real>24.0</real>
-			<key>min</key>
-			<real>-24.0</real>
-			<key>step</key>
-			<real>0.1</real>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSStaticTextCell</string>
-			<key>default</key>
-			<real>0.0</real>
-			<key>key</key>
-			<string>bgOffY</string>
-			<key>label</key>
-			<string>垂直位置</string>
-			<key>max</key>
-			<real>12.0</real>
-			<key>min</key>
-			<real>-12.0</real>
-			<key>step</key>
-			<real>0.1</real>
+			<string>岛背景</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>诊断</string>
+			<string>工具</string>
 		</dict>
 		<dict>
+			<key>action</key>
+			<string>openMaterialDir</string>
 			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>key</key>
-			<string>diagMode</string>
+			<string>PSButtonCell</string>
+			<key>cellClass</key>
+			<string>KZIconLinkCell</string>
+			<key>height</key>
+			<integer>58</integer>
+			<key>kzColor</key>
+			<string>#00C7A3</string>
+			<key>kzIcon</key>
+			<string>folder.fill</string>
+			<key>kzSubtitle</key>
+			<string>/var/mobile/DynamicIsland</string>
 			<key>label</key>
-			<string>诊断模式</string>
+			<string>素材目录</string>
 		</dict>
 		<dict>
 			<key>action</key>
 			<string>openDiagInfo</string>
 			<key>cell</key>
 			<string>PSButtonCell</string>
+			<key>cellClass</key>
+			<string>KZIconLinkCell</string>
+			<key>height</key>
+			<integer>58</integer>
+			<key>kzColor</key>
+			<string>#5856D6</string>
+			<key>kzIcon</key>
+			<string>waveform.path.ecg</string>
+			<key>kzSubtitle</key>
+			<string>查看运行日志与状态</string>
 			<key>label</key>
 			<string>诊断信息</string>
 		</dict>
 		<dict>
+			<key>action</key>
+			<string>showFeatureHelp</string>
 			<key>cell</key>
-			<string>PSGroupCell</string>
+			<string>PSButtonCell</string>
+			<key>cellClass</key>
+			<string>KZIconLinkCell</string>
+			<key>height</key>
+			<integer>58</integer>
+			<key>kzColor</key>
+			<string>#FF9500</string>
+			<key>kzIcon</key>
+			<string>doc.text.fill</string>
+			<key>kzSubtitle</key>
+			<string>素材格式与用法</string>
+			<key>label</key>
+			<string>功能说明</string>
 		</dict>
 		<dict>
 			<key>action</key>
 			<string>resetAll</string>
 			<key>cell</key>
 			<string>PSButtonCell</string>
+			<key>cellClass</key>
+			<string>KZIconLinkCell</string>
+			<key>height</key>
+			<integer>58</integer>
+			<key>kzColor</key>
+			<string>#FF3B30</string>
+			<key>kzIcon</key>
+			<string>arrow.counterclockwise</string>
+			<key>kzSubtitle</key>
+			<string>只重置设置，不删素材</string>
 			<key>label</key>
 			<string>恢复默认</string>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>cellClass</key>
+			<string>KZIconSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>height</key>
+			<integer>52</integer>
+			<key>key</key>
+			<string>diagMode</string>
+			<key>kzColor</key>
+			<string>#34C759</string>
+			<key>kzIcon</key>
+			<string>stethoscope</string>
+			<key>kzSubtitle</key>
+			<string>记录逐帧日志，排查用</string>
+			<key>label</key>
+			<string>诊断模式</string>
+		</dict>
 	</array>
 	<key>title</key>
-	<string>写轮眼灵动岛</string>
+	<string>KZSA</string>
 </dict>
 </plist>
