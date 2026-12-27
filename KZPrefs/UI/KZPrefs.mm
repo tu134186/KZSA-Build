@@ -145,85 +145,57 @@ static void KZPaintRed(UIView *v) {
 #pragma mark - 主页排版（照 DriftIsland v3.2.90：渐变卡片 + 九宫格）
 // 借鉴：漂流岛 DriftIsland，作者 独白，github.com/abgg332/driftisland-pub
 
+// ===== 以下 KZTitleView 直接照抄 DriftIsland 3.2.90 的 DI3DTitleView =====
+// 来源：abgg332/driftisland-pub  prefs/Controllers.m 第 894~941 行（作者 独白）
 @interface KZTitleView : UIView
+- (instancetype)initWithText:(NSString *)text fontSize:(CGFloat)size maxWidth:(CGFloat)maxW;
 @end
+
 @implementation KZTitleView
-- (instancetype)initWithText:(NSString *)text fontSize:(CGFloat)size maxWidth:(CGFloat)w {
-    if ((self = [super initWithFrame:CGRectZero])) {
-        UIFont *f = nil;
-        for (NSString *name in @[ @"SnellRoundhand-Bold", @"SnellRoundhand-Black",
-                                  @"Zapfino", @"Noteworthy-Bold" ]) {
-            UIFont *cand = [UIFont fontWithName:name size:size];
-            if (cand) { f = cand; break; }
-        }
-        if (!f) f = [UIFont systemFontOfSize:size weight:UIFontWeightHeavy];
-        UILabel *lab = [[UILabel alloc] init];
-        lab.font = f;
-        lab.text = text;
-        lab.textAlignment = NSTextAlignmentCenter;
-        lab.adjustsFontSizeToFitWidth = YES;
-        lab.minimumScaleFactor = 0.5;
-        lab.textColor = [UIColor colorWithWhite:0.13 alpha:1.0];
-        lab.layer.shadowColor = [UIColor colorWithWhite:1.0 alpha:0.65].CGColor;
-        lab.layer.shadowOffset = CGSizeMake(0, 1.5);
-        lab.layer.shadowRadius = 1.0;
-        lab.layer.shadowOpacity = 1.0;
-        CGRect r = [text boundingRectWithSize:CGSizeMake(w, 999)
-                                      options:NSStringDrawingUsesFontLeading
-                                   attributes:@{ NSFontAttributeName : f } context:nil];
-        CGFloat tw = MIN(w, ceil(r.size.width) + 8);
-        CGFloat th = ceil(f.lineHeight) + 4;
-        self.frame = CGRectMake(0, 0, tw, th);
-        lab.frame = self.bounds;
-        [self addSubview:lab];
+
+static UIFont *KZ3DTitleFont(CGFloat size) {
+    /* 与参考图同类的连笔花体 —— 系统内置 Snell Roundhand(粗), 依次回退 */
+    NSArray<NSString *> *names = @[@"SnellRoundhand-Bold", @"SnellRoundhand", @"SavoyeLETPlain", @"Zapfino"];
+    for (NSString *n in names) {
+        UIFont *f = [UIFont fontWithName:n size:size];
+        if (f) return f;
     }
+    return [UIFont italicSystemFontOfSize:size];
+}
+
+- (instancetype)initWithText:(NSString *)text fontSize:(CGFloat)size maxWidth:(CGFloat)maxW {
+    if (!(self = [super initWithFrame:CGRectZero])) return nil;
+    self.backgroundColor = [UIColor clearColor];
+    self.userInteractionEnabled = NO;
+    self.clipsToBounds = NO;
+
+    UIFont *font = KZ3DTitleFont(size);
+    NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new];
+    ps.alignment = NSTextAlignmentCenter;
+    NSDictionary *attrs = @{NSFontAttributeName: font, NSParagraphStyleAttributeName: ps};
+    CGSize sz = [text sizeWithAttributes:attrs];
+    while (ceil(sz.width) + 30.0 > maxW && size > 13.0) {
+        size -= 1.0;
+        font = KZ3DTitleFont(size);
+        attrs = @{NSFontAttributeName: font, NSParagraphStyleAttributeName: ps};
+        sz = [text sizeWithAttributes:attrs];
+    }
+    CGFloat w = MIN(maxW, ceil(sz.width) + 30.0);
+    CGFloat h = ceil(sz.height) + 16.0;
+    self.frame = CGRectMake(0, 0, w, h);
+
+    UILabel *lab = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+    lab.text = text;
+    lab.font = font;
+    lab.textAlignment = NSTextAlignmentCenter;
+    lab.backgroundColor = [UIColor clearColor];
+    lab.userInteractionEnabled = NO;
+    lab.textColor = [UIColor colorWithRed:0.07 green:0.07 blue:0.08 alpha:1.0];   /* 近纯黑 */
+    lab.layer.allowsEdgeAntialiasing = YES;
+    [self addSubview:lab];
     return self;
 }
-@end
 
-@interface KZGridCard : UIControl
-@property (nonatomic, strong) UIView *iconWrap;
-@property (nonatomic, strong) UIImageView *iconView;
-@property (nonatomic, strong) UILabel *titleLabel;
-@end
-@implementation KZGridCard
-- (instancetype)initWithFrame:(CGRect)frame {
-    if ((self = [super initWithFrame:frame])) {
-        self.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
-        self.layer.cornerRadius = 16;
-        self.layer.cornerCurve = kCACornerCurveContinuous;
-        self.layer.borderWidth = 0.5;
-        self.layer.borderColor = [UIColor separatorColor].CGColor;
-
-        CGFloat s = frame.size.width, iconS = 44;
-        _iconWrap = [[UIView alloc] initWithFrame:CGRectMake((s - iconS) / 2.0, 14, iconS, iconS)];
-        _iconWrap.layer.cornerRadius = iconS / 2.0;
-        _iconWrap.layer.cornerCurve = kCACornerCurveContinuous;
-        _iconWrap.userInteractionEnabled = NO;
-        [self addSubview:_iconWrap];
-
-        _iconView = [[UIImageView alloc] initWithFrame:CGRectMake(10, 10, iconS - 20, iconS - 20)];
-        _iconView.contentMode = UIViewContentModeScaleAspectFit;
-        _iconView.tintColor = [UIColor whiteColor];
-        [_iconWrap addSubview:_iconView];
-
-        _titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(4, 14 + iconS + 8, s - 8, 34)];
-        _titleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
-        _titleLabel.textAlignment = NSTextAlignmentCenter;
-        _titleLabel.numberOfLines = 2;
-        _titleLabel.textColor = [UIColor labelColor];
-        _titleLabel.userInteractionEnabled = NO;
-        [self addSubview:_titleLabel];
-    }
-    return self;
-}
-- (void)setHighlighted:(BOOL)h {
-    [super setHighlighted:h];
-    [UIView animateWithDuration:0.12 animations:^{
-        self.alpha = h ? 0.6 : 1.0;
-        self.transform = h ? CGAffineTransformMakeScale(0.96, 0.96) : CGAffineTransformIdentity;
-    }];
-}
 @end
 
 @interface KZRootListController : PSListController
@@ -231,6 +203,8 @@ static void KZPaintRed(UIView *v) {
 
 @implementation KZRootListController {
     BOOL _kzGridBuilt;
+    CGFloat _kzHeaderWidth;
+    BOOL _kzHeaderMode;
 }
 
 #pragma mark 布局模式
@@ -242,6 +216,7 @@ static void KZPaintRed(UIView *v) {
 
 - (void)kzToggleLayout:(id)sender {
     KZPrefSet(@"prefsGridMode", [self kzGridMode] ? @NO : @YES);
+    _kzHeaderMode = [self kzGridMode];
     [self kzRebuildHome];
 }
 
@@ -408,53 +383,68 @@ static void KZPaintRed(UIView *v) {
 #pragma mark 九宫格
 
 - (CGFloat)kzCellWidth {
-    CGFloat w = self.tableView.bounds.size.width - 32;
-    if (w < 240) w = self.tableView.bounds.size.width - 32;
+    CGFloat w = self.table.bounds.size.width - 32;
+    if (w < 240) w = self.table.bounds.size.width - 32;
     return floor((w - 24) / 3.0);
 }
 
+// ===== 以下「九宫格」布局照抄 DriftIsland 3.2.90 =====
+// 来源：abgg332/driftisland-pub  prefs/Controllers.m diRebuildGrid（第 5596~5653 行，作者 独白）
 - (UIView *)kzMakeGridHeaderWidth:(CGFloat)W {
-    CGFloat inset = 16;
-    UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, 100)];
-    wrap.backgroundColor = [UIColor clearColor];
+    CGFloat margin = 16.0, gap = 12.0, ch = 112.0;
+    NSInteger cols = 3;
+    CGFloat cw = floor((W - margin * 2 - gap * (cols - 1)) / cols);
 
-    UIView *banner = [self kzMakeBannerWidth:(W - inset * 2)];
-    banner.frame = CGRectMake(inset, 8, W - inset * 2, 138);
-    [wrap addSubview:banner];
+    CGFloat wrapH = 152.0 + ((7 + cols - 1) / cols) * (ch + gap) + 20;
+    UIView *sv = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, wrapH)];
 
-    CGFloat cellW = [self kzCellWidth];
-    CGFloat cellH = ceil(cellW * 0.98);
+    UIView *banner = [self kzMakeBannerWidth:W];
+    [sv addSubview:banner];
+
     NSArray *items = [self kzGridItems];
-    CGFloat y = CGRectGetMaxY(banner.frame) + 18;
-
+    CGFloat top = 152.0;
     for (NSUInteger i = 0; i < items.count; i++) {
         NSDictionary *it = items[i];
-        NSUInteger col = i % 3, row = i / 3;
-        CGFloat x = inset + col * (cellW + 12);
-        CGFloat cy = y + row * (cellH + 12);
-
-        KZGridCard *card = [[KZGridCard alloc] initWithFrame:CGRectMake(x, cy, cellW, cellH)];
-        UIColor *c0 = it[@"color"];
-        card.iconWrap.backgroundColor = [c0 colorWithAlphaComponent:0.92];
-        card.iconWrap.layer.shadowColor = c0.CGColor;
-        card.iconWrap.layer.shadowOffset = CGSizeZero;
-        card.iconWrap.layer.shadowRadius = 8;
-        card.iconWrap.layer.shadowOpacity = 0.35;
-        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:20
-                                                                                          weight:UIImageSymbolWeightSemibold];
-        UIImage *icon = [UIImage systemImageNamed:it[@"icon"]] ?: [UIImage systemImageNamed:@"circle"];
-        card.iconView.image = [icon imageByApplyingSymbolConfiguration:cfg];
-        card.titleLabel.text = it[@"title"];
+        NSInteger r = (NSInteger)(i / cols), c = (NSInteger)(i % cols);
+        UIButton *card = [UIButton buttonWithType:UIButtonTypeCustom];
+        card.frame = CGRectMake(margin + c * (cw + gap), top + r * (ch + gap), cw, ch);
         card.tag = (NSInteger)i;
+        card.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
+        card.layer.cornerRadius = 16;
+        card.layer.cornerCurve = kCACornerCurveContinuous;
+        card.clipsToBounds = YES;
         [card addTarget:self action:@selector(kzGridCardTap:) forControlEvents:UIControlEventTouchUpInside];
-        [wrap addSubview:card];
+        card.accessibilityLabel = it[@"title"];
+
+        UIColor *color = it[@"color"];
+        CGFloat side = 42;
+        UIView *icoBg = [[UIView alloc] initWithFrame:CGRectMake((cw - side) / 2, 15, side, side)];
+        icoBg.backgroundColor = [color colorWithAlphaComponent:0.16];
+        icoBg.layer.cornerRadius = 12;
+        icoBg.layer.cornerCurve = kCACornerCurveContinuous;
+        icoBg.userInteractionEnabled = NO;
+        UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake((side - 22) / 2, (side - 22) / 2, 22, 22)];
+        UIImage *img = [UIImage systemImageNamed:it[@"icon"]];
+        if (!img) img = [UIImage systemImageNamed:@"square.grid.2x2.fill"];
+        iv.image = img;
+        iv.contentMode = UIViewContentModeScaleAspectFit;
+        iv.tintColor = color;
+        [icoBg addSubview:iv];
+        [card addSubview:icoBg];
+
+        UILabel *lb = [[UILabel alloc] initWithFrame:CGRectMake(4, 15 + side + 9, cw - 8, 19)];
+        lb.text = it[@"title"];
+        lb.textAlignment = NSTextAlignmentCenter;
+        lb.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+        lb.textColor = [UIColor labelColor];
+        lb.userInteractionEnabled = NO;
+        [card addSubview:lb];
+        [sv addSubview:card];
     }
-    NSUInteger rows = (items.count + 2) / 3;
-    wrap.frame = CGRectMake(0, 0, W, y + rows * (cellH + 12) - 12 + 18);
-    return wrap;
+    return sv;
 }
 
-- (void)kzGridCardTap:(KZGridCard *)card {
+- (void)kzGridCardTap:(UIButton *)card {
     NSArray *items = [self kzGridItems];
     if (card.tag < 0 || card.tag >= (NSInteger)items.count) return;
     NSDictionary *it = items[(NSUInteger)card.tag];
@@ -469,6 +459,7 @@ static void KZPaintRed(UIView *v) {
         }
     } else {
         KZPrefSet(@"prefsGridMode", @NO);
+        _kzHeaderMode = NO;
         [self kzRebuildHome];
         NSString *grp = val;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
@@ -486,7 +477,7 @@ static void KZPaintRed(UIView *v) {
         if (![label isKindOfClass:NSString.class]) continue;
         if ([label isEqualToString:name]) {
             NSIndexPath *ip = [NSIndexPath indexPathForRow:(NSInteger)i inSection:0];
-            @try { [self.tableView scrollToRowAtIndexPath:ip atScrollPosition:UITableViewScrollPositionTop animated:YES]; }
+            @try { [self.table scrollToRowAtIndexPath:ip atScrollPosition:UITableViewScrollPositionTop animated:YES]; }
             @catch (...) { }
             return;
         }
@@ -504,23 +495,40 @@ static void KZPaintRed(UIView *v) {
     return wrap;
 }
 
-- (void)kzRebuildHome {
-    _specifiers = nil;
-    [self reloadSpecifiers];
-    CGFloat w = self.tableView.bounds.size.width;
+// 2.8.1：不再用 reloadSpecifiers 重建（在导航转场里会打断 Preferences 的表格更新 → SIGABRT）。
+// 改成：只重设 tableHeaderView，行数据保持不动；九宫格模式用 numberOfRows 返回 0 把列表隐藏。
+- (void)kzRefreshHeader {
+    CGFloat w = self.table.bounds.size.width;
     if (w < 1) w = [UIScreen mainScreen].bounds.size.width;
-    [self.tableView setTableHeaderView:[self kzMakeHomeHeaderWidth:w]];
+    [self.table setTableHeaderView:[self kzMakeHomeHeaderWidth:w]];
 }
 
-- (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated];
-    [self kzRebuildHome];
+- (void)kzRebuildHome {
+    [self.table reloadData];
+    [self kzRefreshHeader];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGFloat w = self.table.bounds.size.width;
+    if (w < 1) return;
+    if (fabs(w - _kzHeaderWidth) > 0.5 || _kzHeaderMode != [self kzGridMode]) {
+        _kzHeaderWidth = w;
+        _kzHeaderMode = [self kzGridMode];
+        [self kzRefreshHeader];
+    }
+}
+
+// 九宫格模式：列表行全部隐藏（不重建 specifier，最安全）
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)section {
+    if ([self kzGridMode]) return 0;
+    return [super tableView:tv numberOfRowsInSection:section];
 }
 
 - (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {
     [super viewWillTransitionToSize:size withTransitionCoordinator:c];
     [c animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> ctx) {
-        [self.tableView setTableHeaderView:[self kzMakeHomeHeaderWidth:size.width]];
+        [self.table setTableHeaderView:[self kzMakeHomeHeaderWidth:size.width]];
     }];
 }
 
