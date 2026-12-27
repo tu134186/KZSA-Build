@@ -142,10 +142,387 @@ static void KZPaintRed(UIView *v) {
     for (UIView *s in v.subviews) KZPaintRed(s);
 }
 
+#pragma mark - 主页排版（照 DriftIsland v3.2.90：渐变卡片 + 九宫格）
+// 借鉴：漂流岛 DriftIsland，作者 独白，github.com/abgg332/driftisland-pub
+
+@interface KZTitleView : UIView
+@end
+@implementation KZTitleView
+- (instancetype)initWithText:(NSString *)text fontSize:(CGFloat)size maxWidth:(CGFloat)w {
+    if ((self = [super initWithFrame:CGRectZero])) {
+        UIFont *f = nil;
+        for (NSString *name in @[ @"SnellRoundhand-Bold", @"SnellRoundhand-Black",
+                                  @"Zapfino", @"Noteworthy-Bold" ]) {
+            UIFont *cand = [UIFont fontWithName:name size:size];
+            if (cand) { f = cand; break; }
+        }
+        if (!f) f = [UIFont systemFontOfSize:size weight:UIFontWeightHeavy];
+        UILabel *lab = [[UILabel alloc] init];
+        lab.font = f;
+        lab.text = text;
+        lab.textAlignment = NSTextAlignmentCenter;
+        lab.adjustsFontSizeToFitWidth = YES;
+        lab.minimumScaleFactor = 0.5;
+        lab.textColor = [UIColor colorWithWhite:0.13 alpha:1.0];
+        lab.layer.shadowColor = [UIColor colorWithWhite:1.0 alpha:0.65].CGColor;
+        lab.layer.shadowOffset = CGSizeMake(0, 1.5);
+        lab.layer.shadowRadius = 1.0;
+        lab.layer.shadowOpacity = 1.0;
+        CGRect r = [text boundingRectWithSize:CGSizeMake(w, 999)
+                                      options:NSStringDrawingUsesFontLeading
+                                   attributes:@{ NSFontAttributeName : f } context:nil];
+        CGFloat tw = MIN(w, ceil(r.size.width) + 8);
+        CGFloat th = ceil(f.lineHeight) + 4;
+        self.frame = CGRectMake(0, 0, tw, th);
+        lab.frame = self.bounds;
+        [self addSubview:lab];
+    }
+    return self;
+}
+@end
+
+@interface KZGridCard : UIControl
+@property (nonatomic, strong) UIView *iconWrap;
+@property (nonatomic, strong) UIImageView *iconView;
+@property (nonatomic, strong) UILabel *titleLabel;
+@end
+@implementation KZGridCard
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        self.backgroundColor = [UIColor secondarySystemGroupedBackgroundColor];
+        self.layer.cornerRadius = 16;
+        self.layer.cornerCurve = kCACornerCurveContinuous;
+        self.layer.borderWidth = 0.5;
+        self.layer.borderColor = [UIColor separatorColor].CGColor;
+
+        CGFloat s = frame.size.width, iconS = 44;
+        _iconWrap = [[UIView alloc] initWithFrame:CGRectMake((s - iconS) / 2.0, 14, iconS, iconS)];
+        _iconWrap.layer.cornerRadius = iconS / 2.0;
+        _iconWrap.layer.cornerCurve = kCACornerCurveContinuous;
+        _iconWrap.userInteractionEnabled = NO;
+        [self addSubview:_iconWrap];
+
+        _iconView = [[UIImageView alloc] initWithFrame:CGRectMake(10, 10, iconS - 20, iconS - 20)];
+        _iconView.contentMode = UIViewContentModeScaleAspectFit;
+        _iconView.tintColor = [UIColor whiteColor];
+        [_iconWrap addSubview:_iconView];
+
+        _titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(4, 14 + iconS + 8, s - 8, 34)];
+        _titleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
+        _titleLabel.textAlignment = NSTextAlignmentCenter;
+        _titleLabel.numberOfLines = 2;
+        _titleLabel.textColor = [UIColor labelColor];
+        _titleLabel.userInteractionEnabled = NO;
+        [self addSubview:_titleLabel];
+    }
+    return self;
+}
+- (void)setHighlighted:(BOOL)h {
+    [super setHighlighted:h];
+    [UIView animateWithDuration:0.12 animations:^{
+        self.alpha = h ? 0.6 : 1.0;
+        self.transform = h ? CGAffineTransformMakeScale(0.96, 0.96) : CGAffineTransformIdentity;
+    }];
+}
+@end
+
 @interface KZRootListController : PSListController
 @end
 
-@implementation KZRootListController
+@implementation KZRootListController {
+    BOOL _kzGridBuilt;
+}
+
+#pragma mark 布局模式
+
+- (BOOL)kzGridMode {
+    id v = KZPrefRaw(@"prefsGridMode");
+    return v ? [v boolValue] : NO;
+}
+
+- (void)kzToggleLayout:(id)sender {
+    KZPrefSet(@"prefsGridMode", [self kzGridMode] ? @NO : @YES);
+    [self kzRebuildHome];
+}
+
+#pragma mark 欢迎语
+
+- (NSString *)kzWelcomeText {
+    NSString *t = KZPrefStr(@"homeWelcomeText");
+    return (t && t.length) ? t : @"好久不见，欢迎回来";
+}
+
+- (void)kzEditWelcome:(id)sender {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"修改欢迎语"
+                                                              message:@"留空保存可恢复默认文字"
+                                                       preferredStyle:UIAlertControllerStyleAlert];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *tf) {
+        tf.text = [self kzWelcomeText];
+        tf.clearButtonMode = UITextFieldViewModeWhileEditing;
+    }];
+    [a addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    __weak typeof(self) ws = self;
+    [a addAction:[UIAlertAction actionWithTitle:@"保存" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+        NSString *txt = [a.textFields.firstObject.text ?: @"" stringByTrimmingCharactersInSet:
+                         [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        KZPrefSet(@"homeWelcomeText", txt);
+        [ws kzRebuildHome];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+#pragma mark 九宫格条目
+
+// kind: action = 调本页方法；scroll = 切回列表并滚到分组
+- (NSArray *)kzGridItems {
+    return @[
+        @{ @"title": @"灵动背景", @"icon": @"sparkles",   @"kind": @"scroll", @"value": @"岛背景",   @"color": [UIColor systemBlueColor] },
+        @{ @"title": @"左岛眼睛", @"icon": @"eye.fill",   @"kind": @"scroll", @"value": @"左岛眼睛", @"color": [UIColor systemPinkColor] },
+        @{ @"title": @"右岛跳舞", @"icon": @"figure.dance", @"kind": @"scroll", @"value": @"右岛跳舞", @"color": [UIColor systemOrangeColor] },
+        @{ @"title": @"素材目录", @"icon": @"folder.fill", @"kind": @"action", @"value": @"openMaterialDir", @"color": [UIColor systemTealColor] },
+        @{ @"title": @"诊断信息", @"icon": @"stethoscope", @"kind": @"action", @"value": @"openDiagInfo",   @"color": [UIColor systemGreenColor] },
+        @{ @"title": @"功能说明", @"icon": @"doc.text.fill", @"kind": @"action", @"value": @"showFeatureHelp", @"color": [UIColor systemIndigoColor] },
+        @{ @"title": @"恢复默认", @"icon": @"arrow.counterclockwise", @"kind": @"action", @"value": @"resetAll", @"color": [UIColor systemRedColor] },
+    ];
+}
+
+#pragma mark 顶部渐变卡片
+
+- (NSString *)kzKeyForTag:(NSInteger)tag {
+    return tag == 9101 ? kKZKeyEnabled : kKZKeyDiagMode;
+}
+
+- (void)kzBannerApply:(UIButton *)btn {
+    NSString *key = [self kzKeyForTag:btn.tag];
+    id v = KZPrefRaw(key);
+    BOOL dflt = (btn.tag == 9101);
+    BOOL on = v ? [v boolValue] : dflt;
+    btn.backgroundColor = on
+        ? [UIColor colorWithRed:0.29 green:0.56 blue:0.99 alpha:1.0]
+        : [UIColor colorWithWhite:1.0 alpha:0.70];
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:22
+                                                                                      weight:UIImageSymbolWeightSemibold];
+    UIImage *img = [[UIImage systemImageNamed:(btn.tag == 9101 ? @"power" : @"stethoscope")]
+                    imageByApplyingSymbolConfiguration:cfg];
+    [btn setImage:img forState:UIControlStateNormal];
+    btn.tintColor = on ? [UIColor whiteColor] : [UIColor colorWithWhite:0.35 alpha:1.0];
+    btn.layer.shadowColor = [UIColor colorWithRed:0.29 green:0.56 blue:0.99 alpha:0.55].CGColor;
+    btn.layer.shadowOffset = CGSizeZero;
+    btn.layer.shadowRadius = on ? 10 : 0;
+    btn.layer.shadowOpacity = on ? 1.0 : 0.0;
+}
+
+- (void)kzBannerToggleTap:(UIButton *)btn {
+    NSString *key = [self kzKeyForTag:btn.tag];
+    id v = KZPrefRaw(key);
+    BOOL dflt = (btn.tag == 9101);
+    BOOL on = v ? [v boolValue] : dflt;
+    KZPrefSet(key, on ? @NO : @YES);
+    [self kzBannerApply:btn];
+    KZPost();
+    [UIView animateWithDuration:0.1 animations:^{
+        btn.transform = CGAffineTransformMakeScale(0.9, 0.9);
+    } completion:^(BOOL f) {
+        [UIView animateWithDuration:0.2 animations:^{ btn.transform = CGAffineTransformIdentity; }];
+    }];
+}
+
+- (UIView *)kzMakeBannerWidth:(CGFloat)W {
+    CGFloat H = 138.0;
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, H)];
+    card.layer.cornerRadius = 22;
+    card.layer.cornerCurve = kCACornerCurveContinuous;
+    card.clipsToBounds = YES;
+
+    CAGradientLayer *gl = [CAGradientLayer layer];
+    gl.frame = card.bounds;
+    gl.startPoint = CGPointMake(0.0, 0.2);
+    gl.endPoint = CGPointMake(1.0, 0.85);
+    gl.colors = @[
+        (id)[UIColor colorWithRed:0.70 green:0.83 blue:0.99 alpha:1.0].CGColor,
+        (id)[UIColor colorWithRed:0.81 green:0.77 blue:0.99 alpha:1.0].CGColor,
+        (id)[UIColor colorWithRed:0.99 green:0.76 blue:0.89 alpha:1.0].CGColor,
+    ];
+    [card.layer addSublayer:gl];
+
+    CGFloat btnW = 54.0, btnGap = 14.0, rightPad = 14.0;
+    CGFloat ctl1X = W - rightPad - btnW * 2 - btnGap;
+    CGFloat textX = 14.0, textW = MAX(100.0, ctl1X - textX - 10.0);
+
+    CGFloat titleH = 52.0;
+    KZTitleView *title = [[KZTitleView alloc] initWithText:@"KZSA" fontSize:30.0 maxWidth:textW - 4];
+    CGRect tf = title.frame;
+    title.frame = CGRectMake(textX + (textW - tf.size.width) / 2.0,
+                             20.0 + (titleH - tf.size.height) / 2.0,
+                             tf.size.width, tf.size.height);
+    [card addSubview:title];
+
+    UIButton *titleBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    titleBtn.frame = CGRectMake(textX, 20, textW, titleH);
+    [titleBtn addTarget:self action:@selector(kzToggleLayout:) forControlEvents:UIControlEventTouchUpInside];
+    titleBtn.accessibilityLabel = @"KZSA";
+    titleBtn.accessibilityHint = @"点击切换布局";
+    [card addSubview:titleBtn];
+
+    UIButton *welcome = [UIButton buttonWithType:UIButtonTypeCustom];
+    welcome.frame = CGRectMake(textX, 78, textW, 24);
+    [welcome setTitle:[self kzWelcomeText] forState:UIControlStateNormal];
+    [welcome setTitleColor:[UIColor colorWithWhite:0.34 alpha:1.0] forState:UIControlStateNormal];
+    welcome.titleLabel.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightRegular];
+    welcome.titleLabel.adjustsFontSizeToFitWidth = YES;
+    welcome.titleLabel.minimumScaleFactor = 0.75;
+    [welcome addTarget:self action:@selector(kzEditWelcome:) forControlEvents:UIControlEventTouchUpInside];
+    [card addSubview:welcome];
+
+    NSArray *ctls = @[
+        @{ @"title": @"总开关", @"icon": @"power",       @"tag": @9101 },
+        @{ @"title": @"诊断",   @"icon": @"stethoscope", @"tag": @9102 },
+    ];
+    CGFloat ctlTop = (H - (16 + 6 + btnW)) / 2.0;
+    for (NSUInteger i = 0; i < ctls.count; i++) {
+        NSDictionary *c = ctls[i];
+        CGFloat cx = W - rightPad - btnW - (ctls.count - 1 - i) * (btnW + btnGap);
+
+        UILabel *lab = [[UILabel alloc] initWithFrame:CGRectMake(cx - 8, ctlTop, btnW + 16, 16)];
+        lab.text = c[@"title"];
+        lab.textAlignment = NSTextAlignmentCenter;
+        lab.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+        lab.textColor = [UIColor colorWithWhite:0.30 alpha:1.0];
+        [card addSubview:lab];
+
+        UIButton *btn = [UIButton buttonWithType:UIButtonTypeCustom];
+        btn.frame = CGRectMake(cx, ctlTop + 22, btnW, btnW);
+        btn.layer.cornerRadius = btnW / 2.0;
+        btn.layer.cornerCurve = kCACornerCurveContinuous;
+        btn.layer.borderWidth = 1.0;
+        btn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.80].CGColor;
+        btn.tag = [c[@"tag"] integerValue];
+        btn.accessibilityLabel = c[@"title"];
+        [btn addTarget:self action:@selector(kzBannerToggleTap:) forControlEvents:UIControlEventTouchUpInside];
+        [card addSubview:btn];
+        [self kzBannerApply:btn];
+    }
+    return card;
+}
+
+#pragma mark 九宫格
+
+- (CGFloat)kzCellWidth {
+    CGFloat w = self.tableView.bounds.size.width - 32;
+    if (w < 240) w = self.tableView.bounds.size.width - 32;
+    return floor((w - 24) / 3.0);
+}
+
+- (UIView *)kzMakeGridHeaderWidth:(CGFloat)W {
+    CGFloat inset = 16;
+    UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, 100)];
+    wrap.backgroundColor = [UIColor clearColor];
+
+    UIView *banner = [self kzMakeBannerWidth:(W - inset * 2)];
+    banner.frame = CGRectMake(inset, 8, W - inset * 2, 138);
+    [wrap addSubview:banner];
+
+    CGFloat cellW = [self kzCellWidth];
+    CGFloat cellH = ceil(cellW * 0.98);
+    NSArray *items = [self kzGridItems];
+    CGFloat y = CGRectGetMaxY(banner.frame) + 18;
+
+    for (NSUInteger i = 0; i < items.count; i++) {
+        NSDictionary *it = items[i];
+        NSUInteger col = i % 3, row = i / 3;
+        CGFloat x = inset + col * (cellW + 12);
+        CGFloat cy = y + row * (cellH + 12);
+
+        KZGridCard *card = [[KZGridCard alloc] initWithFrame:CGRectMake(x, cy, cellW, cellH)];
+        UIColor *c0 = it[@"color"];
+        card.iconWrap.backgroundColor = [c0 colorWithAlphaComponent:0.92];
+        card.iconWrap.layer.shadowColor = c0.CGColor;
+        card.iconWrap.layer.shadowOffset = CGSizeZero;
+        card.iconWrap.layer.shadowRadius = 8;
+        card.iconWrap.layer.shadowOpacity = 0.35;
+        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:20
+                                                                                          weight:UIImageSymbolWeightSemibold];
+        UIImage *icon = [UIImage systemImageNamed:it[@"icon"]] ?: [UIImage systemImageNamed:@"circle"];
+        card.iconView.image = [icon imageByApplyingSymbolConfiguration:cfg];
+        card.titleLabel.text = it[@"title"];
+        card.tag = (NSInteger)i;
+        [card addTarget:self action:@selector(kzGridCardTap:) forControlEvents:UIControlEventTouchUpInside];
+        [wrap addSubview:card];
+    }
+    NSUInteger rows = (items.count + 2) / 3;
+    wrap.frame = CGRectMake(0, 0, W, y + rows * (cellH + 12) - 12 + 18);
+    return wrap;
+}
+
+- (void)kzGridCardTap:(KZGridCard *)card {
+    NSArray *items = [self kzGridItems];
+    if (card.tag < 0 || card.tag >= (NSInteger)items.count) return;
+    NSDictionary *it = items[(NSUInteger)card.tag];
+    NSString *val = it[@"value"];
+    if ([it[@"kind"] isEqualToString:@"action"]) {
+        SEL sel = NSSelectorFromString(val);
+        if ([self respondsToSelector:sel]) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+            [self performSelector:sel];
+#pragma clang diagnostic pop
+        }
+    } else {
+        KZPrefSet(@"prefsGridMode", @NO);
+        [self kzRebuildHome];
+        NSString *grp = val;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{ [self kzScrollToGroupNamed:grp]; });
+    }
+}
+
+- (void)kzScrollToGroupNamed:(NSString *)name {
+    if (!name.length) return;
+    NSArray *specs = self.specifiers;
+    for (NSUInteger i = 0; i < specs.count; i++) {
+        PSSpecifier *s = specs[i];
+        NSString *label = [s propertyForKey:@"label"];
+        if (!label) label = s.name;
+        if (![label isKindOfClass:NSString.class]) continue;
+        if ([label isEqualToString:name]) {
+            NSIndexPath *ip = [NSIndexPath indexPathForRow:(NSInteger)i inSection:0];
+            @try { [self.tableView scrollToRowAtIndexPath:ip atScrollPosition:UITableViewScrollPositionTop animated:YES]; }
+            @catch (...) { }
+            return;
+        }
+    }
+}
+
+#pragma mark 重建
+
+- (UIView *)kzMakeHomeHeaderWidth:(CGFloat)W {
+    if ([self kzGridMode]) return [self kzMakeGridHeaderWidth:W];
+    UIView *wrap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, 150)];
+    UIView *banner = [self kzMakeBannerWidth:(W - 32)];
+    banner.frame = CGRectMake(16, 8, W - 32, 138);
+    [wrap addSubview:banner];
+    return wrap;
+}
+
+- (void)kzRebuildHome {
+    _specifiers = nil;
+    [self reloadSpecifiers];
+    CGFloat w = self.tableView.bounds.size.width;
+    if (w < 1) w = [UIScreen mainScreen].bounds.size.width;
+    [self.tableView setTableHeaderView:[self kzMakeHomeHeaderWidth:w]];
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self kzRebuildHome];
+}
+
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {
+    [super viewWillTransitionToSize:size withTransitionCoordinator:c];
+    [c animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> ctx) {
+        [self.tableView setTableHeaderView:[self kzMakeHomeHeaderWidth:size.width]];
+    }];
+}
 
 - (id)specifiers {
     if (_specifiers == nil) {

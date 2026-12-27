@@ -20,7 +20,7 @@
 #define KZ_EYE_TAG 0x4B5A
 #define KZ_DANCE_TAG 0x4B5D
 #define KZ_BG_TAG 0x4B60
-#define KZ_VER "2.7.7"
+#define KZ_VER "2.8.0"
 #define KZ_EYE_BUILTIN @"鼬"
 
 extern NSString *const kKZKeyEnabled;
