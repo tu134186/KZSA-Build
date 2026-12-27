@@ -9,7 +9,7 @@ SUBPROJECTS += KZPrefs
 
 TWEAK_NAME = KZSA
 KZSA_FILES = src/Common/KZCommon.mm src/Core/Tweak.xm src/Eye/KZEye.xm src/Dance/KZDance.xm src/Vendor/DIVideo.mm src/Vendor/DICompat.mm
-KZSA_CFLAGS = -fobjc-arc
+KZSA_CFLAGS = -fobjc-arc -Wno-comment -Wno-unused-function -Wno-unused-variable
 KZSA_FRAMEWORKS = UIKit Foundation QuartzCore AVFoundation ImageIO CoreMedia CoreGraphics
 
 include $(THEOS_MAKE_PATH)/tweak.mk

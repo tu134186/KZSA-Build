@@ -2,17 +2,13 @@
 
 /* ============================================================================
  * 本文件代码【逐字照抄】自「漂流岛 DriftIsland v3.2.90」，未做任何修改。
- *
- *   项目：abgg332/driftisland-pub
- *   作者：独白
- *   来源：Tweak.mm（同一个文件里按功能拆成 10 个代码块，见下方每块前的行号标注）
- *
- * 唯一新增的是顶部这一行 #import（拿到依赖符号的声明），
- * 以及每块前面的那行注释。业务代码一个字没动。
+ *   项目：abgg332/driftisland-pub      作者：独白
+ *   来源：Tweak.mm（按功能切成 15 块，每块前标原始行号）
+ * 只有三处是 KZSA 加的，都不在照抄范围内：
+ *   1. 顶部 #import    2. 每块的行号注释    3. 文件末尾的桥接函数
  * ========================================================================== */
 
-
-/* ================= 照抄自 Tweak.mm 第 874~960 行：素材路径 / 录屏岛宿主 ================= */
+/* ===== 照抄自 Tweak.mm 第 874~887 行：素材路径 / 录屏岛宿主 diRecIslandHost ===== */
 static UIView *diRecIslandHost(void) {
     if (!hostTable) return nil;
     UIView *found = nil, *visibleFound = nil;
@@ -28,9 +24,7 @@ static UIView *diRecIslandHost(void) {
     return visibleFound ?: found;
 }
 
-/* 在指示岛里找 accessory 容器(_SAUIProvidedViewContainerView), 按 x 排序取最左(录屏圆点位)。
-   返回素材应贴的矩形(相对 island 坐标系); 找不到 accessory 时按实测比例回退。
-   2.9.16: 完全回到 2.8.75/2.8.78 的做法(不优先 leadingView), 与旧版一致。 */
+/* ===== 照抄自 Tweak.mm 第 892~931 行：录屏槽位 diRecSlotRect ===== */
 static CGRect diRecSlotRect(UIView *island, BOOL onRight, UIView **outAcc) {
     if (outAcc) *outAcc = nil;
     if (!island) return CGRectZero;
@@ -72,7 +66,7 @@ static CGRect diRecSlotRect(UIView *island, BOOL onRight, UIView **outAcc) {
         : CGRectMake(accLX, accY, accW, accH);
 }
 
-/* 录屏圆圈素材路径(录屏指示器圆圈的背景视频, 独立于小岛素材) */
+/* ===== 照抄自 Tweak.mm 第 934~942 行：录屏素材 recVideoPath ===== */
 static NSString *recVideoPath(void) {
     if (!recOn) return nil;
     NSArray<NSString *> *rlist = cachedRecMaterials();
@@ -83,6 +77,7 @@ static NSString *recVideoPath(void) {
     return [kMaterialDir stringByAppendingPathComponent:rlist[ridx]];
 }
 
+/* ===== 照抄自 Tweak.mm 第 944~952 行：素材选择 materialPathFor ===== */
 static NSString *materialPathFor(BOOL expanded) {
     NSArray<NSString *> *list = cachedMaterials();
     if (!list.count) return nil;
@@ -93,15 +88,14 @@ static NSString *materialPathFor(BOOL expanded) {
     return [kMaterialDir stringByAppendingPathComponent:list[idx]];
 }
 
-/* 3.0.57: 颜色模式 = 「来源(跟随封面/自定义)」+「流光开关」两个明确控件合成内部三态。
-   旧数据里 mode==2 一律当作"自定义 + 流光", 不用用户重新设置。
-   0=跟随封面, 1=自定义固定色, 2=自定义色缓慢流光。 */
+/* ===== 照抄自 Tweak.mm 第 957~961 行：颜色模式 diColorModeCompose ===== */
 static int diColorModeCompose(int raw, BOOL flow) {
     if (raw == 0) return 0;
     if (raw >= 2) return 2;
     return flow ? 2 : 1;
+}
 
-/* ================= 照抄自 Tweak.mm 第 1619~1627 行：DIVideoView 接口 ================= */
+/* ===== 照抄自 Tweak.mm 第 1619~1627 行：DIVideoView 接口 ===== */
 @interface DIVideoView : UIView
 @property (nonatomic, strong) AVQueuePlayer *player;
 @property (nonatomic, strong) AVPlayerLooper *looper;
@@ -112,7 +106,7 @@ static int diColorModeCompose(int raw, BOOL flow) {
 @property (nonatomic, assign) BOOL circleLayer; // 2.9.13: 录屏圆圈层(贴录屏指示岛圆点那一格, 不做整岛同步)
 @end
 
-/* ================= 照抄自 Tweak.mm 第 1657~1676 行：音频会话 setupAudioSession ================= */
+/* ===== 照抄自 Tweak.mm 第 1657~1668 行：音频会话 setupAudioSession ===== */
 static void setupAudioSession(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -126,35 +120,7 @@ static void setupAudioSession(void) {
     });
 }
 
-/* 查询"正在播放音乐"(MediaRemote 动态加载): 0.5秒轮询, 音乐停止时帧率素材即刻隐藏 */
-static BOOL musicPlaying = NO;
-static BOOL mrQueryOK = NO;
-static void queryMusicPlaying(void) {
-    static void (*mrGet)(dispatch_queue_t, void (^)(BOOL)) = NULL;
-    static dispatch_queue_t q;
-    static dispatch_once_t once;
-
-/* ================= 照抄自 Tweak.mm 第 1700~1770 行：音量岛识别 diIsVolumeIsland ================= */
-// enabled 等偏好缓存已在 materialPathFor 上方声明
-static void updateSingleVideo(UIWindow *win); // 前置声明
-static UIView *diFindPlatter(UIView *v);         // 前向声明: diRefreshContour 用
-static void diStylePlatter(UIView *platter);     // 前向声明: diRefreshContour 用
-static BOOL diInLockScreen(UIView *v);           // 3.0.70: 前向声明 —— 样式只允许落在锁屏
-static void diUnstylePlatter(UIView *platter);   // 3.0.70: 前向声明 —— 非锁屏对象还原
-static void diSyncEdgeGlowAll(void);             // 前向声明: 边框流光同步
-static void diEdgeGeometry(UIView *edge, UIView *island); // 前向声明: 浮层几何
-
-static CALayer *diFindAudioLayer(UIView *host); // 前向声明: syncFrameToHost 的"无音乐隐藏"判据使用
-static UIView *islandRoot(UIView *v); // 前向声明: applyNotifyStyle 用它定位胶囊容器
-static char kHostIsNotif;      // 前向声明: 宿主是否判定为通知岛(NSNumber), 视频层逐帧复核用
-static char kHostSeenT;        // 2.8.22: 宿主首次出现的时间戳(CFAbsoluteTime), "最新岛优先拿背景视频"用它
-static char kCapIsNotif;       // 前向声明: 胶囊容器是否判定为通知岛(NSNumber)
-static BOOL diIsVolumeIsland(UIView *host);     // 前向声明: 音量岛识别(独立于 hideNoMusic 开关)
-static char kVolOnce;  // 2.6.28: 每层独立记账"曾在音量岛里", 用于回落立即撤层
-
-/* 音量岛识别: 递归扫描岛内视图树, 含 Volume 相关视图(音量滑条控件)即判定为音量岛。
-   音量岛一律不挂视频(无论"隐藏小岛"开关状态) → 彻底消除音量回落卡屏,
-   同时不影响人脸解锁/充电等其他临时岛的视频显示(与 hideNoMusic 开关完全解耦) */
+/* ===== 照抄自 Tweak.mm 第 1720~1773 行：音量岛识别 diIsVolumeIsland ===== */
 static BOOL diIsVolumeIsland(UIView *host) {
     if (!host) return NO;
     /* CPU 优化: 结果缓存 + 0.25秒限频重扫(宿主释放后弱读 nil 自动重扫) */
@@ -206,8 +172,11 @@ static BOOL diIsVolumeIsland(UIView *host) {
     if (found && !cachedResult) DLog(@"音量岛识别: 宿主%@ %.0fx%.0f 细横条=%ld → 禁挂视频",
                                      NSStringFromClass(host.class), host.bounds.size.width,
                                      host.bounds.size.height, (long)thinBars);
+    wHost = host; cachedResult = found; tScan = now;
+    return found;
+}
 
-/* ================= 照抄自 Tweak.mm 第 1820~2170 行：DIVideoView 实现 ================= */
+/* ===== 照抄自 Tweak.mm 第 1820~2170 行：DIVideoView 实现 ===== */
 @implementation DIVideoView {
     NSInteger _missCount; // 连续不可见帧计数, 攒够才暂停 displayLink(防瞬时抖动误停)
     NSInteger _idleFrames; // 2.8.4: 几何静止帧计数, 攒够把贴合循环降到 30fps 省电
@@ -560,7 +529,7 @@ static BOOL diIsVolumeIsland(UIView *host) {
 
 @end
 
-/* ================= 照抄自 Tweak.mm 第 3122~3200 行：diFindAudioLayer ================= */
+/* ===== 照抄自 Tweak.mm 第 3122~3161 行：diFindAudioLayer ===== */
 static CALayer *diFindAudioLayer(UIView *host) {
     if (!host) return nil;
     /* CPU 优化: 结果缓存(弱引用) + 0.25秒限频重扫; 层被释放时弱读 nil 自动重扫 */
@@ -602,46 +571,7 @@ static CALayer *diFindAudioLayer(UIView *host) {
     return found;
 }
 
-@implementation DIAnimView
-static void syncNativeSpectrum(UIView *bestRoot); // 前向声明: step 每帧同步音频掩码(展开过程即时隐藏波形)
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    /* stepMini 依赖: 双 portal 判定 + 音乐岛 identifier 校验(2.2.29 原版) */
-
-    if ((self = [super initWithFrame:frame])) {
-        self.userInteractionEnabled = NO;
-        self.backgroundColor = [UIColor clearColor];
-        self.clipsToBounds = NO; // 旋转/缩放后允许超出频谱区域
-        _iv = [[UIImageView alloc] initWithFrame:self.bounds];
-        _iv.contentMode = UIViewContentModeScaleAspectFit;
-        [self addSubview:_iv];
-        _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(step)];
-        _link.preferredFramesPerSecond = 60; // CPU 优化: ProMotion 120Hz 降到 60(帧推进由累加器保证速度不变)
-        [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
-    }
-    return self;
-}
-
-
-/* 2.6.4: 详细探针 —— 打印宿主内每个 portal 的来源类名/尺寸/位置,
-   用于确认"哪些 portal 属于音乐岛(专辑图+波形), 哪些属于充电/人脸" */
-static void diProbePortals(UIView *host, const char *tag) {
-    if (!host) return;
-    NSMutableString *buf = [NSMutableString string];
-    [buf appendFormat:@"[portal探针 %s] 宿主=%@ %@\n", tag,
-        NSStringFromClass(host.class), NSStringFromCGRect(host.bounds)];
-    NSMutableArray<CALayer *> *stack = [NSMutableArray arrayWithObject:host.layer];
-    int guard = 0;
-    while (stack.count && guard++ < 400) {
-        CALayer *l = stack.firstObject; [stack removeObjectAtIndex:0];
-        NSString *cn = NSStringFromClass(l.class);
-        if ([cn containsString:@"CAPortalLayer"] || [cn containsString:@"CALayerHost"]) {
-            NSString *srcName = @"(无source)";
-            SEL s0 = NSSelectorFromString(@"sourceLayer");
-            if ([l respondsToSelector:s0]) {
-                CALayer *src = ((id(*)(id, SEL))objc_msgSend)(l, s0);
-
-/* ================= 照抄自 Tweak.mm 第 3627~3690 行：diIsNowPlayingHostCached ================= */
+/* ===== 照抄自 Tweak.mm 第 3627~3642 行：diIsNowPlayingHostCached ===== */
 static BOOL diIsNowPlayingHostCached(UIView *host) {
     if (!host) return NO;
     static NSMapTable *sCache;   // key=宿主(弱) value=@[time, w, h, result]
@@ -659,55 +589,7 @@ static BOOL diIsNowPlayingHostCached(UIView *host) {
     return result;
 }
 
-/* 2.8.15: 在封面附近找"系统专辑方块层" —— 18~56pt 的本地方形视图,
-   圆心与封面中心相距 <14pt。它才是真正画专辑的那层(门户只是容器),
-   比门户大(展开态实测 36x36 vs 门户 26x22)。返回最大的那个, 找不到返回 nil。
-   用途: ① 玻璃按它的尺寸画(完整盖住专辑, 不再露黑边/方角);
-         ② 把它藏掉(alpha=0), 系统那张方形专辑才不会从玻璃后面露出来。 */
-static UIView *diFindAlbumSquareNear(UIView *host, CGRect coverRect, CGRect *outRect) {
-    if (!host) return nil;
-    CGFloat ccx = coverRect.origin.x + coverRect.size.width * 0.5;
-    CGFloat ccy = coverRect.origin.y + coverRect.size.height * 0.5;
-    UIView *best = nil;
-    CGRect bestRect = CGRectZero;
-    NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:host];
-    int g = 0;
-    while (stack.count && g++ < 300) {
-        UIView *v = stack.firstObject; [stack removeObjectAtIndex:0];
-        NSString *cn = NSStringFromClass(v.class);
-        BOOL ourView = [cn isEqualToString:@"DIMaskView"] || [cn isEqualToString:@"DIAnimView"]
-                    || [cn isEqualToString:@"DIVideoView"];
-        if (!ourView) { for (UIView *c in v.subviews) [stack addObject:c]; }
-        if (v == host || ourView) continue;
-        if ([cn containsString:@"ProvidedViewContainer"] || [cn containsString:@"AccessoryPortal"]
-            || [cn containsString:@"Portal"]) continue;   /* 门户容器不算, 要的是本地方块 */
-        CGRect r = [v convertRect:v.bounds toView:host];
-        if (r.size.width < 18 || r.size.height < 18) continue;
-        /* 2.8.17: 上限按形态放开 —— 富展开(407x201)的专辑方块比小岛大得多,
-           卡 56 会找不到, 玻璃就只能按 26x22 门户画(用户: "展开岛专辑没遮罩/太小")。 */
-        CGFloat maxSq = (host.bounds.size.height > 90.0) ? 82.0 : 56.0;
-        if (r.size.width > maxSq || r.size.height > maxSq) continue;
-        CGFloat sq = 1.0 - MIN(1.0, fabs(r.size.width - r.size.height) / MAX(r.size.width, r.size.height));
-        if (sq < 0.85) continue;                          /* 要正方形 */
-        CGFloat dx = fabs(r.origin.x + r.size.width * 0.5 - ccx);
-        CGFloat dy = fabs(r.origin.y + r.size.height * 0.5 - ccy);
-        if (dx > 18.0 || dy > 18.0) continue;             /* 要与封面同心 */
-        if (r.size.width * r.size.height > bestRect.size.width * bestRect.size.height) {
-            best = v; bestRect = r;
-        }
-    }
-    if (outRect) *outRect = bestRect;
-    return best;
-}
-
-static UIImageView *diFindAlbumCoverView(UIView *host, CGRect *outFrame) {
-    if (!host) return nil;
-    CGSize hs = host.bounds.size;
-    /* 2.7.45: 小岛态学到的"专辑在左槽还是右槽"。用户机 268/274 两份日志一致:
-       小岛 166x37 / 185x52 时, 专辑门户都是左边 _SAUIProvidedViewContainerView(26x22@8,15),
-       右槽 22x22 是音频。展开态 407x202 时两个门户搬到 (28,90) / (355,90), 分值几乎打平。
-
-/* ================= 照抄自 Tweak.mm 第 7085~7120 行：islandRoot ================= */
+/* ===== 照抄自 Tweak.mm 第 7085~7111 行：islandRoot ===== */
 static UIView *islandRoot(UIView *v) {
     if(!v)return nil;
     if(diIsIOS17Up()){
@@ -736,16 +618,7 @@ static UIView *islandRoot(UIView *v) {
     return best;
 }
 
-/* ===== 3.2.15: 灵动岛增强 —— 原生动画同步的渐变边框 + 真正可见的背部发光 =====
-   3.2.14 的两个硬伤(528 反馈: 边框展开/收回仍延迟; 发光一点效果都没有):
-   ① 边框: 之前每帧在 CADisplayLink 里读 presentationLayer 再 disableActions 重写
-      frame/path —— 读到的永远是上一帧已提交的渲染树, 必然比 120Hz 的岛慢一两帧,
-      而且屏蔽了隐式动画, 弹簧展开时看得很明显"拖一下"。
-      现在改成普通 UIView 子视图(DIBorderView), 挂在 SBSystemApertureContainerView 上,
-      用 autoresizing + UIKit 的隐式动画跟岛一起变: 系统在动画块里改容器 bounds/
-      cornerRadius 时, 我们的 frame/cornerRadius 也在同一动画事务里改模型值, CoreAnimation
-
-/* ================= 照抄自 Tweak.mm 第 8531~8548 行：attach(hostTable 记账) ================= */
+/* ===== 照抄自 Tweak.mm 第 8531~8542 行：attach ===== */
 static void attach(UIView *host) {
     if (!host || host.bounds.size.width < 2 || host.bounds.size.height < 2) return;
     if (!hostTable) hostTable = [NSHashTable weakObjectsHashTable];
@@ -759,13 +632,15 @@ static void attach(UIView *host) {
     }
 }
 
-// 每窗口双层视频: 小岛层 + 展开层, 各自加载各自素材持续循环;
-// 形态切换只是两层 hidden 互换 → 零重载零黑屏; 不可见层暂停(省电)
-/* nil 安全的层数组: @[] 字面量含 nil 会抛异常(安全模式根因) */
+/* ===== 照抄自 Tweak.mm 第 8547~8552 行：diLayers ===== */
 static NSArray *diLayers(DIVideoView *a, DIVideoView *b) {
     NSMutableArray *arr = [NSMutableArray array];
+    if (a) [arr addObject:a];
+    if (b) [arr addObject:b];
+    return arr;
+}
 
-/* ================= 照抄自 Tweak.mm 第 9198~9460 行：updateSingleVideo（挂载主逻辑） ================= */
+/* ===== 照抄自 Tweak.mm 第 9198~9639 行：updateSingleVideo（挂载主逻辑） ===== */
 static void updateSingleVideo(UIWindow *win) {
     if (!win) return;
     diRefreshContour();
@@ -1029,19 +904,189 @@ static void updateSingleVideo(UIWindow *win) {
         animV = [[DIAnimView alloc] initWithFrame:CGRectZero];
         objc_setAssociatedObject(win, &kWinVideoSpec, animV, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         static BOOL logged;
+        if (!logged) { logged = YES; DLog(@"帧率动画层创建, 帧素材=%lu 张 (目录 %@)", (unsigned long)framePaths().count, kFrameDir); }
+    }
+    if (!musicHost) {
+        /* 2.8.19: 非音乐岛(来电/充电/通知)不挂帧率素材层, 已有的一并撤掉 */
+        if (animV.superview) [animV removeFromSuperview];
+        if (!animV.hidden) animV.hidden = YES;
+        animV.link.paused = YES;
+    } else {
+    if (animV.superview != matRoot) {
+        [animV removeFromSuperview];
+        [matRoot addSubview:animV]; // 最顶层: 盖住跨进程频谱
+        animV.hidden = YES;
+    }
+    [matRoot bringSubviewToFront:animV]; // 系统布局会把岛内容分支提到最前, 每轮重申动画层在最顶
+    }
+
+    /* ---- 2.7.26: 歌词岛两层(2.2.45 原版挂载) 左=专辑位 side0, 右=音频位 side1 ----
+       2.7.0 把这两层连同 mini 系列参数一起删了, 设置页的"左侧专辑/右侧音频"开关
+       从此没有任何代码去读 —— 这就是用户说的"左右帧率开关都失效"。 */
+    static char kWinAnimMini, kWinAnimMiniAudio;
+    DIAnimView *miniAnim = objc_getAssociatedObject(win, &kWinAnimMini);
+    if (!miniAnim) {
+        miniAnim = [[DIAnimView alloc] initWithFrame:CGRectZero];
+        miniAnim.miniMode = YES;
+        objc_setAssociatedObject(win, &kWinAnimMini, miniAnim, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    DIAnimView *miniAudio = objc_getAssociatedObject(win, &kWinAnimMiniAudio);
+    if (!miniAudio) {
+        miniAudio = [[DIAnimView alloc] initWithFrame:CGRectZero];
+        miniAudio.miniMode = YES;
+        miniAudio.side = 1;
+        objc_setAssociatedObject(win, &kWinAnimMiniAudio, miniAudio, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    /* 2.9.15: 闸门回到"是不是音乐岛"这一个判据。
+       2.9.14 加的尺寸白名单反而把右侧素材自己挡死了: 小岛的音频位经常单独挂在
+       37x37 的 accessory 容器上(359 日志有 SBSystemApertureContainerView 36.67x36.67
+       @285.67), 宽 37 < 100 被判成"非小岛" → 左右两层每轮都被撤掉, 用户看到的就是
+       "小岛右侧的素材都不显示了"。通知岛的问题改用"视频层只挂音乐岛"根治。 */
+    BOOL cleanMusic = musicHost;
+    for (DIAnimView *mv in @[miniAnim, miniAudio]) {
+        /* 2.8.19: 非音乐岛(来电/充电/通知)不挂歌词岛的两层帧率素材 */
+        if (!enabled || gRecordingActive || !cleanMusic) {
+            if (mv.superview) { [mv removeFromSuperview]; mv.hidden = YES; }
+            if (mv.iv.image) mv.iv.image = nil;
+            mv.link.paused = YES;
+            continue;
+        }
+        if (mv.superview != matRoot) {
+            [mv removeFromSuperview];
+            [matRoot addSubview:mv];
+            mv.hidden = YES;
+            mv.iv.image = nil;
+        }
+        mv.link.paused = NO;
+    }
+
+    /* ---- 2.7.26: 小岛左右原生内容层(专辑/波形)按需隐藏 ----
+       帧率素材要盖在原生内容上, 所以对应那一侧的跨进程层必须先藏掉。
+       判据: 层的中心 x 在宿主中线哪一侧。只认音乐岛(充电/人脸等岛一律不动)。
+       2.8.21 三处修正(291 反馈"打开左侧专辑就整个隐藏了""通知岛背景一闪一闪"):
+        ① 闸门从 diMiniMusicActive 改成 musicHost(本函数已算好的音乐岛判定) ——
+           diMiniMusicActive 只查"树里有大跨进程层 + 在播", 通知岛的内容门户
+           画布也很大, 会被误判成音乐岛, 右侧内容层被藏 → 通知岛一闪一闪;
+        ② 藏层必须登记到 gDiOurHiddenLayers(diViewHasVisiblePortal 认登记层为可见) ——
+           否则藏掉左专辑门户层后音乐岛判定连锁失败, musicHost=NO, 左右素材
+           被一起撤掉, 整个岛空白(死锁);
+        ③ 只藏"附件级"小门户(≤64pt) —— 407x489 的跨进程 scene 层里画着整个岛的
+           内容(专辑+波形+歌词), 旧代码按左右半边把它也藏了, 同样整岛空白。 */
+    {
+        static char kHiddenPortals;
+        NSMutableArray *found = objc_getAssociatedObject(win, &kHiddenPortals) ?: [NSMutableArray array];
+        BOOL wantL = cleanMusic && miniAnimOn && miniAnim.superview && !miniAnim.hidden;
+        BOOL wantR = cleanMusic && miniAudioOn && miniAudio.superview && !miniAudio.hidden;
+        for (CALayer *l in found) {
+            if (l.isHidden) l.hidden = NO;
+            diUnmarkLayerHiddenByUs(l);   /* 还原后注销登记: 判定不再把它当可见 */
+        }
+        if (found.count) [found removeAllObjects];
+        if (wantL || wantR) {
+            CGFloat halfW = matRoot.bounds.size.width * 0.5;
+            NSMutableArray<CALayer *> *stack = [NSMutableArray arrayWithObject:matRoot.layer];
+            int guard = 0;
+            while (stack.count && guard++ < 300) {
+                CALayer *l = stack.firstObject; [stack removeObjectAtIndex:0];
+                NSString *cn = NSStringFromClass(l.class);
+                BOOL isPortal = [cn containsString:@"CAPortalLayer"] || [cn containsString:@"CALayerHost"];
+                if (isPortal && l.bounds.size.width <= 64.0 && l.bounds.size.height <= 64.0) {
+                    CGRect r = [matRoot.layer convertRect:l.bounds fromLayer:l];
+                    BOOL isAudioSide = (CGRectGetMidX(r) >= halfW);
+                    if ((isAudioSide && wantR) || (!isAudioSide && wantL)) {
+                        if (!l.isHidden) {
+                            l.hidden = YES;
+                            diMarkLayerHiddenByUs(l);
+                            static CFAbsoluteTime sPhT;
+                            if (CFAbsoluteTimeGetCurrent() - sPhT > 4.0) {
+                                sPhT = CFAbsoluteTimeGetCurrent();
+                                DLog(@"专辑遮罩藏原生门户层: %@ %.0fx%.0f 侧=%@ (岛 %.0fx%.0f)",
+                                     cn, l.bounds.size.width, l.bounds.size.height,
+                                     isAudioSide ? @"右" : @"左",
+                                     matRoot.bounds.size.width, matRoot.bounds.size.height);
+                            }
+                        }
+                        [found addObject:l];
+                    }
+                }
+                for (CALayer *s2 in l.sublayers) [stack addObject:s2];
+            }
+        }
+        objc_setAssociatedObject(win, &kHiddenPortals, found, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    /* 2.6.16: 遮罩层挂载 —— 只做最普通的 addSubview, 不再手动搬 layer。
+       v2.6.15 之前的写法是:
+           [maskV.layer removeFromSuperlayer];
+           [bestRoot.layer insertSublayer:maskV.layer below:albumLayer];
+           [bestRoot bringSubviewToFront:maskV];   // 这句又把 layer 挪回去
+           [bestRoot sendSubviewToBack:maskV];
+       把 UIView 的 layer 手动移出再插入, UIKit 的 subview 索引表就和 layer 树错位了,
+       系统下一次布局摸到野指针 → SpringBoard 崩 → 安全模式。这就是"触发安全模式"的根因。
+       现在遮罩用普通视图层级(封面图 + maskView), 放在岛容器里最底层即可, 不需要任何 layer hack。 */
+    /* 2.6.33: 遮罩探针 —— 只作为"挂在岛容器里的一根天线", 自己不画任何东西。
+       真正的蒙版由 DIMaskView.step 以 CALayer 形式挂到原生专辑图层上(albumLayer.mask)。
+       这里绝不做 addSubview 之外的任何层级操作, 也绝不 bringSubviewToFront。 */
+    static char kWinMask;
+    DIMaskView *maskV = objc_getAssociatedObject(win, &kWinMask);
+    if (!maskV) {
+        maskV = [[DIMaskView alloc] initWithFrame:CGRectZero];
+        maskV.hidden = YES;
+        objc_setAssociatedObject(win, &kWinMask, maskV, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    /* 2.6.39: 遮罩只覆盖"小岛左侧专辑"那一块 (0,0,h,h), 自己算自己的 frame。
+       挂载只做最普通 addSubview + 顶到最上 —— 因为这块玻璃本身就是"专辑的替代品",
+       原生专辑被它整个盖住(玻璃内部是不透明的专辑画面), 所以不会出现两份。 */
+    /* 2.8.19: 遮罩探针只允许挂在"音乐小岛"上。
+       展开岛 / 来电 / 充电 / 通知 一律不挂 —— 之前这个探针按 window 复用、
+       跟着 bestRoot 搬来搬去, 上一块玻璃(专辑画面+遮罩)会被原地搬到来电卡片上,
+       就是用户 289 说的"展开岛你做的那个遮挡在电话界面走显示了"。
+       2.8.22: 探针跟着 matRoot(音乐岛)走, 与"视频挂最新岛"彻底解耦。 */
+    /* 2.8.57: 展开态封面实际在跨进程 CALayerHost 内；当前探针只认
+       26x22 accessory，会额外叠一张小专辑。未找到真实大专辑前不挂展开探针。 */
+    BOOL maskHost = musicHost && matRoot.bounds.size.width <= 240.0
+        && matRoot.bounds.size.height <= 62.0;
+    if (!maskHost) {
+        /* 只隐藏、不 removeFromSuperview —— 拆了 superview 后探针会在下一帧
+           判定"宿主没了"而整体 teardown, 把小岛那份缓存(封面/方块/尺寸)一起清掉,
+           缩回小岛就得重新扫描两帧, 又会出现一次"方形 → 遮罩"。hidden 的视图
+           在任何宿主上都不会画出来, 留着反而能让缩回时第一帧直接按缓存画回去。 */
+        if (!maskV.hidden) maskV.hidden = YES;
+        maskV.link.paused = YES;
+    } else {
+    if (maskV.superview != matRoot) {
+        [maskV removeFromSuperview];
+        [matRoot addSubview:maskV];
+        maskV.hidden = YES;
+    }
+    /* 2.8.21: 玻璃和「左侧专辑」帧率素材都占专辑位。素材开着的时候玻璃让到素材
+       下面 —— 否则不透明的玻璃会把素材整个盖住(用户开左侧专辑动画看不到素材)。
+       素材不透明 → 素材赢; 素材半透明 → 两者叠加。step 里的 bringSubviewToFront
+       有同样的让步(见 DIMaskView.step), 两边保持一致才不会被顶乱。 */
+    if (miniAnimOn && miniAnim.superview == matRoot && maskV.superview == matRoot) {
+        NSUInteger mi = [matRoot.subviews indexOfObject:miniAnim];
+        NSUInteger gi = [matRoot.subviews indexOfObject:maskV];
+        if (gi != NSNotFound && mi != NSNotFound && gi > mi) {
+            [matRoot insertSubview:maskV belowSubview:miniAnim];
+        }
+    } else {
+        [matRoot bringSubviewToFront:maskV];
+    }
+    maskV.link.paused = NO;
+    }
+
+    if (musicHost) animV.link.paused = NO;
+    /* 2.8.19: 音频同步无条件调用 —— 函数内部会判音乐岛, 非音乐岛走"还原"分支,
+       把之前挖的洞和被藏的波形放回去(来电/充电界面不能被我们的掩码影响)。
+       2.8.22: 跟着 matRoot 跑; 音乐停了(matRoot 没了)对旧岛再跑一次还原,
+       否则洞和藏层会留在最后一个音乐岛上。 */
+    static __weak UIView *sSpecRoot;
+    if (matRoot) { syncNativeSpectrum(matRoot); sSpecRoot = matRoot; }
+    else if (sSpecRoot) { gSpecForceNext = YES; syncNativeSpectrum(sSpecRoot); sSpecRoot = nil; }
+}
 
 
 /* ============================================================================
- * 以下为 KZSA 追加的「桥接」代码（不是漂流岛原文，放在最后，不改动上方任何一行）
- * 作用：把漂流岛内部两个 static 函数暴露出来，供 KZSA 的定时器驱动。
- *       漂流岛原本靠 hook SAUIElementView 的 layoutSubviews 触发，这里改为主动扫描。
+ * 以下为 KZSA 追加的桥接代码（不是漂流岛原文，位于文件末尾，不改动上方任何一行）
  * ========================================================================== */
-void DIVendorAttachHost(UIView *host) {
-    if (!host) return;
-    attach(host);
-}
-
-void DIVendorUpdateWindow(UIWindow *win) {
-    if (!win) return;
-    updateSingleVideo(win);
-}
+void DIVendorAttachHost(UIView *host) { if (host) attach(host); }
+void DIVendorUpdateWindow(UIWindow *win) { if (win) updateSingleVideo(win); }
