@@ -1,11 +1,16 @@
 #import "DICompat.h"
 
 /* ============================================================================
- * 本文件代码【逐字照抄】自「漂流岛 DriftIsland v3.2.90」，未做任何修改。
+ * 本文件代码【逐字照抄】自「漂流岛 DriftIsland v3.2.90」
  *   项目：abgg332/driftisland-pub      作者：独白
- *   来源：Tweak.mm（按功能切成 15 块，每块前标原始行号）
- * 只有三处是 KZSA 加的，都不在照抄范围内：
+ *   来源：Tweak.mm（每块前标了原始行号）
+ *
+ * KZSA 只在三处加了东西，都不在照抄范围内：
  *   1. 顶部 #import    2. 每块的行号注释    3. 文件末尾的桥接函数
+ *
+ * 【未搬运】updateSingleVideo 原函数 9454~9639 行那段（专辑遮罩 DIMaskView、
+ *   右侧音频素材 DIAnimView、原生频谱同步 syncNativeSpectrum），属于其它模块，
+ *   与「岛视频背景」无关，故本例只取 9198~9453 的视频层部分。
  * ========================================================================== */
 
 /* ===== 照抄自 Tweak.mm 第 874~887 行：素材路径 / 录屏岛宿主 diRecIslandHost ===== */
@@ -640,7 +645,32 @@ static NSArray *diLayers(DIVideoView *a, DIVideoView *b) {
     return arr;
 }
 
-/* ===== 照抄自 Tweak.mm 第 9198~9639 行：updateSingleVideo（挂载主逻辑） ===== */
+/* ===== 照抄自 Tweak.mm 第 9099~9110 行：wakeLayer ===== */
+static void wakeLayer(DIVideoView *v, UIView *bestRoot) {
+    if (!v) return;
+    BOOL wasPaused = v.syncLink.paused;
+    v.syncLink.paused = NO; // 有岛活动: 唤醒逐帧循环
+    if (wasPaused && v.superview == bestRoot) {
+        // 从暂停唤醒的第一帧来不及贴合 → 立即手动对齐一次当前呈现尺寸, 消除快速切换的右缘黑边
+        CALayer *pl = bestRoot.layer.presentationLayer;
+        CGRect b = pl ? pl.bounds : bestRoot.bounds;
+        v.frame = CGRectInset(b, -2, -2);
+        v.layer.cornerRadius = pl ? pl.cornerRadius : bestRoot.layer.cornerRadius;
+    }
+}
+
+/* ===== 照抄自 Tweak.mm 第 9113~9121 行：dumpLayers ===== */
+static void dumpLayers(CALayer *l, int depth) {
+    if (!l || depth > 14) return;
+    NSMutableString *ind = [NSMutableString string];
+    for (int i = 0; i < depth; i++) [ind appendString:@"  "];
+    NSString *cn = NSStringFromClass(l.class);
+    NSString *nm = l.name ?: @"";
+    DLog(@"%@%@ %@%@", ind, cn, NSStringFromCGRect(l.frame), nm.length ? [@" name=" stringByAppendingString:nm] : @"");
+    for (CALayer *s in l.sublayers) dumpLayers(s, depth + 1);
+}
+
+/* ===== 照抄自 Tweak.mm 第 9198~9453 行：updateSingleVideo（视频层部分，遮罩/频谱段未搬） ===== */
 static void updateSingleVideo(UIWindow *win) {
     if (!win) return;
     diRefreshContour();
@@ -897,196 +927,11 @@ static void updateSingleVideo(UIWindow *win) {
     }
     /* 2.7.29: 岛全量图层调试日志(开关打开才抓, 内部限频 4s/最多 12 次)。
        收缩态也要抓 —— 专辑遮罩只在小岛生效, 不知道收缩态长什么样就没法排查。 */
-    // 频谱帧率动画层: 序列帧播放, 盖在展开岛右上角(跨进程频谱上方), 加在最顶层
-    // 开关关/无帧素材: 隐藏本层 → 露出系统频谱(关闭=显示原生频谱)
-    DIAnimView *animV = objc_getAssociatedObject(win, &kWinVideoSpec);
-    if (!animV) {
-        animV = [[DIAnimView alloc] initWithFrame:CGRectZero];
-        objc_setAssociatedObject(win, &kWinVideoSpec, animV, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        static BOOL logged;
-        if (!logged) { logged = YES; DLog(@"帧率动画层创建, 帧素材=%lu 张 (目录 %@)", (unsigned long)framePaths().count, kFrameDir); }
-    }
-    if (!musicHost) {
-        /* 2.8.19: 非音乐岛(来电/充电/通知)不挂帧率素材层, 已有的一并撤掉 */
-        if (animV.superview) [animV removeFromSuperview];
-        if (!animV.hidden) animV.hidden = YES;
-        animV.link.paused = YES;
-    } else {
-    if (animV.superview != matRoot) {
-        [animV removeFromSuperview];
-        [matRoot addSubview:animV]; // 最顶层: 盖住跨进程频谱
-        animV.hidden = YES;
-    }
-    [matRoot bringSubviewToFront:animV]; // 系统布局会把岛内容分支提到最前, 每轮重申动画层在最顶
-    }
-
-    /* ---- 2.7.26: 歌词岛两层(2.2.45 原版挂载) 左=专辑位 side0, 右=音频位 side1 ----
-       2.7.0 把这两层连同 mini 系列参数一起删了, 设置页的"左侧专辑/右侧音频"开关
-       从此没有任何代码去读 —— 这就是用户说的"左右帧率开关都失效"。 */
-    static char kWinAnimMini, kWinAnimMiniAudio;
-    DIAnimView *miniAnim = objc_getAssociatedObject(win, &kWinAnimMini);
-    if (!miniAnim) {
-        miniAnim = [[DIAnimView alloc] initWithFrame:CGRectZero];
-        miniAnim.miniMode = YES;
-        objc_setAssociatedObject(win, &kWinAnimMini, miniAnim, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    DIAnimView *miniAudio = objc_getAssociatedObject(win, &kWinAnimMiniAudio);
-    if (!miniAudio) {
-        miniAudio = [[DIAnimView alloc] initWithFrame:CGRectZero];
-        miniAudio.miniMode = YES;
-        miniAudio.side = 1;
-        objc_setAssociatedObject(win, &kWinAnimMiniAudio, miniAudio, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    /* 2.9.15: 闸门回到"是不是音乐岛"这一个判据。
-       2.9.14 加的尺寸白名单反而把右侧素材自己挡死了: 小岛的音频位经常单独挂在
-       37x37 的 accessory 容器上(359 日志有 SBSystemApertureContainerView 36.67x36.67
-       @285.67), 宽 37 < 100 被判成"非小岛" → 左右两层每轮都被撤掉, 用户看到的就是
-       "小岛右侧的素材都不显示了"。通知岛的问题改用"视频层只挂音乐岛"根治。 */
-    BOOL cleanMusic = musicHost;
-    for (DIAnimView *mv in @[miniAnim, miniAudio]) {
-        /* 2.8.19: 非音乐岛(来电/充电/通知)不挂歌词岛的两层帧率素材 */
-        if (!enabled || gRecordingActive || !cleanMusic) {
-            if (mv.superview) { [mv removeFromSuperview]; mv.hidden = YES; }
-            if (mv.iv.image) mv.iv.image = nil;
-            mv.link.paused = YES;
-            continue;
-        }
-        if (mv.superview != matRoot) {
-            [mv removeFromSuperview];
-            [matRoot addSubview:mv];
-            mv.hidden = YES;
-            mv.iv.image = nil;
-        }
-        mv.link.paused = NO;
-    }
-
-    /* ---- 2.7.26: 小岛左右原生内容层(专辑/波形)按需隐藏 ----
-       帧率素材要盖在原生内容上, 所以对应那一侧的跨进程层必须先藏掉。
-       判据: 层的中心 x 在宿主中线哪一侧。只认音乐岛(充电/人脸等岛一律不动)。
-       2.8.21 三处修正(291 反馈"打开左侧专辑就整个隐藏了""通知岛背景一闪一闪"):
-        ① 闸门从 diMiniMusicActive 改成 musicHost(本函数已算好的音乐岛判定) ——
-           diMiniMusicActive 只查"树里有大跨进程层 + 在播", 通知岛的内容门户
-           画布也很大, 会被误判成音乐岛, 右侧内容层被藏 → 通知岛一闪一闪;
-        ② 藏层必须登记到 gDiOurHiddenLayers(diViewHasVisiblePortal 认登记层为可见) ——
-           否则藏掉左专辑门户层后音乐岛判定连锁失败, musicHost=NO, 左右素材
-           被一起撤掉, 整个岛空白(死锁);
-        ③ 只藏"附件级"小门户(≤64pt) —— 407x489 的跨进程 scene 层里画着整个岛的
-           内容(专辑+波形+歌词), 旧代码按左右半边把它也藏了, 同样整岛空白。 */
-    {
-        static char kHiddenPortals;
-        NSMutableArray *found = objc_getAssociatedObject(win, &kHiddenPortals) ?: [NSMutableArray array];
-        BOOL wantL = cleanMusic && miniAnimOn && miniAnim.superview && !miniAnim.hidden;
-        BOOL wantR = cleanMusic && miniAudioOn && miniAudio.superview && !miniAudio.hidden;
-        for (CALayer *l in found) {
-            if (l.isHidden) l.hidden = NO;
-            diUnmarkLayerHiddenByUs(l);   /* 还原后注销登记: 判定不再把它当可见 */
-        }
-        if (found.count) [found removeAllObjects];
-        if (wantL || wantR) {
-            CGFloat halfW = matRoot.bounds.size.width * 0.5;
-            NSMutableArray<CALayer *> *stack = [NSMutableArray arrayWithObject:matRoot.layer];
-            int guard = 0;
-            while (stack.count && guard++ < 300) {
-                CALayer *l = stack.firstObject; [stack removeObjectAtIndex:0];
-                NSString *cn = NSStringFromClass(l.class);
-                BOOL isPortal = [cn containsString:@"CAPortalLayer"] || [cn containsString:@"CALayerHost"];
-                if (isPortal && l.bounds.size.width <= 64.0 && l.bounds.size.height <= 64.0) {
-                    CGRect r = [matRoot.layer convertRect:l.bounds fromLayer:l];
-                    BOOL isAudioSide = (CGRectGetMidX(r) >= halfW);
-                    if ((isAudioSide && wantR) || (!isAudioSide && wantL)) {
-                        if (!l.isHidden) {
-                            l.hidden = YES;
-                            diMarkLayerHiddenByUs(l);
-                            static CFAbsoluteTime sPhT;
-                            if (CFAbsoluteTimeGetCurrent() - sPhT > 4.0) {
-                                sPhT = CFAbsoluteTimeGetCurrent();
-                                DLog(@"专辑遮罩藏原生门户层: %@ %.0fx%.0f 侧=%@ (岛 %.0fx%.0f)",
-                                     cn, l.bounds.size.width, l.bounds.size.height,
-                                     isAudioSide ? @"右" : @"左",
-                                     matRoot.bounds.size.width, matRoot.bounds.size.height);
-                            }
-                        }
-                        [found addObject:l];
-                    }
-                }
-                for (CALayer *s2 in l.sublayers) [stack addObject:s2];
-            }
-        }
-        objc_setAssociatedObject(win, &kHiddenPortals, found, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    /* 2.6.16: 遮罩层挂载 —— 只做最普通的 addSubview, 不再手动搬 layer。
-       v2.6.15 之前的写法是:
-           [maskV.layer removeFromSuperlayer];
-           [bestRoot.layer insertSublayer:maskV.layer below:albumLayer];
-           [bestRoot bringSubviewToFront:maskV];   // 这句又把 layer 挪回去
-           [bestRoot sendSubviewToBack:maskV];
-       把 UIView 的 layer 手动移出再插入, UIKit 的 subview 索引表就和 layer 树错位了,
-       系统下一次布局摸到野指针 → SpringBoard 崩 → 安全模式。这就是"触发安全模式"的根因。
-       现在遮罩用普通视图层级(封面图 + maskView), 放在岛容器里最底层即可, 不需要任何 layer hack。 */
-    /* 2.6.33: 遮罩探针 —— 只作为"挂在岛容器里的一根天线", 自己不画任何东西。
-       真正的蒙版由 DIMaskView.step 以 CALayer 形式挂到原生专辑图层上(albumLayer.mask)。
-       这里绝不做 addSubview 之外的任何层级操作, 也绝不 bringSubviewToFront。 */
-    static char kWinMask;
-    DIMaskView *maskV = objc_getAssociatedObject(win, &kWinMask);
-    if (!maskV) {
-        maskV = [[DIMaskView alloc] initWithFrame:CGRectZero];
-        maskV.hidden = YES;
-        objc_setAssociatedObject(win, &kWinMask, maskV, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    /* 2.6.39: 遮罩只覆盖"小岛左侧专辑"那一块 (0,0,h,h), 自己算自己的 frame。
-       挂载只做最普通 addSubview + 顶到最上 —— 因为这块玻璃本身就是"专辑的替代品",
-       原生专辑被它整个盖住(玻璃内部是不透明的专辑画面), 所以不会出现两份。 */
-    /* 2.8.19: 遮罩探针只允许挂在"音乐小岛"上。
-       展开岛 / 来电 / 充电 / 通知 一律不挂 —— 之前这个探针按 window 复用、
-       跟着 bestRoot 搬来搬去, 上一块玻璃(专辑画面+遮罩)会被原地搬到来电卡片上,
-       就是用户 289 说的"展开岛你做的那个遮挡在电话界面走显示了"。
-       2.8.22: 探针跟着 matRoot(音乐岛)走, 与"视频挂最新岛"彻底解耦。 */
-    /* 2.8.57: 展开态封面实际在跨进程 CALayerHost 内；当前探针只认
-       26x22 accessory，会额外叠一张小专辑。未找到真实大专辑前不挂展开探针。 */
-    BOOL maskHost = musicHost && matRoot.bounds.size.width <= 240.0
-        && matRoot.bounds.size.height <= 62.0;
-    if (!maskHost) {
-        /* 只隐藏、不 removeFromSuperview —— 拆了 superview 后探针会在下一帧
-           判定"宿主没了"而整体 teardown, 把小岛那份缓存(封面/方块/尺寸)一起清掉,
-           缩回小岛就得重新扫描两帧, 又会出现一次"方形 → 遮罩"。hidden 的视图
-           在任何宿主上都不会画出来, 留着反而能让缩回时第一帧直接按缓存画回去。 */
-        if (!maskV.hidden) maskV.hidden = YES;
-        maskV.link.paused = YES;
-    } else {
-    if (maskV.superview != matRoot) {
-        [maskV removeFromSuperview];
-        [matRoot addSubview:maskV];
-        maskV.hidden = YES;
-    }
-    /* 2.8.21: 玻璃和「左侧专辑」帧率素材都占专辑位。素材开着的时候玻璃让到素材
-       下面 —— 否则不透明的玻璃会把素材整个盖住(用户开左侧专辑动画看不到素材)。
-       素材不透明 → 素材赢; 素材半透明 → 两者叠加。step 里的 bringSubviewToFront
-       有同样的让步(见 DIMaskView.step), 两边保持一致才不会被顶乱。 */
-    if (miniAnimOn && miniAnim.superview == matRoot && maskV.superview == matRoot) {
-        NSUInteger mi = [matRoot.subviews indexOfObject:miniAnim];
-        NSUInteger gi = [matRoot.subviews indexOfObject:maskV];
-        if (gi != NSNotFound && mi != NSNotFound && gi > mi) {
-            [matRoot insertSubview:maskV belowSubview:miniAnim];
-        }
-    } else {
-        [matRoot bringSubviewToFront:maskV];
-    }
-    maskV.link.paused = NO;
-    }
-
-    if (musicHost) animV.link.paused = NO;
-    /* 2.8.19: 音频同步无条件调用 —— 函数内部会判音乐岛, 非音乐岛走"还原"分支,
-       把之前挖的洞和被藏的波形放回去(来电/充电界面不能被我们的掩码影响)。
-       2.8.22: 跟着 matRoot 跑; 音乐停了(matRoot 没了)对旧岛再跑一次还原,
-       否则洞和藏层会留在最后一个音乐岛上。 */
-    static __weak UIView *sSpecRoot;
-    if (matRoot) { syncNativeSpectrum(matRoot); sSpecRoot = matRoot; }
-    else if (sSpecRoot) { gSpecForceNext = YES; syncNativeSpectrum(sSpecRoot); sSpecRoot = nil; }
-}
+}   /* ← 由 KZSA 补上函数结尾（原函数此处之后是其它模块的代码） */
 
 
 /* ============================================================================
- * 以下为 KZSA 追加的桥接代码（不是漂流岛原文，位于文件末尾，不改动上方任何一行）
+ * 以下为 KZSA 追加的桥接代码（不是漂流岛原文，位于末尾，不改动上方任何一行）
  * ========================================================================== */
 void DIVendorAttachHost(UIView *host) { if (host) attach(host); }
 void DIVendorUpdateWindow(UIWindow *win) { if (win) updateSingleVideo(win); }
