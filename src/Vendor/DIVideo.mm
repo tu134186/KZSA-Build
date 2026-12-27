@@ -100,6 +100,9 @@ static int diColorModeCompose(int raw, BOOL flow) {
     return flow ? 2 : 1;
 }
 
+/* ===== 照抄自 Tweak.mm 第 1709 行：前向声明 ===== */
+static CALayer *diFindAudioLayer(UIView *host); // 前向声明: syncFrameToHost 的"无音乐隐藏"判据使用
+
 /* ===== 照抄自 Tweak.mm 第 1619~1627 行：DIVideoView 接口 ===== */
 @interface DIVideoView : UIView
 @property (nonatomic, strong) AVQueuePlayer *player;

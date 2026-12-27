@@ -10,6 +10,7 @@
 #pragma mark - 全局状态定义
 
 BOOL enabled = YES;
+BOOL smallEdgeOn = NO;   // 漂流岛 470 行：小岛边框流光（已移除，恒关）
 BOOL hideNoMusic = NO;
 BOOL notifyBgOff = YES;      // 通知岛保持原生（不铺背景）
 BOOL recOn = NO;
