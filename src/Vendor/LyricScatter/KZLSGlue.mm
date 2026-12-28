@@ -147,35 +147,78 @@ static NSArray<UIView *> *diCollectTextCandidates(UIView *root) {
 
 #pragma mark - 原码：文字 hook（Tweak.mm diActivityTextLayout / diActivityInstallTextHook，原样）
 
+/* 原码 diActivityAncestorVC（原样） */
+static UIViewController *diActivityAncestorVC(UIView *view) {
+    SEL vcSel = NSSelectorFromString(@"_viewControllerForAncestor");
+    if (!vcSel || ![view respondsToSelector:vcSel]) return nil;
+    @try {
+        return ((UIViewController *(*)(id, SEL))objc_msgSend)(view, vcSel);
+    } @catch (__unused NSException *e) { return nil; }
+}
+
+/* 原码 diActivityClassNames（原样） */
+static NSArray<NSString *> *diActivityClassNames(void) {
+    return @[@"MRUFlippingArtworkView", @"MRUActivityArtworkView", @"MRUArtworkView"];
+}
+
+/* 原码 diActivityTextApply 末尾那两行，抽出来给两个 hook 共用 */
+static void KZTextApplyTail(UIView *root) {
+    NSArray<UIView *> *cands = diCollectTextCandidates(root);
+    diLSWriteLyric(root, cands);
+}
+
+/* 原码 diActivityTextLayout（原样） */
 static IMP gKZTextLayoutOrig;
-static void KZTextLayoutHook(id self, SEL cmd) {
+static void diActivityTextLayout(id self, SEL cmd) {
     if (gKZTextLayoutOrig) ((void (*)(id, SEL))gKZTextLayoutOrig)(self, cmd);
     @try {
         if ([self isKindOfClass:UIViewController.class]) {
             UIViewController *vc = (UIViewController *)self;
-            if (vc.isViewLoaded) {
-                UIView *root = vc.view;
-                /* ↓ 这两行就是原码 diActivityTextApply 末尾做的事:
-                     收集被判为「文字层」的标签, 再交给 diLSWriteLyric 挑歌词 */
-                NSArray<UIView *> *cands = diCollectTextCandidates(root);
-                diLSWriteLyric(root, cands);
-            }
+            if (vc.isViewLoaded) KZTextApplyTail(vc.view);
         }
     } @catch (__unused NSException *e) {}
 }
 
-/* 2.8.86: 独立安装, 可重试 —— 类要等展开过第一次才注册 */
+/* 原码 diActivityLayout —— 岛素材视图每次 layout 补一次文字处理（0.3s 节流）。
+   去掉的是跟专辑遮罩有关的那两行，文字这段一字未改。 */
+static IMP gKZArtworkLayoutOrig;
+static void diActivityLayout(id self, SEL cmd) {
+    if (gKZArtworkLayoutOrig) ((void (*)(id, SEL))gKZArtworkLayoutOrig)(self, cmd);
+    @try {
+        static CFAbsoluteTime tText;
+        CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+        CFTimeInterval gap = 0.3;
+        if (now - tText > gap) {
+            UIViewController *vc = diActivityAncestorVC((UIView *)self);
+            if (vc && vc.isViewLoaded) { tText = now; KZTextApplyTail(vc.view); }
+        }
+    } @catch (__unused NSException *e) {}
+}
+
+/* 原码 diActivityInstallTextHook（原样）+ diActivityInstall 里挂素材布局那一段 */
 static void KZInstallTextHook(void) {
     static BOOL hooked;
     if (hooked) return;
     Class vcCls = NSClassFromString(@"MRUActivityNowPlayingViewController");
-    if (!vcCls) return;
-    SEL sel = @selector(viewDidLayoutSubviews);
-    if (!class_getInstanceMethod(vcCls, sel)) return;
-    MSHookMessageEx(vcCls, sel, (IMP)KZTextLayoutHook, &gKZTextLayoutOrig);
-    hooked = YES;
-    diMruFileLog([NSString stringWithFormat:@"text hook 已装 %@ (orig=%@)",
-        NSStringFromClass(vcCls), gKZTextLayoutOrig ? @"有" : @"无"]);
+    if (vcCls) {
+        SEL sel = @selector(viewDidLayoutSubviews);
+        if (class_getInstanceMethod(vcCls, sel))
+            MSHookMessageEx(vcCls, sel, (IMP)diActivityTextLayout, &gKZTextLayoutOrig);
+    }
+    /* 原码按优先级取第一个存在的素材类 */
+    for (NSString *name in diActivityClassNames()) {
+        Class c = NSClassFromString(name);
+        if (![c isSubclassOfClass:UIView.class]) continue;
+        Method m = class_getInstanceMethod(c, @selector(layoutSubviews));
+        if (!m) continue;
+        MSHookMessageEx(c, @selector(layoutSubviews), (IMP)diActivityLayout, &gKZArtworkLayoutOrig);
+        break;
+    }
+    if (vcCls || gKZArtworkLayoutOrig) {
+        hooked = YES;
+        diMruFileLog([NSString stringWithFormat:@"text hook 已装 vc=%@ art=%@",
+            gKZTextLayoutOrig ? @"有" : @"无", gKZArtworkLayoutOrig ? @"有" : @"无"]);
+    }
 }
 
 #pragma mark - 两个入口
