@@ -81,7 +81,7 @@
 
 
 // ============================================================================
-// 歌词掉落页：这个模块（DriftIsland 的 DILyricScatter373）读的是它自己的偏好域
+// 歌词粒子页：这个模块（DriftIsland 的 DILyricScatter373）读的是它自己的偏好域
 // xc.lzsxcl.dynamic.prefs，所以本页直接读写那个域，模块代码一行不改就能生效。
 // ============================================================================
 static NSString *const kKZLyricDomain = @"xc.lzsxcl.dynamic.prefs";
