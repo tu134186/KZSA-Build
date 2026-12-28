@@ -41,6 +41,7 @@ static UIColor *diColorFromHexStr(NSString *hex, UIColor *def) {
 
 @interface PSTableCell (DIFxColorAdd)
 @property (nonatomic, readonly) UILabel *titleLabel;
+@property (nonatomic, readonly) UILabel *valueLabel;
 @end
 
 /* ------------------------- 原码：DIFxColorBridge（原样） ------------------------- */
@@ -180,7 +181,14 @@ static DIFxColorBridge *gDIFxColorBridge = nil;
         _diChip.backgroundColor = diColorFromHexStr(hex, UIColor.whiteColor);
     else
         _diChip.backgroundColor = [UIColor colorWithWhite:0.85 alpha:1.0];
-    self.titleLabel.text = specifier.name;
+    /* 原版 diIslandColorSpec 的做法：把 hex 拼进标题，右边只留色块。
+       我们这行是 plist 加载的, PSTableCell 还会在右侧画一次取值 —— 隐藏它, 否则跟色块重叠。 */
+    NSString *upper = [hex isKindOfClass:NSString.class] ? [hex uppercaseString] : @"";
+    if (upper.length && ![upper hasPrefix:@"#"]) upper = [@"#" stringByAppendingString:upper];
+    self.titleLabel.text = upper.length
+        ? [NSString stringWithFormat:@"%@   %@", specifier.name, upper]
+        : specifier.name;
+    @try { self.valueLabel.text = @""; } @catch (__unused NSException *e) {}
     self.titleLabel.textColor = [UIColor systemBlueColor];
     self.titleLabel.textAlignment = NSTextAlignmentLeft;
     [self setNeedsLayout];
