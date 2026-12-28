@@ -55,7 +55,7 @@ jobs:
           set -e
           sudo apt-get update -qq
           # 注意：Ubuntu 仓库里没有 ldid，只能自己编（下面那段）
-          sudo apt-get install -y -qq clang lld g++ dpkg-dev fakeroot xz-utils make perl git \
+          sudo apt-get install -y -qq clang lld llvm g++ dpkg-dev fakeroot xz-utils make perl git \
                                    pkg-config libplist-dev libssl-dev zlib1g-dev
           echo "--- 工具链版本 ---"
           clang --version | head -2
@@ -85,6 +85,24 @@ jobs:
           else
             echo "SDK 已在缓存里: $(ls "$HOME/theos/sdks")"
           fi
+          # Theos 在 Linux 上会去 $THEOS/toolchain/linux/iphone/bin 找工具，
+          # 但官方不再提供这个目录 —— 用系统 clang / ld64.lld 建一组软链当「工具链」
+          TC="$HOME/theos/toolchain/linux/iphone/bin"
+          mkdir -p "$TC"
+          pick() { for c in "$@"; do if [ -x "$c" ]; then echo "$c"; return; fi; done; }
+          AR=$(pick "$(command -v llvm-ar)" /usr/bin/llvm-ar-* /usr/bin/llvm-ar)
+          RANLIB=$(pick "$(command -v llvm-ranlib)" /usr/bin/llvm-ranlib-* /usr/bin/llvm-ranlib)
+          STRIP=$(pick "$(command -v llvm-strip)" /usr/bin/llvm-strip-* /usr/bin/llvm-strip)
+          NM=$(pick "$(command -v llvm-nm)" /usr/bin/llvm-nm-* /usr/bin/llvm-nm)
+          ln -sf "$(command -v clang)"   "$TC/clang"
+          ln -sf "$(command -v clang++)" "$TC/clang++"
+          ln -sf /usr/bin/ld64.lld       "$TC/ld"
+          ln -sf "$(command -v ldid)"    "$TC/ldid"
+          if [ -n "$AR" ]; then ln -sf "$AR" "$TC/ar"; fi
+          if [ -n "$RANLIB" ]; then ln -sf "$RANLIB" "$TC/ranlib"; fi
+          if [ -n "$STRIP" ]; then ln -sf "$STRIP" "$TC/strip"; fi
+          if [ -n "$NM" ]; then ln -sf "$NM" "$TC/nm"; fi
+          ls -l "$TC" || true
           touch "$HOME/theos/.kzsa-cache-ok"
 
       - name: Fix script permissions
