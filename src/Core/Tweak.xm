@@ -207,6 +207,12 @@ static void KZTick(void) {
     if (!on) {
         if (gSwitchWasOn) {
             gSwitchWasOn = NO;
+            // 2.9.11：这里必须把 gWasActive 清掉！
+            // 旧代码只停了 displaylink 却留着 gWasActive=YES，录屏中关掉再打开时，
+            // 后面 `if (!gWasActive)` 那一段永远进不去 → KZStartDanceLink 不会被调用，
+            // 动画和岛位置同步就再也不动了（GPT 审阅指出的 P1）。
+            gWasActive = NO;
+            KZSetActiveSince(0);
             KZStopDanceLink();
             KZRemoveAllEyes();
             KZReleaseDanceFrames();
@@ -282,6 +288,7 @@ static void KZTick(void) {
 static void KZReapply(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         KZPrefCacheClear();
+        KZTick();          // 2.9.11：改完设置立刻按新配置跑一次（不用等下一次 0.5 秒轮询）
         KZOnceReset();
         // 2.9.11：只有「素材名/目录」真的变了才重读帧；调大小/速度/位置不再重读 200 张 PNG
         KZInvalidateDanceFramesIfMaterialChanged();

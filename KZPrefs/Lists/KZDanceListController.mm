@@ -173,8 +173,16 @@ static NSString *KZDanceNameFromImageURLs(NSArray<NSURL *> *urls) {
         }
         NSFileManager *fm = [NSFileManager defaultManager];
         NSString *dir = [root stringByAppendingPathComponent:name];
-        if ([fm fileExistsAtPath:dir]) [fm removeItemAtPath:dir error:nil];
-        if (![fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil]) {
+        // 2.9.11：事务式导入。旧写法先删掉同名目录再写新图，一旦新素材全都解码失败，
+        // 旧素材已经没了 → 用户手里能用的素材永久丢失。现在先写进临时目录，
+        // 全部成功后再原子换上去；失败就删临时目录，旧素材原封不动。
+        NSString *tmpDir = [root stringByAppendingPathComponent:
+                            [NSString stringWithFormat:@".%@.new", name]];
+        NSString *bakDir = [root stringByAppendingPathComponent:
+                            [NSString stringWithFormat:@".%@.old", name]];
+        [fm removeItemAtPath:tmpDir error:nil];
+        [fm removeItemAtPath:bakDir error:nil];
+        if (![fm createDirectoryAtPath:tmpDir withIntermediateDirectories:YES attributes:nil error:nil]) {
             KZShowAlert(ss, @"导入失败", @"建不了素材文件夹，换个名字试试");
             return;
         }
@@ -187,17 +195,31 @@ static NSString *KZDanceNameFromImageURLs(NSArray<NSURL *> *urls) {
                 UIImage *norm = KZNormalizeFrame(img);
                 NSData *png = norm ? UIImagePNGRepresentation(norm) : nil;
                 if (!png.length) continue;
-                NSString *f = [dir stringByAppendingPathComponent:
+                NSString *f = [tmpDir stringByAppendingPathComponent:
                                [NSString stringWithFormat:@"replay%ld.png", (long)(wrote + 1)]];
                 if (![png writeToFile:f atomically:YES]) continue;
                 wrote++;
             }
         }
         if (wrote == 0) {
-            [fm removeItemAtPath:dir error:nil];
-            KZShowAlert(ss, @"导入失败", @"图片都读不出来，换一个素材试试");
+            [fm removeItemAtPath:tmpDir error:nil];
+            KZShowAlert(ss, @"导入失败", @"图片都读不出来，换一个素材试试（原来的素材没动）");
             return;
         }
+        // 换上去：旧目录先改名备份 → 新目录改名就位 → 成功再删备份；中间任何一步失败都回滚
+        BOOL hadOld = [fm fileExistsAtPath:dir];
+        if (hadOld && ![fm moveItemAtPath:dir toPath:bakDir error:nil]) {
+            [fm removeItemAtPath:tmpDir error:nil];
+            KZShowAlert(ss, @"导入失败", @"旧素材正在使用中，稍后再试一次");
+            return;
+        }
+        if (![fm moveItemAtPath:tmpDir toPath:dir error:nil]) {
+            if (hadOld) [fm moveItemAtPath:bakDir toPath:dir error:nil];   // 回滚
+            [fm removeItemAtPath:tmpDir error:nil];
+            KZShowAlert(ss, @"导入失败", @"素材没能就位，原来的素材已经还原");
+            return;
+        }
+        if (hadOld) [fm removeItemAtPath:bakDir error:nil];
         KZPrefSet(kKZKeyDanceRoot, root);
         KZPrefSet(kKZKeyDanceSet, name);
         KZPost();
