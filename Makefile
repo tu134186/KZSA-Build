@@ -8,7 +8,7 @@ include $(THEOS)/makefiles/common.mk
 SUBPROJECTS += KZPrefs
 
 TWEAK_NAME = KZSA
-KZSA_FILES = src/Common/KZCommon.mm src/Core/Tweak.xm src/Eye/KZEye.xm src/Dance/KZDance.xm src/Vendor/LyricScatter/KZLSGlue.mm src/Vendor/IslandText/KZExpTextGlue.mm src/Vendor/IslandText/KZExpTextExport.mm
+KZSA_FILES = src/Common/KZCommon.mm src/Core/Tweak.xm src/Eye/KZEye.xm src/Dance/KZDance.xm src/Vendor/LyricScatter/KZLSGlue.mm src/Vendor/IslandText/KZExpTextGlue.mm src/Vendor/IslandText/KZExpTextExport.mm src/Vendor/AlbumMask/KZAlbumMaskGlue.mm
 KZSA_CFLAGS = -fobjc-arc -Wno-unused-function -Wno-unused-variable -Wno-comment
 KZSA_FRAMEWORKS = UIKit Foundation QuartzCore AVFoundation ImageIO CoreMedia CoreGraphics
 
