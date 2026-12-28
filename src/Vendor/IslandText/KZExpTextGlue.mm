@@ -88,7 +88,7 @@ static BOOL diMruPrefOn(void) { return NO; }
 
 #pragma mark - 歌词粒子那边提供的一句（跨编译单元）
 
-extern void KZLSWriteLyricBridge(UIView *root, NSArray *stable);
+extern "C" void KZLSWriteLyricBridge(UIView *root, NSArray *stable);
 
 /* 原码里所有 diLSWriteLyric(root, stable) 都调这个同名包装 */
 #define KZLSWriteLyric(root, stable) KZLSWriteLyricBridge((root), (stable))
@@ -110,7 +110,7 @@ static NSArray<NSString *> *diActivityClassNames(void) {
 static IMP gKZArtworkLayoutOrig;
 static void *KZArtworkLayoutThunk(void) { return (void *)diActivityLayout; }
 
-void KZExpTextInstall(void) {
+extern "C" void KZExpTextInstall(void) {
     static BOOL hooked;
     if (hooked) return;
     diActivityInstallTextHook();          /* 原码函数：hook MRUActivityNowPlayingViewController + UILabel */
