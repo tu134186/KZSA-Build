@@ -13,6 +13,12 @@ concurrency:
   group: kzsa-build
   cancel-in-progress: false
 
+env:
+  # 关掉 brew 每次自更新/清理，省 20~60 秒
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+  HOMEBREW_NO_INSTALL_CLEANUP: '1'
+  HOMEBREW_NO_ENV_HINTS: '1'
+
 jobs:
   build:
     runs-on: macos-15
@@ -43,15 +49,47 @@ jobs:
           clang -fobjc-arc -Wall -framework Foundation -I KZPrefs/Zip KZPrefs/Zip/KZZip.m tests/ziptest.m -lz -o /tmp/kzsaziptest
           /tmp/kzsaziptest /tmp/kzsa-zips
 
+      # 缓存 theos 本体 + SDK：命中就跳过两个 git clone（原来最慢的一步）
+      - name: Cache Theos + SDKs
+        uses: actions/cache@v4
+        with:
+          path: ~/theos
+          key: theos-${{ runner.os }}-v3
+
+      # 缓存 brew 下载的 bottle，重复安装秒过
+      - name: Cache Homebrew downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Homebrew/downloads
+          key: brew-dl-${{ runner.os }}-ldid-xz-dpkg-v1
+
       - name: Install build dependencies
         run: |
-          git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
-          brew install ldid xz dpkg
-          if ! find "$HOME/theos/sdks" -maxdepth 1 -name '*.sdk' -type d | grep -q .; then
-            git clone --depth 1 https://github.com/theos/sdks.git "$RUNNER_TEMP/theos-sdks"
-            cp -R "$RUNNER_TEMP/theos-sdks/"*.sdk "$HOME/theos/sdks/"
+          if [ -f "$HOME/theos/.kzsa-cache-ok" ]; then
+            echo "::notice::theos 缓存命中，跳过克隆"
+          else
+            echo "::notice::theos 缓存未命中，开始克隆"
+            rm -rf "$HOME/theos"
+            git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
           fi
+          for f in ldid xz dpkg; do
+            if brew list --formula "$f" >/dev/null 2>&1; then
+              echo "$f 已安装"
+            else
+              brew install "$f"
+            fi
+          done
+          if ! find "$HOME/theos/sdks" -maxdepth 1 -name '*.sdk' -type d | grep -q .; then
+            echo "::notice::SDK 缺失，只取最新一个"
+            git clone --depth 1 https://github.com/theos/sdks.git "$RUNNER_TEMP/theos-sdks"
+            newest=$(ls -d "$RUNNER_TEMP"/theos-sdks/*.sdk | sort -V | tail -1)
+            echo "使用 SDK: $(basename "$newest")"
+            cp -R "$newest" "$HOME/theos/sdks/"
+          else
+            echo "SDK 已在缓存里: $(ls "$HOME/theos/sdks")"
+          fi
+          touch "$HOME/theos/.kzsa-cache-ok"
 
       - name: Fix script permissions
         run: chmod 755 layout/DEBIAN/postinst || true
