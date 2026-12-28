@@ -16,6 +16,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
+#import <substrate.h>
 #import <dlfcn.h>
 
 #pragma mark - 补齐 DriftIsland 的 6 个外部符号（原样搬自 Tweak.mm）
@@ -116,6 +117,93 @@ static void diMruFileLog(NSString *line) { KZLyricFileLog(@"MRU", line); }
 
 #include "DILyricScatter373.inc"
 
+#pragma mark - 原码：文字候选筛选（DriftIsland Tweak.mm diTextIsClock/diTextHasLabelChild/diTextIsCandidate，原样）
+
+/* 时间戳(01:23 / -0:45)不是歌词, 不参与移动 */
+static BOOL diTextIsClock(NSString *t) {
+    if (!t.length) return NO;
+    static NSRegularExpression *re;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        re = [NSRegularExpression regularExpressionWithPattern:@"^\\s*-?\\d{1,2}:\\d{2}\\s*$"
+                                                       options:0 error:NULL];
+    });
+    return [re firstMatchInString:t options:0 range:NSMakeRange(0, t.length)] != nil;
+}
+static BOOL diTextHasLabelChild(UIView *v, int depth) {
+    if (depth < 0) return NO;
+    for (UIView *c in v.subviews) {
+        if ([c isKindOfClass:UILabel.class]) return YES;
+        if (diTextHasLabelChild(c, depth - 1)) return YES;
+    }
+    return NO;
+}
+static BOOL diTextIsCandidate(UIView *v, UIView *root) {
+    if (!v || v == root || v.hidden || v.alpha < 0.05 || !v.window) return NO;
+    CGSize s = v.bounds.size;
+    /* 2.8.86: 放宽到 12x6 ~ 90 高 —— 歌词常是 20~40 高的多行容器,
+       上一版卡在 60, MRU 里稍微大一点的文字块整块被漏掉。 */
+    if (s.width < 12 || s.height < 6 || s.height > 90) return NO;
+    NSString *cn = NSStringFromClass(v.class);
+    /* 2.8.91: 头部容器整块可能比 root 还宽, 单独放行 */
+    BOOL headerLike = [cn containsString:@"Header"];
+    if (!headerLike && s.width > root.bounds.size.width * 0.96) return NO;
+    BOOL isUILabel = [v isKindOfClass:UILabel.class];
+    BOOL nameLike = [cn containsString:@"Label"] || [cn containsString:@"Text"]
+                 || headerLike || [cn containsString:@"Marquee"];
+    if (!isUILabel && !nameLike) return NO;
+    /* 自定义容器(标题+歌词的竖排栈)也收 —— 但必须真的装着文字 */
+    if (!isUILabel && ![cn containsString:@"Label"] && !diTextHasLabelChild(v, 3)) return NO;
+    if (isUILabel && diTextIsClock(((UILabel *)v).text)) return NO;
+    return YES;
+}
+
+/* 原码 diActivityTextApply 里的收集循环，原样摘出来单独用 */
+static NSArray<UIView *> *diCollectTextCandidates(UIView *root) {
+    NSMutableArray<UIView *> *cands = [NSMutableArray array];
+    NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:root];
+    NSUInteger budget = 1200;
+    while (stack.count && budget--) {
+        UIView *v = stack.lastObject; [stack removeLastObject];
+        if (v != root && diTextIsCandidate(v, root)) [cands addObject:v];
+        for (UIView *c in v.subviews) [stack addObject:c];
+    }
+    return cands;
+}
+
+#pragma mark - 原码：文字 hook（Tweak.mm diActivityTextLayout / diActivityInstallTextHook，原样）
+
+static IMP gKZTextLayoutOrig;
+static void KZTextLayoutHook(id self, SEL cmd) {
+    if (gKZTextLayoutOrig) ((void (*)(id, SEL))gKZTextLayoutOrig)(self, cmd);
+    @try {
+        if ([self isKindOfClass:UIViewController.class]) {
+            UIViewController *vc = (UIViewController *)self;
+            if (vc.isViewLoaded) {
+                UIView *root = vc.view;
+                /* ↓ 这两行就是原码 diActivityTextApply 末尾做的事:
+                     收集被判为「文字层」的标签, 再交给 diLSWriteLyric 挑歌词 */
+                NSArray<UIView *> *cands = diCollectTextCandidates(root);
+                diLSWriteLyric(root, cands);
+            }
+        }
+    } @catch (__unused NSException *e) {}
+}
+
+/* 2.8.86: 独立安装, 可重试 —— 类要等展开过第一次才注册 */
+static void KZInstallTextHook(void) {
+    static BOOL hooked;
+    if (hooked) return;
+    Class vcCls = NSClassFromString(@"MRUActivityNowPlayingViewController");
+    if (!vcCls) return;
+    SEL sel = @selector(viewDidLayoutSubviews);
+    if (!class_getInstanceMethod(vcCls, sel)) return;
+    MSHookMessageEx(vcCls, sel, (IMP)KZTextLayoutHook, &gKZTextLayoutOrig);
+    hooked = YES;
+    diMruFileLog([NSString stringWithFormat:@"text hook 已装 %@ (orig=%@)",
+        NSStringFromClass(vcCls), gKZTextLayoutOrig ? @"有" : @"无"]);
+}
+
 #pragma mark - 两个入口
 
 // SpringBoard 侧：装定时器、开始读歌词生成粒子（内部幂等，重复调用无副作用）
@@ -123,23 +211,8 @@ void KZLyricInstall(void) {
     @try { diLSInstall(); } @catch (__unused NSException *e) {}
 }
 
-// MRU 侧：先把「桌面歌词」模块挂上（原码的歌词来源），再把岛上当前那句写出去
-extern "C" void KZStripAttach(UIView *host);
+// MRU 侧：原码就是在 MRUActivityNowPlayingViewController 的 viewDidLayoutSubviews 里
+// 把当前歌词写出去。这里只负责把那个 hook 装上（可重试），不再自己扫窗口。
 void KZLyricSyncFromMRU(void) {
-    static CFAbsoluteTime last = 0;
-    CFAbsoluteTime now = CACurrentMediaTime();
-    if (now - last < 0.4) return;
-    last = now;
-    __block UIView *root = nil;
-    diForEachWindow(^(UIWindow *w) {
-        if (root) return;
-        if (w.hidden || w.bounds.size.width < 2) return;
-        root = w.rootViewController.view ?: w;
-    });
-    if (!root) return;
-    /* KZSA 2.9.4: 原码的歌词条（DIDesktopLyric373.inc，照搬 DIPlayerEntry.mm）。
-       它是「屏幕下方那条歌词」= 整棵视图树里最靠下的一个标签,
-       正好被 diLSWriteLyric 挑中; 没有它, 挑到的就是岛上的时间/分隔符。 */
-    @try { KZStripAttach(root); } @catch (__unused NSException *e) {}
-    @try { diLSWriteLyric(root, nil); } @catch (__unused NSException *e) {}
+    @try { KZInstallTextHook(); } @catch (__unused NSException *e) {}
 }
