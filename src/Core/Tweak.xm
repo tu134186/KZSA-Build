@@ -64,6 +64,7 @@ static NSInteger kzMax(id self, SEL _cmd) {
 
 // 歌词粒子模块（代码来自 DriftIsland 3.2.90，见 src/Vendor/LyricScatter/）
 extern void KZLyricInstall(void);
+extern void KZIslandBGInstall(void);   // 灵动背景模块（DriftIsland 第1章移植）
 extern void KZLyricSyncFromMRU(void);
 static BOOL KZIsMRUProcess(void) {
     NSString *b = [NSBundle mainBundle].bundleIdentifier;
@@ -149,6 +150,7 @@ static void KZLogCapRec(void) {
 static void KZTick(void) {
     if (KZIsMRUProcess()) { KZLyricSyncFromMRU(); return; }   // MRU 进程：只负责把歌词写出去
     KZLyricInstall();                                          // SpringBoard：装歌词粒子
+    KZIslandBGInstall();                                       // 灵动背景：星空/彩色岛/边框/发光/素材位
     KZCVLogFlush(NO);
     KZReportCaught();
     KZInstall();

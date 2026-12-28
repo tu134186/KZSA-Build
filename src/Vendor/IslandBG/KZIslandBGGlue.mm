@@ -23953,6 +23953,9 @@ static void diRhythmEnsure(void) {
    这里只调本模块（边框/发光/星空/粒子背景/彩色岛）需要的那几个，其余 DriftIsland
    功能（律动、封面、播放器、锁屏、录屏右槽…）一行都不装。 */
 extern "C" void KZIslandBGInstall(void) {
+    static BOOL kzInstalled = NO;
+    if (kzInstalled) return;
+    kzInstalled = YES;
     @autoreleasepool {
         @try { refreshPrefs(); } @catch (__unused NSException *e) {}
         @try { diInstallDisplayPower328(); } @catch (__unused NSException *e) {}
