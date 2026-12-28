@@ -58,6 +58,12 @@ static NSString *diMruSharedDir(void) {
 }
 
 /* ---- 配套原码 ---- */
+/* 原码 Tweak.mm:39/45 的两个常量；偏好域接线到我们自己的（原码是 com.abgg332.driftisland） */
+static NSString *const kDomain = @"xc.lzsxcl.dynamic.prefs";
+static NSString *const kMaskDir = @"/var/mobile/灵动岛/遮罩素材";
+/* 原码里大小写不一致，统一到 DIAlbumMask.mm 里已经编进来的那个函数 */
+#define diMaskListAssets DIMaskListAssets
+
 #include "DIVersion.h"
 #include "KZSpinDeps.inc"
 #include "DISpinPlayback352.inc"
