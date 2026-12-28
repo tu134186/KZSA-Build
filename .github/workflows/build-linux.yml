@@ -54,15 +54,21 @@ jobs:
         run: |
           set -e
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang ldid dpkg-dev fakeroot xz-utils make perl git libplist-dev libssl-dev zlib1g-dev
-          # 万一 apt 里没有 ldid，就从源码编一个（Theos 签名要用）
+          # 注意：Ubuntu 仓库里没有 ldid，只能自己编（下面那段）
+          sudo apt-get install -y -qq clang lld g++ dpkg-dev fakeroot xz-utils make perl git \
+                                   pkg-config libplist-dev libssl-dev zlib1g-dev
+          echo "--- 工具链版本 ---"
+          clang --version | head -2
+          ls /usr/bin | grep -E '^(ld64\.lld|ld\.lld|lld)$' || true
+
           if ! command -v ldid >/dev/null 2>&1; then
-            echo "从源码编译 ldid"
+            echo "::notice::从源码编译 ldid（Ubuntu 仓库没有这个包）"
+            rm -rf /tmp/ldid-src
             git clone --depth 1 https://github.com/ProcursusTeam/ldid /tmp/ldid-src
             make -C /tmp/ldid-src -j"$(nproc)"
-            sudo cp /tmp/ldid-src/ldid /usr/local/bin/ldid
+            sudo install -m755 /tmp/ldid-src/ldid /usr/local/bin/ldid
           fi
-          ldid -h >/dev/null 2>&1 || ldid 2>&1 | head -3 || true
+          ldid 2>&1 | head -3 || true
 
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           if [ -f "$HOME/theos/.kzsa-cache-ok" ]; then
