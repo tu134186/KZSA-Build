@@ -21,33 +21,7 @@
 
 #pragma mark - 补齐 DriftIsland 的 6 个外部符号（原样搬自 Tweak.mm）
 
-// 诊断日志落盘（原版 RLog 是格式化宏；这里改成写文件，方便真机排障）
-static void KZLyricFileLog(NSString *tag, NSString *line) {
-    if (!line.length) return;
-    static NSString *path;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSString *d = @"/var/mobile/Library/Caches/com.minis.kzsa";
-        [[NSFileManager defaultManager] createDirectoryAtPath:d withIntermediateDirectories:YES
-                                 attributes:@{NSFilePosixPermissions: @0777} error:NULL];
-        path = [d stringByAppendingPathComponent:@"lyric.log"];
-    });
-    @try {
-        NSFileManager *fm = [NSFileManager defaultManager];
-        NSDictionary *at = [fm attributesOfItemAtPath:path error:NULL];
-        if ([at[NSFileSize] unsignedLongLongValue] > 300 * 1024) [fm removeItemAtPath:path error:NULL];
-        NSDateFormatter *df = [NSDateFormatter new];
-        df.dateFormat = @"HH:mm:ss.SSS";
-        NSString *out = [NSString stringWithFormat:@"[%@][%@] %@\n",
-                         [df stringFromDate:[NSDate date]], tag, line];
-        NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:path];
-        if (!h) { [out writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL]; return; }
-        [h seekToEndOfFile];
-        [h writeData:[out dataUsingEncoding:NSUTF8StringEncoding]];
-        [h closeFile];
-    } @catch (__unused NSException *e) {}
-}
-#define RLog(fmt, ...) KZLyricFileLog(@"SB", [NSString stringWithFormat:fmt, ##__VA_ARGS__])
+#define RLog(fmt, ...) do { } while (0)
 
 static BOOL gDILogBypass = NO;
 
@@ -111,7 +85,7 @@ static NSString *diMruSharedDir(void) {
     NSString *c = diMruOwnContainer();
     return c.length ? [c stringByAppendingPathComponent:@"Library/Caches/com.abgg332.driftisland"] : nil;
 }
-static void diMruFileLog(NSString *line) { KZLyricFileLog(@"MRU", line); }
+static void diMruFileLog(NSString *line) { }
 
 #pragma mark - 照抄模块本体（这一行以下全部是 DriftIsland 的原始代码）
 
