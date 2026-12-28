@@ -30,6 +30,7 @@ static NSString *diMruSelfDir(void) {
 static NSString *diMruCacheDir(void) { return diMruSelfDir(); }
 
 /* ---- 配套原码 ---- */
+#include "KZSpinDeps.inc"
 #include "DISpinPlayback352.inc"
 #include "DISpinIsland355.inc"
 #include "DIWave17Bg.inc"
