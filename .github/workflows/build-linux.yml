@@ -102,8 +102,27 @@ jobs:
           RANLIB=$(pick "$(command -v llvm-ranlib)" /usr/bin/llvm-ranlib-* /usr/bin/llvm-ranlib)
           STRIP=$(pick "$(command -v llvm-strip)" /usr/bin/llvm-strip-* /usr/bin/llvm-strip)
           NM=$(pick "$(command -v llvm-nm)" /usr/bin/llvm-nm-* /usr/bin/llvm-nm)
-          ln -sf "$(command -v clang)"   "$TC/clang"
-          ln -sf "$(command -v clang++)" "$TC/clang++"
+          # 直接软链 clang 不够：Theos 会传 -fuse-ld=<绝对路径>，clang 21 不认就回落 GNU ld。
+          # 这里放一组同名包装脚本：丢掉任何 -fuse-ld / --ld-path，末尾统一加 -fuse-ld=lld
+          # （Darwin 目标下 clang 会调用 ld64.lld，并自动带上 -arch / -platform_version）。
+          write_wrap() {
+            bin="$1"; out="$2"
+            cat > "$out" <<WRAP
+          #!/bin/bash
+          args=()
+          for a in "\$@"; do
+            case "\$a" in
+              -fuse-ld=*|--ld-path=*) continue ;;
+            esac
+            args+=("\$a")
+          done
+          exec $bin "\${args[@]}" -fuse-ld=lld
+          WRAP
+            chmod +x "$out"
+          }
+          write_wrap /usr/bin/clang "$TC/clang"
+          write_wrap /usr/bin/clang++ "$TC/clang++"
+          head -3 "$TC/clang"
           ln -sf /usr/bin/ld64.lld       "$TC/ld"
           ln -sf "$(command -v ldid)"    "$TC/ldid"
           if [ -n "$AR" ]; then ln -sf "$AR" "$TC/ar"; fi
@@ -126,8 +145,11 @@ jobs:
           echo "=== 手动链接测试 ==="
           clang++ -target arm64-apple-ios15.0 -isysroot "$SDK" -fuse-ld=lld \
                   -dynamiclib -o /tmp/a.dylib /tmp/a.o && echo LINK-OK-LLD || echo LINK-FAIL-LLD
-          clang++ -target arm64-apple-ios15.0 -isysroot "$SDK" --ld-path=/usr/bin/ld64.lld \
-                  -dynamiclib -o /tmp/b.dylib /tmp/a.o && echo LINK-OK-LDPATH || echo LINK-FAIL-LDPATH
+          echo "=== 走 Theos 实际会用的 $TC/clang++ ==="
+          "$TC/clang++" -### -target arm64-apple-ios15.0 -isysroot "$SDK" -fuse-ld=/nonexistent/ld \
+                  -dynamiclib -o /tmp/c.dylib /tmp/a.o 2>&1 | tail -2
+          "$TC/clang++" -target arm64-apple-ios15.0 -isysroot "$SDK" -fuse-ld=/nonexistent/ld \
+                  -dynamiclib -o /tmp/c.dylib /tmp/a.o && echo LINK-OK-WRAP || echo LINK-FAIL-WRAP
           ls -l /usr/bin/ld64.lld /usr/bin/ld.lld 2>&1 || true
 
       - name: Fix script permissions
