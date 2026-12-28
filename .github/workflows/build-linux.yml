@@ -113,6 +113,23 @@ jobs:
           ls -l "$TC" || true
           touch "$HOME/theos/.kzsa-cache-ok"
 
+      - name: Probe linker
+        continue-on-error: true
+        run: |
+          SDK=$(ls -d "$HOME/theos/sdks/"*.sdk | sort -V | tail -1)
+          echo "SDK=$SDK"
+          printf 'int foo(void){return 1;}\n' > /tmp/a.c
+          clang -target arm64-apple-ios15.0 -isysroot "$SDK" -c /tmp/a.c -o /tmp/a.o && echo COMPILE-OK
+          echo "=== clang 实际调用的链接器（-fuse-ld=lld） ==="
+          clang++ -### -target arm64-apple-ios15.0 -isysroot "$SDK" -fuse-ld=lld \
+                  -dynamiclib -o /tmp/a.dylib /tmp/a.o 2>&1 | tail -4
+          echo "=== 手动链接测试 ==="
+          clang++ -target arm64-apple-ios15.0 -isysroot "$SDK" -fuse-ld=lld \
+                  -dynamiclib -o /tmp/a.dylib /tmp/a.o && echo LINK-OK-LLD || echo LINK-FAIL-LLD
+          clang++ -target arm64-apple-ios15.0 -isysroot "$SDK" --ld-path=/usr/bin/ld64.lld \
+                  -dynamiclib -o /tmp/b.dylib /tmp/a.o && echo LINK-OK-LDPATH || echo LINK-FAIL-LDPATH
+          ls -l /usr/bin/ld64.lld /usr/bin/ld.lld 2>&1 || true
+
       - name: Fix script permissions
         run: chmod 755 layout/DEBIAN/postinst || true
 
