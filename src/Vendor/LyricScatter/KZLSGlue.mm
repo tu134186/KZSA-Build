@@ -132,16 +132,21 @@ static BOOL diTextIsCandidate(UIView *v, UIView *root) {
     return YES;
 }
 
-/* 原码 diActivityTextApply 里的收集循环，原样摘出来单独用 */
-static NSArray<UIView *> *diCollectTextCandidates(UIView *root) {
+/* 原码 diActivityTextApply 里的收集循环（连 header 识别一起，原样） */
+static NSArray<UIView *> *diCollectTextCandidates(UIView *root, UIView **outHeader) {
     NSMutableArray<UIView *> *cands = [NSMutableArray array];
+    UIView *header = nil;
     NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:root];
     NSUInteger budget = 1200;
     while (stack.count && budget--) {
         UIView *v = stack.lastObject; [stack removeLastObject];
-        if (v != root && diTextIsCandidate(v, root)) [cands addObject:v];
+        if (v != root && diTextIsCandidate(v, root)) {
+            [cands addObject:v];
+            if (!header && [NSStringFromClass(v.class) containsString:@"Header"]) header = v;
+        }
         for (UIView *c in v.subviews) [stack addObject:c];
     }
+    if (outHeader) *outHeader = header;
     return cands;
 }
 
@@ -161,10 +166,42 @@ static NSArray<NSString *> *diActivityClassNames(void) {
     return @[@"MRUFlippingArtworkView", @"MRUActivityArtworkView", @"MRUArtworkView"];
 }
 
-/* 原码 diActivityTextApply 末尾那两行，抽出来给两个 hook 共用 */
+/* 原码 diActivityTextApply 的后半段（原样抄）：
+   root 检查 → 候选 → header 优先 → 去嵌套 → stable 要求 宽>=100 高>=45 → 交出去。
+   省掉的只有「文字位置/文字颜色」两段（这两个功能我们没搬）。 */
 static void KZTextApplyTail(UIView *root) {
-    NSArray<UIView *> *cands = diCollectTextCandidates(root);
-    diLSWriteLyric(root, cands);
+    if (!root || !root.window) { diLSWriteLyric(nil, nil); return; }
+    if (root.bounds.size.width < 120) { diLSWriteLyric(nil, nil); return; }
+
+    UIView *header = nil;
+    NSArray<UIView *> *cands = diCollectTextCandidates(root, &header);
+    if (!cands.count) { diLSWriteLyric(nil, nil); return; }
+
+    NSMutableArray<UIView *> *targets = [NSMutableArray array];
+    if (header) {
+        [targets addObject:header];
+    } else {
+        for (UIView *v in cands) {
+            BOOL covered = NO;
+            for (UIView *a = v.superview; a && a != root; a = a.superview) {
+                if ([cands containsObject:a]) { covered = YES; break; }
+            }
+            if (!covered) [targets addObject:v];
+        }
+    }
+    if (!targets.count) return;
+
+    NSMutableArray<UIView *> *stable = [NSMutableArray array];
+    for (UIView *v in targets) {
+        if (!v.superview) continue;
+        CGSize bs = v.bounds.size;
+        /* 3.2.15: 太小的块不是歌词（歌名/时间/按钮） */
+        if (bs.height < 45.0 || bs.width < 100.0) continue;
+        [stable addObject:v];
+    }
+    if (!stable.count) { diLSWriteLyric(nil, nil); return; }
+
+    diLSWriteLyric(root, stable);
 }
 
 /* 原码 diActivityTextLayout（原样） */
