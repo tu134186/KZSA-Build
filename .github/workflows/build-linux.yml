@@ -85,6 +85,14 @@ jobs:
           else
             echo "SDK 已在缓存里: $(ls "$HOME/theos/sdks")"
           fi
+          # Theos 在 Linux 上会传 -fuse-ld=<绝对路径>，新版 clang 只认链接器「名字」，
+          # 结果回落到 GNU ld，报 "unrecognised emulation mode: llvm"。
+          # 这里把它改成 -fuse-ld=lld（Darwin 目标下 clang 会用 ld64.lld）。
+          # 注意：缓存恢复出来的 theos 也要打这个补丁，所以放在缓存逻辑之后、每次都跑。
+          sed -i 's|-fuse-ld=$(SDKBINPATH)/$(_THEOS_TARGET_SDK_BIN_PREFIX)ld|-fuse-ld=lld|' \
+              "$HOME/theos/makefiles/targets/_common/darwin_tail.mk"
+          grep -n 'fuse-ld' "$HOME/theos/makefiles/targets/_common/darwin_tail.mk" || true
+
           # Theos 在 Linux 上会去 $THEOS/toolchain/linux/iphone/bin 找工具，
           # 但官方不再提供这个目录 —— 用系统 clang / ld64.lld 建一组软链当「工具链」
           TC="$HOME/theos/toolchain/linux/iphone/bin"
