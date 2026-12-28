@@ -103,19 +103,63 @@ static NSTimer *gTimer = nil;
 static BOOL gWasActive = NO;
 static double gLastActiveAt = 0;
 
-// 2.0.26.3：常驻轻量高频监听（0.02s）。倒计时期间 isCaptured 仍是 0，所以它只每 0.02s 问一次
-// 这个便宜状态；一旦 isCaptured 从 0 变 1（系统红点出现那一刻），立刻调用 KZTick() 走完整开始流程+注入，
-// 不再等 0.12s 主轮询。主 0.12s 轮询照旧负责后续布局/结束清理。
-static NSTimer *gFastTimer = nil;
+// 2.9.11：定时器改成「事件驱动 + 自适应频率」。
+//   ① 系统有 UIScreenCapturedDidChangeNotification（录屏开始/暂停/结束），收到立刻跑一次 tick，
+//      所以「红点出现那一刻就注入」不再需要 50 次/秒自己盯着；
+//   ② 平时只有一条 NSTimer：空闲 0.5s、录屏中 0.12s、锁屏/息屏 2s，按需重排；
+//   ③ 旧的 0.02s 快轮询删掉了——它一天空转 400 多万次，还会挡着 CPU 进深睡。
+static double gTickInterval = 0;
 static void KZTick(void);
+static void KZTickResched(void);
 
-static void KZFastTick(void) {
+// SBLockScreenManager 是系统私有类；拿不到就当作「没锁」，退回普通频率，不抛异常
+static BOOL KZScreenLocked(void) {
+    static Class mgr = Nil;
+    static BOOL tried = NO;
+    static BOOL cached = NO;
+    static double at = 0;
+    double now = CACurrentMediaTime();
+    if (at > 0 && now - at < 1.0) return cached;
+    at = now;
     @try {
-        if (gWasActive) return;
-        if (!KZPrefBool(kKZKeyEnabled, YES)) return;
-        if (!KZCaptured()) return;
+        if (!tried) { tried = YES; mgr = NSClassFromString(@"SBLockScreenManager"); }
+        if (mgr) {
+            id s = ((id (*)(id, SEL))objc_msgSend)(mgr, NSSelectorFromString(@"sharedInstance"));
+            SEL sel = NSSelectorFromString(@"isUILocked");
+            if (s && [s respondsToSelector:sel]) cached = ((BOOL (*)(id, SEL))objc_msgSend)(s, sel);
+        }
+    } @catch (id e) { KZCaught(@"Tweak.xm:locked", e); cached = NO; }
+    return cached;
+}
+
+static double KZTickWantInterval(void) {
+    if (gWasActive) return 0.12;                 // 录屏中：岛在变形，布局要跟手
+    return KZScreenLocked() ? 2.0 : 0.5;         // 空闲：平时 0.5s，锁屏/息屏 2s
+}
+
+static void KZTickResched(void) {
+    double want = KZTickWantInterval();
+    if (gTimer && gTimer.valid && fabs(want - gTickInterval) < 0.001) return;
+    [gTimer invalidate];
+    gTickInterval = want;
+    gTimer = [NSTimer timerWithTimeInterval:want repeats:NO block:^(NSTimer *t) {
+        @try { KZTick(); }
+        @catch (NSException *e) { KZCaught(@"Tweak.xm:tick", e); PLog(@"[tick] %@", e.reason); }
+        KZTickResched();
+    }];
+    [[NSRunLoop mainRunLoop] addTimer:gTimer forMode:NSRunLoopCommonModes];
+}
+
+// 录屏状态一变（开始红点出现 / 暂停 / 结束）就立刻 tick，不再等下一次轮询
+static void KZOnCaptureChanged(void) {
+    @try {
+        if (KZDiagOn()) {
+            KZCVLog([NSString stringWithFormat:@"[notif] cap=%d rec=%d",
+                     (int)KZCaptured(), (int)KZRecorderRecording()]);
+        }
         KZTick();
-    } @catch (NSException *e) { KZCaught(@"Tweak.xm:fasttick", e); }
+        KZTickResched();
+    } @catch (NSException *e) { KZCaught(@"Tweak.xm:notif", e); }
 }
 
 // 递归扫全窗口，把所有 tag==KZ_EYE_TAG 的视图摘掉（不依赖 gHosts 记录）
@@ -138,9 +182,9 @@ static void KZReportCaught(void) {
 }
 
 // 2.0.26.6：诊断用——cap/rec 组合变化时记一行，方便确认暂停状态的真实取值
+// 2.9.11：改成由 KZTick 传进来（原来函数内部又查一遍，每个 tick 白查两次录屏状态）
 static int gLastCapRec = -1;
-static void KZLogCapRec(void) {
-    int cr = (KZCaptured() ? 2 : 0) | (KZRecorderRecording() ? 1 : 0);
+static void KZLogCapRec(int cr) {
     if (cr == gLastCapRec) return;
     gLastCapRec = cr;
     PLog(@"[caprec] cap=%d rec=%d", (cr & 2) ? 1 : 0, (cr & 1) ? 1 : 0);
@@ -152,7 +196,10 @@ static void KZTick(void) {
     KZCVLogFlush(NO);
     KZReportCaught();
     KZInstall();
-    KZLogCapRec();
+    // 2.9.11：录屏状态每个 tick 只查一次
+    BOOL capNow = KZCaptured();
+    BOOL recNow = KZRecorderRecording();
+    KZLogCapRec((capNow ? 2 : 0) | (recNow ? 1 : 0));
 
     // 总开关：关掉立刻清除；重新打开立刻重扫注入
     static BOOL gSwitchWasOn = YES;
@@ -172,10 +219,10 @@ static void KZTick(void) {
         gSwitchWasOn = YES;
         KZOnceReset();
         PLog(@"[switch] 总开关开启，重新注入");
-        if (KZRecordingActive()) KZRescanInject();
+        if (capNow || recNow) KZRescanInject();
     }
 
-    BOOL active = KZRecordingActive();
+    BOOL active = (capNow || recNow);
     double now = CACurrentMediaTime();
 
     if (active) {
@@ -185,9 +232,10 @@ static void KZTick(void) {
             KZSetActiveSince(now);
             KZStartDanceLink();
             KZInvalidateDanceFrames();
+            KZDancePreload();            // 2.9.11：提前在后台读帧，别等显示那一帧才卡
             KZOnceReset();
             KZEyeResetPills();
-            PLog(@"[state] 录屏开始 cap=%d rec=%d gate=%.1f/0.35", (int)KZCaptured(), (int)KZRecorderRecording(), KZEyeGate());
+            PLog(@"[state] 录屏开始 cap=%d rec=%d gate=%.1f/0.35", (int)capNow, (int)recNow, KZEyeGate());
         }
     } else if (gWasActive) {
         // 录屏结束：0.2 秒内都检测不到（连续 2 个 tick）就立刻清理。
@@ -235,12 +283,19 @@ static void KZReapply(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         KZPrefCacheClear();
         KZOnceReset();
-        KZInvalidateDanceFrames();
+        // 2.9.11：只有「素材名/目录」真的变了才重读帧；调大小/速度/位置不再重读 200 张 PNG
+        KZInvalidateDanceFramesIfMaterialChanged();
         KZInvalidateEyeMaterial();
-        if (!KZPrefBool(kKZKeyEnabled, YES)) {
-            KZRemoveAllEyes();
-            KZReleaseDanceFrames();
-            PLog(@"[switch] 通知：总开关关闭，已移除全部素材");
+        if (!KZPrefBool(kKZKeyEnabled, YES) || !KZPrefBool(kKZKeyEyeOn, YES)) {
+            if (!KZPrefBool(kKZKeyEnabled, YES)) {
+                KZRemoveAllEyes();
+                KZReleaseDanceFrames();
+                PLog(@"[switch] 通知：总开关关闭，已移除全部素材");
+            } else {
+                KZEyeClearTracked();          // 只关眼睛：摘掉眼睛、把被藏的系统红点还回去
+                KZRestoreHiddenContent();
+                PLog(@"[switch] 左岛眼睛关闭，已移除眼睛素材");
+            }
             return;
         }
         if (KZEyeTrackedCount() > 0 && KZEyeAllowed()) {
@@ -261,6 +316,15 @@ static void KZReapply(void) {
 static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const void *ob, CFDictionaryRef i) {
     KZReapply();
 }
+// 2.9.11：素材真的换了（导入/切换/删除）→ 强制重读帧和眼睛图，不受「同签名就跳过」影响
+static void KZNotifyMatCB(CFNotificationCenterRef c, void *o, CFStringRef n, const void *ob, CFDictionaryRef i) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        KZPrefCacheClear();
+        KZInvalidateDanceFrames();
+        KZInvalidateEyeMaterial();
+        if (KZPrefBool(kKZKeyEnabled, YES) && gWasActive) KZDancePreload();
+    });
+}
 
 %ctor {
     {
@@ -270,19 +334,15 @@ static void KZNotifyCB(CFNotificationCenterRef c, void *o, CFStringRef n, const 
     }
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, KZNotifyCB,
                                     CFSTR(KZ_NOTIFY), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, KZNotifyMatCB,
+                                    CFSTR(KZ_NOTIFY_MAT), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         KZInstall();
-        if (!gTimer || !gTimer.valid) {
-            gTimer = [NSTimer scheduledTimerWithTimeInterval:0.12 repeats:YES block:^(NSTimer *t) {
-                @try { KZTick(); } @catch (NSException *e) { KZCaught(@"Tweak.xm:ctor-tick", e); PLog(@"[tick] %@", e.reason); }
-            }];
-            [[NSRunLoop mainRunLoop] addTimer:gTimer forMode:NSRunLoopCommonModes];
-        }
-        if (!gFastTimer || !gFastTimer.valid) {
-            gFastTimer = [NSTimer scheduledTimerWithTimeInterval:0.02 repeats:YES block:^(NSTimer *t) {
-                KZFastTick();
-            }];
-            [[NSRunLoop mainRunLoop] addTimer:gFastTimer forMode:NSRunLoopCommonModes];
-        }
+        // 录屏状态一变化就立刻响应（开始/暂停/结束都是事件驱动，不再靠 0.02s 轮询）
+        [[NSNotificationCenter defaultCenter] addObserverForName:@"UIScreenCapturedDidChangeNotification"
+                                                         object:nil queue:[NSOperationQueue mainQueue]
+                                                     usingBlock:^(NSNotification *n) { KZOnCaptureChanged(); }];
+        if (!gTimer || !gTimer.valid) KZTickResched();
+        PLog(@"[timer] 事件驱动已就绪，空闲 %.2fs", KZTickWantInterval());
     });
 }

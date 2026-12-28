@@ -17,14 +17,18 @@
 #define KZ_DOMAIN "com.minis.kzprobe"
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
+// 2.9.11：素材变更专用通知。设置页导入/切换素材时发它，插件据此强制重读帧；
+// 普通调参数（大小/位置/速度）只发 KZ_NOTIFY，不再把 200 张帧从磁盘重读一遍。
+#define KZ_NOTIFY_MAT "com.minis.kzsa.material"
 #define KZ_EYE_TAG 0x4B5A
 #define KZ_DANCE_TAG 0x4B5D
 #define KZ_BG_TAG 0x4B60
-#define KZ_VER "2.9.10"
+#define KZ_VER "2.9.11"
 #define KZ_EYE_BUILTIN @"鼬"
 
 extern NSString *const kKZKeyEnabled;
 extern NSString *const kKZKeyHideDot;
+extern NSString *const kKZKeyEyeOn;      // 2.9.11：左岛眼睛独立开关
 extern NSString *const kKZKeyBreathe;
 extern NSString *const kKZKeyBreatheDur;
 extern NSString *const kKZKeyBreatheMin;

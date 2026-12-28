@@ -61,8 +61,7 @@
         [super setPreferenceValue:value specifier:specifier];
         return;
     }
-    KZPrefSet(key, value);
-    KZPost();
+    KZPrefSetCoalesced(key, value);   // 2.9.11：停手 150ms 才落盘 + 只发一次通知
 }
 
 - (id)readPreferenceValue:(PSSpecifier *)specifier {

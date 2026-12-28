@@ -14,17 +14,52 @@ NSString *KZPrefStr(NSString *key) {
 }
 void KZPrefSet(NSString *key, id value) {
     CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value, (__bridge CFStringRef)KZ_DOMAIN);
-    CFPreferencesAppSynchronize((__bridge CFStringRef)KZ_DOMAIN);
+    // 2.9.11：不再每次写都 CFPreferencesAppSynchronize（同步刷盘）。
+    // 偏好由 cfprefsd 统一保管，写完立刻可被插件读到；synchronize 只是强制落盘，纯白等 IO。
 }
 void KZPrefClear(NSString *key) {
     CFPreferencesSetAppValue((__bridge CFStringRef)key, NULL, (__bridge CFStringRef)KZ_DOMAIN);
-    CFPreferencesAppSynchronize((__bridge CFStringRef)KZ_DOMAIN);
 }
 void KZPost(void) { notify_post(KZ_NOTIFY); }
+void KZPostMat(void) { notify_post(KZ_NOTIFY_MAT); }
+
+// 2.9.11：滑块/开关连续拖动时，同一批改动等停手 150ms 再落盘 + 只发一次通知。
+// 以前每动一下都写一次偏好、发一次通知，插件收到就丢帧缓存 → 拖滑块等于一边拖一边重读 200 张 PNG。
+static NSMutableDictionary *gPendPrefs = nil;
+static NSTimer *gPendTimer = nil;
+void KZPrefFlushPending(void) {
+    if (gPendTimer) { [gPendTimer invalidate]; gPendTimer = nil; }
+    if (!gPendPrefs.count) return;
+    NSDictionary *d = [gPendPrefs copy];
+    [gPendPrefs removeAllObjects];
+    for (NSString *k in d) {
+        id v = d[k];
+        if (v == [NSNull null]) KZPrefClear(k); else KZPrefSet(k, v);
+    }
+    KZPost();
+}
+void KZPrefSetCoalesced(NSString *key, id value) {
+    if (!key) return;
+    // 后台/息屏前先把待写的落下，别让最后一下拖动丢掉
+    static BOOL obs = NO;
+    if (!obs) {
+        obs = YES;
+        [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationWillResignActiveNotification
+                                                         object:nil queue:[NSOperationQueue mainQueue]
+                                                     usingBlock:^(NSNotification *n) { KZPrefFlushPending(); }];
+    }
+    if (!gPendPrefs) gPendPrefs = [NSMutableDictionary dictionary];
+    gPendPrefs[key] = value ?: [NSNull null];
+    if (gPendTimer) [gPendTimer invalidate];
+    gPendTimer = [NSTimer scheduledTimerWithTimeInterval:0.15 repeats:NO block:^(NSTimer *t) {
+        KZPrefFlushPending();
+    }];
+}
 
 // 偏好键名集中管理（字符串值与原代码逐字一致）
 NSString *const kKZKeyEnabled = @"enabled";
 NSString *const kKZKeyHideDot = @"hideDot";
+NSString *const kKZKeyEyeOn = @"eyeOn";
 NSString *const kKZKeyBreathe = @"breathe";
 NSString *const kKZKeyBreatheDur = @"breatheDur";
 NSString *const kKZKeyBreatheMin = @"breatheMin";

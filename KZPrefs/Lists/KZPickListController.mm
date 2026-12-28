@@ -81,6 +81,7 @@
     if ([name isEqualToString:[self kzBuiltinName]]) KZPrefClear([self kzSelectionKey]);
     else KZPrefSet([self kzSelectionKey], name);
     KZPost();
+    KZPostMat();   // 2.9.11：换了素材，强制插件重读
     _specifiers = nil;
     [self reloadSpecifiers];
 }
@@ -138,6 +139,7 @@
     [self kzDeleteCustomName:name];
     if ([[self kzCurrentName] isEqualToString:name]) KZPrefClear([self kzSelectionKey]);
     KZPost();
+    KZPostMat();   // 2.9.11：删了素材，强制插件重读
     _specifiers = nil;
     [self reloadSpecifiers];
     if ([self kzCustomNames].count == 0) [self kzExitEdit];

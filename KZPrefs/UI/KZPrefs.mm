@@ -19,6 +19,10 @@
     UIButton *_minus;
     UIButton *_plus;
     double _min, _max, _step;
+    // 2.9.11：值改成 150ms 合并写入后，这里要自己记一下「刚拖到的值」，
+    // 否则连点 +／- 时 performGetter 读到的还是磁盘上的旧值，第二下会原地踏步。
+    double _pending;
+    BOOL _hasPending;
 }
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style
@@ -71,6 +75,7 @@
 }
 
 - (double)cur {
+    if (_hasPending) return _pending;
     id v = [self.specifier performGetter];
     if (!v) v = [self.specifier propertyForKey:@"default"];
     double d = [v respondsToSelector:@selector(doubleValue)] ? [v doubleValue] : _min;
@@ -83,6 +88,8 @@
     if (v < _min) v = _min;
     if (v > _max) v = _max;
     [self.specifier performSetterWithValue:@(v)];
+    _pending = v;
+    _hasPending = YES;
     _slider.value = (float)v;
     _value.text = [NSString stringWithFormat:@"%.2f", v];
 }
@@ -92,6 +99,7 @@
     self.textLabel.hidden = YES;
     self.detailTextLabel.hidden = YES;
     if (!_slider) return;
+    _hasPending = NO;          // 外部刷新（恢复默认/重新载入）时以磁盘上的值为准
     double d = [self cur];
     _slider.value = (float)d;
     _value.text = [NSString stringWithFormat:@"%.2f", d];
@@ -202,6 +210,21 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
     return (t && t.length) ? t : @"好久不见，欢迎回来";
 }
 
+// 2.9.11：顶部卡片里的欢迎语按钮（tag 9201）
+- (UIButton *)kzWelcomeButton {
+    UIButton *found = nil;
+    NSMutableArray *stack = [NSMutableArray array];
+    UIView *h = self.table.tableHeaderView;
+    if (h) [stack addObject:h];
+    NSInteger guard = 0;
+    while (stack.count && guard++ < 400) {
+        UIView *v = [stack lastObject]; [stack removeLastObject];
+        if ([v isKindOfClass:[UIButton class]] && v.tag == 9201) { found = (UIButton *)v; break; }
+        for (UIView *sub in v.subviews) [stack addObject:sub];
+    }
+    return found;
+}
+
 - (void)kzEditWelcome:(id)sender {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:@"修改欢迎语"
                                                               message:@"留空保存可恢复默认文字"
@@ -216,17 +239,10 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
         NSString *txt = [a.textFields.firstObject.text ?: @"" stringByTrimmingCharactersInSet:
                          [NSCharacterSet whitespaceAndNewlineCharacterSet]];
         KZPrefSet(@"homeWelcomeText", txt);
-        UIView *h = ws.table.tableHeaderView;
-        for (UIView *v in h.subviews) {
-            if ([v isKindOfClass:UIButton.class]) {
-                NSString *t = [((UIButton *)v) titleForState:UIControlStateNormal];
-                if ([t containsString:@"欢迎"] || [t containsString:@"好久"] ||
-                    [t isEqualToString:@"好久不见，欢迎回来"]) {
-                    [((UIButton *)v) setTitle:[ws kzWelcomeText] forState:UIControlStateNormal];
-                    break;
-                }
-            }
-        }
+        // 2.9.11：按固定 tag 找欢迎语按钮（旧写法靠标题里有没有「欢迎/好久」，
+        // 用户把欢迎语改成别的词以后就再也找不到，只能重启设置页）
+        UIButton *wb = [ws kzWelcomeButton];
+        if (wb) [wb setTitle:[ws kzWelcomeText] forState:UIControlStateNormal];
     }]];
     [self presentViewController:a animated:YES completion:nil];
 }
@@ -301,6 +317,7 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
     [card addSubview:title];
 
     UIButton *welcome = [UIButton buttonWithType:UIButtonTypeCustom];
+    welcome.tag = 9201;   // 2.9.11：固定标记，改欢迎语时不再靠标题文字找按钮
     welcome.frame = CGRectMake(textX, 78, textW, 24);
     [welcome setTitle:[self kzWelcomeText] forState:UIControlStateNormal];
     [welcome setTitleColor:[UIColor colorWithWhite:0.34 alpha:1.0] forState:UIControlStateNormal];
@@ -403,8 +420,7 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
     if (!key) return;
-    KZPrefSet(key, value);
-    KZPost();
+    KZPrefSetCoalesced(key, value);   // 2.9.11：停手 150ms 才落盘 + 只发一次通知
 }
 
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
@@ -481,6 +497,9 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
 }
 
 - (void)resetAll {
+    KZPrefFlushPending();          // 2.9.11：先把待写的改动落下，免得重置后被迟到的写入覆盖
+    KZPrefClear(@"homeWelcomeText");   // 2.9.11：欢迎语也属于界面设置，一起恢复默认文字
+    KZPrefClear(kKZKeyEyeOn);
     KZPrefClear(kKZKeyEyePreset);
     KZPrefClear(kKZKeyScale);
     KZPrefClear(kKZKeyOffX);

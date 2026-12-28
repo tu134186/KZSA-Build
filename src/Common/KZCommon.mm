@@ -41,6 +41,7 @@ void KZCaught(NSString *where, id e) {
 // 偏好键名集中管理（字符串值与原代码逐字一致）
 NSString *const kKZKeyEnabled = @"enabled";
 NSString *const kKZKeyHideDot = @"hideDot";
+NSString *const kKZKeyEyeOn = @"eyeOn";
 NSString *const kKZKeyBreathe = @"breathe";
 NSString *const kKZKeyBreatheDur = @"breatheDur";
 NSString *const kKZKeyBreatheMin = @"breatheMin";
@@ -69,7 +70,7 @@ void KZPrefCacheClear(void) { gPrefSnap = nil; gPrefSnapAt = 0; }
 static NSArray<NSString *> *KZPrefSnapKeys(void) {
     static NSArray<NSString *> *keys = nil;
     if (!keys) {
-        keys = @[ kKZKeyEnabled, kKZKeyHideDot, kKZKeyBreathe, kKZKeyBreatheDur,
+        keys = @[ kKZKeyEnabled, kKZKeyHideDot, kKZKeyEyeOn, kKZKeyBreathe, kKZKeyBreatheDur,
                   kKZKeyBreatheMin, kKZKeyScale, kKZKeyOffX, kKZKeyOffY,
                   kKZKeyDuration, kKZKeyEyeRoot, kKZKeyEyeSet, kKZKeyDanceRoot,
                   kKZKeyDanceSet, kKZKeyDanceSpeed, kKZKeyDanceOn, kKZKeyStretchOn,
@@ -183,8 +184,9 @@ void KZCVLogFlush(BOOL force) {
     gCVLogDirty = NO;
     gCVLogFlushedAt = now;
     if (!gCVLogBuf) return;
+    // 2.9.11：不再每次落盘都 CFPreferencesAppSynchronize。
+    // cfprefsd 是各进程共享的存储，写完立刻能被读到；synchronize 只是强制刷盘，逐帧频次下纯属白等 IO。
     CFPreferencesSetAppValue(CFSTR("cvlog"), (__bridge CFStringRef)[gCVLogBuf copy], CFSTR(KZ_DOMAIN));
-    CFPreferencesAppSynchronize(CFSTR(KZ_DOMAIN));
     @try {
         [gCVLogBuf writeToFile:@"/var/mobile/DynamicIsland/cvlog.txt" atomically:YES
                       encoding:NSUTF8StringEncoding error:nil];

@@ -436,6 +436,7 @@ void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
     KZTrack(host);
     if (!KZPrefBool(kKZKeyEnabled, YES)) return;
+    if (!KZPrefBool(kKZKeyEyeOn, YES)) return;    // 2.9.11：左岛眼睛独立开关（关掉不影响拉长岛/右岛跳舞）
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
     KZEyeDot *eye = nil;

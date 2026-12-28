@@ -111,6 +111,14 @@ static NSString *KZDanceNameFromImageURLs(NSArray<NSURL *> *urls) {
         if (isZip) {
             NSURL *u = urls.firstObject;
             BOOL access = [u startAccessingSecurityScopedResource];
+            // 2.9.11：先看包大小再读——整个 zip 要先进内存，超大包会把设置 App 直接撑爆
+            NSNumber *fsz = nil;
+            [u getResourceValue:&fsz forKey:NSURLFileSizeKey error:nil];
+            if (fsz.unsignedLongLongValue > 64ull * 1024 * 1024) {
+                if (access) [u stopAccessingSecurityScopedResource];
+                KZShowAlert(ss, @"zip 太大了", @"请把素材包控制在 64MB 以内（帧图建议先缩到 256×256）");
+                return;
+            }
             NSData *zip = [NSData dataWithContentsOfURL:u];
             if (access) [u stopAccessingSecurityScopedResource];
             if (zip.length < 100) {
@@ -193,6 +201,7 @@ static NSString *KZDanceNameFromImageURLs(NSArray<NSURL *> *urls) {
         KZPrefSet(kKZKeyDanceRoot, root);
         KZPrefSet(kKZKeyDanceSet, name);
         KZPost();
+        KZPostMat();   // 2.9.11：素材变了，让插件强制重读帧（普通调参数不发这个）
         dispatch_async(dispatch_get_main_queue(), ^{
             [ss kzReloadList];
             NSString *msg = [NSString stringWithFormat:@"「%@」共 %ld 帧，\n已自动切换到这个素材", name, (long)wrote];

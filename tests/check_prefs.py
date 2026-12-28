@@ -90,3 +90,15 @@ assert info.get('CFBundleIdentifier') == 'com.minis.kzsa', \
 
 print(f'check_prefs ok: 主域 {len(prefs)} 键（bool {len(code_bool)} / num {len(code_num)}），'
       f'歌词域 {len(lyric)} 键，bundle id={info.get("CFBundleIdentifier")}')
+
+# ---------- ③ 运行时读的键必须都在偏好快照白名单里 ----------
+# 2.9.11：Tweak 侧读偏好走 KZPrefSnapKeys 白名单（0.5s 快照）。新增了键却忘了加进白名单，
+# 表现就是「设置页能调，插件永远读到默认值」，很难查。这里直接自动比对，防止再踩。
+snap_src = P('src/Common/KZCommon.mm').read_text()
+m = re.search(r'keys = @\[(.*?)\];', snap_src, re.S)
+assert m, 'KZCommon.mm 里找不到 KZPrefSnapKeys 的白名单数组'
+snap = set(re.findall(r'kKZKey\w+', m.group(1)))
+used = set(re.findall(r'kKZKey\w+', tweak))
+missing_snap = sorted(used - snap)
+assert not missing_snap, f'源码读了但没进偏好快照白名单（读了永远拿默认值）: {missing_snap}'
+print(f'快照白名单覆盖 {len(snap)} 键，源码用到 {len(used)} 键，无遗漏')
