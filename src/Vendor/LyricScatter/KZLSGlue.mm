@@ -267,6 +267,7 @@ void KZLyricInstall(void) {
 
 // MRU 侧：装「展开岛文字」模块（它就是原码 diActivityInstall 里那套文字 hook）
 extern "C" void KZExpTextInstall(void);
+extern "C" NSString *KZLyricSharedDir(void) { return diMruSharedDir(); }
 extern "C" void KZLSWriteLyricBridge(UIView *root, NSArray *stable) {
     diLSWriteLyric(root, stable);
 }
