@@ -46,6 +46,13 @@ jobs:
           assert ('#define KZ_VER "' + version + '"') in src_all, 'KZTweakCommon.h 的 KZ_VER 与 control 版本不一致'
           assert not re.search(r'@"v\d+\.\d+\.\d+', src_all), 'Tweak 日志里有写死的版本号，应改用 KZ_VER'
           assert not Path('KZPrefs/kzpresets_b64.h').exists(), 'KZPrefs 里重复的 kzpresets_b64.h 应已删除'
+          import plistlib
+          info = plistlib.loads(Path('KZPrefs/Resources/Info.plist').read_bytes())
+          assert info['CFBundleShortVersionString'] == version, \
+              ('KZPrefs/Resources/Info.plist 的版本与 control 不一致', info['CFBundleShortVersionString'], version)
+          assert info['CFBundleVersion'] == version, 'KZPrefs/Resources/Info.plist 的 CFBundleVersion 与 control 不一致'
+          assert info['CFBundleIdentifier'] == 'com.minis.kzsa', \
+              'KZPrefs 的 CFBundleIdentifier 必须是 com.minis.kzsa（否则设置页写到 .prefs 域）'
           with open(os.environ['GITHUB_ENV'], 'a') as f:
               f.write('DELIVERY_VERSION=' + version + '\n')
           PY
