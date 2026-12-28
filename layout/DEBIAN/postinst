@@ -5,6 +5,14 @@ DL=/Library/MobileSubstrate/DynamicLibraries
 PATCH=/usr/lib/DynamicPatches/AutoPatches.dylib
 
 echo "[kzsa] 安装后处理开始"
+# 灵动背景（DriftIsland 3.2.90 第 1 章）素材目录：沿用原插件路径，给 mobile 777
+for D in "/var/mobile/灵动岛" "/var/mobile/灵动岛/帧率素材"; do
+  mkdir -p "$D" 2>/dev/null
+  chown mobile:mobile "$D" 2>/dev/null
+  chmod 777 "$D" 2>/dev/null
+done
+echo "[kzsa] 灵动背景素材目录: $(ls -ld /var/mobile/灵动岛 2>&1)"
+
 echo "[kzsa] dylib: $(ls -l $DL/KZSA.dylib 2>&1)"
 echo "[kzsa] patch: $(ls -l $PATCH 2>&1)"
 
