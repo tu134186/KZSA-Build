@@ -28,8 +28,37 @@ static NSString *diMruSelfDir(void) {
     return d;
 }
 static NSString *diMruCacheDir(void) { return diMruSelfDir(); }
+/* 原码 KZLSGlue / Tweak.mm 同款：MRU 容器下的共享目录 */
+static NSString *diMruSharedDir(void) {
+    static NSString *path; static BOOL tried;
+    if (tried) return path;
+    tried = YES;
+    @try {
+        Class proxyCls = NSClassFromString(@"LSApplicationProxy");
+        if ([proxyCls respondsToSelector:@selector(applicationProxyForIdentifier:)]) {
+            id proxy = ((id (*)(id, SEL, id))objc_msgSend)(proxyCls, @selector(applicationProxyForIdentifier:),
+                                                          @"com.apple.MediaRemoteUI");
+            SEL urlSel = NSSelectorFromString(@"dataContainerURL");
+            if (proxy && [proxy respondsToSelector:urlSel]) {
+                NSURL *url = ((NSURL *(*)(id, SEL))objc_msgSend)(proxy, urlSel);
+                if (url.path.length) path = url.path;
+            }
+        }
+    } @catch (__unused NSException *e) {}
+    if (!path.length) {
+        NSString *root = @"/var/mobile/Containers/Data/Application";
+        for (NSString *uuid in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:root error:NULL]) {
+            NSString *dir = [root stringByAppendingPathComponent:uuid];
+            NSDictionary *meta = [NSDictionary dictionaryWithContentsOfFile:
+                [dir stringByAppendingPathComponent:@".com.apple.mobile_container_manager.metadata.plist"]];
+            if ([meta[@"MCMMetadataIdentifier"] isEqual:@"com.apple.MediaRemoteUI"]) { path = dir; break; }
+        }
+    }
+    return path;
+}
 
 /* ---- 配套原码 ---- */
+#include "DIVersion.h"
 #include "KZSpinDeps.inc"
 #include "DISpinPlayback352.inc"
 #include "DISpinIsland355.inc"
