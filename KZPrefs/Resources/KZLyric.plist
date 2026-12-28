@@ -188,24 +188,28 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSEditTextCell</string>
+			<string>PSTableCell</string>
+			<key>cellClass</key>
+			<string>DIFxColorCell</string>
+			<key>height</key>
+			<integer>50</integer>
 			<key>default</key>
 			<string></string>
+			<key>diModeKey</key>
+			<string>LyricScatterColorMode</string>
 			<key>key</key>
 			<string>LyricScatterColor</string>
 			<key>label</key>
 			<string>自选颜色</string>
-			<key>placeholder</key>
-			<string>FF3B30</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>颜色填 6 位十六进制（例 FF3B30）。「粒子颜色」选「自选色」时生效。</string>
+			<string>点这一行选颜色（系统调色盘：色谱 / 色卡 / 吸管），行尾色块就是当前颜色；选完自动切到「自选色」。</string>
 		</dict>
 	</array>
 	<key>title</key>
-	<string>歌词掉落</string>
+	<string>歌词粒子</string>
 </dict>
 </plist>
