@@ -64,9 +64,9 @@
 			<key>kzPlist</key>
 			<string>KZLyric</string>
 			<key>kzSubtitle</key>
-			<string>播放音乐时歌词逐字掉落</string>
+			<string>播放音乐时歌词逐字飞出</string>
 			<key>label</key>
-			<string>歌词掉落</string>
+			<string>歌词粒子</string>
 		</dict>
 		<dict>
 			<key>cell</key>
