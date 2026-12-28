@@ -74,7 +74,7 @@
 			<key>cellClass</key>
 			<string>KZIconLinkCell</string>
 			<key>detail</key>
-			<string>KZSubPageController</string>
+			<string>KZIslandBGPageController</string>
 			<key>height</key>
 			<integer>58</integer>
 			<key>kzColor</key>
