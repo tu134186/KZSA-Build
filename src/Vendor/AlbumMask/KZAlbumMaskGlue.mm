@@ -66,6 +66,7 @@ static NSString *diMruSharedDir(void) {
 #include "DIAlbumMask.mm"
 
 /* ---- 遮罩主体（原码 891 行，未删改） ---- */
+#include "KZMaskDeps.inc"
 #include "DIAlbumMaskTweak.inc"
 
 /* 安装入口：原码 diActivityInstall 里跟遮罩有关的那几步（锁屏/文字不在此模块） */
