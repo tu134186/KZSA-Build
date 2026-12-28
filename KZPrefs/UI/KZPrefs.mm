@@ -459,7 +459,6 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
                     @"启用插件：总开关\n"
                     @"左岛眼睛：素材 / 速度 / 大小 / 位置 / 呼吸 / 反向旋转\n"
                     @"右岛跳舞：素材 / 大小 / 速度 / 位置（独立不共用）\n"
-                    @"岛背景：GIF、MP4 循环播放，大小与位置可调\n"
                     @"\n"
                     @"【素材目录】/var/mobile/DynamicIsland\n"
                     @"● 写轮眼：PNG 单张 · 透明底 · 建议 256×256\n"
@@ -467,8 +466,6 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
                     @"● 跳舞素材：PNG 连续帧 replay1.png、replay2.png …\n"
                     @"   最多 200 帧，建议 20～40 帧\n"
                     @"   dance_sets/小蛇/replay1.png\n"
-                    @"● 岛背景：GIF / MP4 / MOV\n"
-                    @"   bg/你的素材.gif\n"
                     @"● 也可以点各页「导入素材」从相册或文件选\n"
                     @"\n"
                     @"【诊断】\n"
@@ -504,11 +501,6 @@ static UIFont *KZ3DTitleFont(CGFloat size) {
     KZPrefClear(kKZKeyDanceOffX);
     KZPrefClear(kKZKeyDanceOffY);
     KZPrefClear(kKZKeyDiagMode);
-    KZPrefClear(kKZKeyBGOn);
-    KZPrefClear(kKZKeyBGSet);
-    KZPrefClear(kKZKeyBGScale);
-    KZPrefClear(kKZKeyBGOffX);
-    KZPrefClear(kKZKeyBGOffY);
     KZPost();
     _specifiers = nil;
     [self reloadSpecifiers];

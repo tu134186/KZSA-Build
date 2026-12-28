@@ -47,11 +47,6 @@ NSString *const kKZKeyDanceScale = @"danceScale";
 NSString *const kKZKeyDanceOffX = @"danceOffX";
 NSString *const kKZKeyDanceOffY = @"danceOffY";
 NSString *const kKZKeyDiagMode = @"diagMode";
-NSString *const kKZKeyBGOn = @"bgOn";
-NSString *const kKZKeyBGSet = @"bgSet";
-NSString *const kKZKeyBGScale = @"bgScale";
-NSString *const kKZKeyBGOffX = @"bgOffX";
-NSString *const kKZKeyBGOffY = @"bgOffY";
 
 
 void KZShowAlert(UIViewController *vc, NSString *title, NSString *msg) {
@@ -362,34 +357,4 @@ NSArray<NSString *> *KZDanceSetNames(void) {
     return [a sortedArrayUsingSelector:@selector(compare:)];
 }
 
-#pragma mark - 岛背景素材（GIF / MP4 单文件，2.7.0）
 
-NSString *KZBGRootEnsure(void) {
-    NSFileManager *fm = [NSFileManager defaultManager];
-    NSArray *cands = @[ @"/var/mobile/DynamicIsland/bg", @"/var/jb/var/mobile/DynamicIsland/bg" ];
-    for (NSString *c in cands) {
-        BOOL isDir = NO;
-        if (![fm fileExistsAtPath:c isDirectory:&isDir]) {
-            [fm createDirectoryAtPath:c withIntermediateDirectories:YES attributes:nil error:nil];
-        }
-        if (KZDirWritable(c)) return c;
-    }
-    return nil;
-}
-
-NSArray<NSString *> *KZBGFileNames(void) {
-    NSMutableArray *out = [NSMutableArray array];
-    NSFileManager *fm = [NSFileManager defaultManager];
-    for (NSString *root in @[ @"/var/mobile/DynamicIsland/bg", @"/var/jb/var/mobile/DynamicIsland/bg" ]) {
-        NSArray *items = [fm contentsOfDirectoryAtPath:root error:nil];
-        for (NSString *n in items) {
-            if ([n hasPrefix:@"."]) continue;
-            NSString *e = n.pathExtension.lowercaseString;
-            if ([e isEqualToString:@"gif"] || [e isEqualToString:@"mp4"] ||
-                [e isEqualToString:@"mov"] || [e isEqualToString:@"m4v"]) {
-                if (![out containsObject:n]) [out addObject:n];
-            }
-        }
-    }
-    return [out sortedArrayUsingSelector:@selector(compare:)];
-}

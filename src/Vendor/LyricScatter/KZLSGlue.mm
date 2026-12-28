@@ -265,12 +265,8 @@ void KZLyricInstall(void) {
     @try { diLSInstall(); } @catch (__unused NSException *e) {}
 }
 
-// MRU 侧：装「展开岛文字」模块（它就是原码 diActivityInstall 里那套文字 hook）
-extern "C" void KZExpTextInstall(void);
-extern "C" NSString *KZLyricSharedDir(void) { return diMruSharedDir(); }
-extern "C" void KZLSWriteLyricBridge(UIView *root, NSArray *stable) {
-    diLSWriteLyric(root, stable);
-}
+// MRU 侧：原码就是在 MRUActivityNowPlayingViewController 的 viewDidLayoutSubviews 里
+// 把当前歌词写出去。这里只负责把那个 hook 装上（可重试），不再自己扫窗口。
 void KZLyricSyncFromMRU(void) {
-    @try { KZExpTextInstall(); } @catch (__unused NSException *e) {}
+    @try { KZInstallTextHook(); } @catch (__unused NSException *e) {}
 }

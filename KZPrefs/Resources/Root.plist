@@ -70,26 +70,6 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSLinkCell</string>
-			<key>cellClass</key>
-			<string>KZIconLinkCell</string>
-			<key>detail</key>
-			<string>KZLyricPageController</string>
-			<key>height</key>
-			<integer>58</integer>
-			<key>kzColor</key>
-			<string>#4CA6FF</string>
-			<key>kzIcon</key>
-			<string>textformat.size</string>
-			<key>kzPlist</key>
-			<string>KZExpText</string>
-			<key>kzSubtitle</key>
-			<string>展开岛歌词/歌名的位置、缩放、投送按钮</string>
-			<key>label</key>
-			<string>展开岛文字</string>
-		</dict>
-		<dict>
-			<key>cell</key>
 			<string>PSGroupCell</string>
 		</dict>
 		<dict>

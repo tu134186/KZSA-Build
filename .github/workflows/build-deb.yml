@@ -4,7 +4,15 @@ on:
   workflow_dispatch:
   push:
     branches: ['**']
-    paths: ['.ci/build-request']
+    paths:
+      - '.ci/build-request'
+      - 'src/**'
+      - 'KZPrefs/**'
+      - 'layout/**'
+      - 'Makefile'
+      - 'control'
+      - 'VERSION.txt'
+      - 'KZSA.plist'
 
 permissions:
   contents: write

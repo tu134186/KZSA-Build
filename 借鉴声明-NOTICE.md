@@ -1,33 +1,26 @@
 # 借鉴声明（NOTICE）
 
-本插件（KZSA）的「岛背景」模块（`src/Background/KZBG.xm` / `KZBGAPI.h`）
-在实现上**借鉴并采用了以下开源项目的做法**：
+本插件（KZSA）的「歌词粒子」模块（`src/Vendor/LyricScatter/DILyricScatter373.inc`）
+**逐字照抄自以下开源项目**（未做修改）：
 
 - **漂流岛 DriftIsland** v3.2.90
   - 作者：独白
   - 源码：https://github.com/abgg332/driftisland-pub
-  - 采用的做法：
-    1. 素材层用 `insertSubview:atIndex:0` 垫到灵动岛容器最底层（系统图标文字照常画在上面）
-    2. **每个岛容器各挂一个自己的素材层**，层自带 `CADisplayLink`，
-       每帧把 frame 对齐到宿主 `presentationLayer.bounds`（外扩 2pt），圆角跟着宿主
-    3. 视频层 `+layerClass` 返回 `AVPlayerLayer`，`AVQueuePlayer + AVPlayerLooper` 循环，
-       muted，并剥掉音轨
-    4. 音频会话只设类别 `AVAudioSessionCategoryAmbient` + `MixWithOthers`，**绝不 setActive**
-    5. 摘掉系统铺在岛底的黑色 HDR 增益图 `_SBGainMapView`（否则中间看不到素材）
-    6. 几何静止时 displaylink 降到 30fps 省电
+  - 采用范围：歌词粒子本体 `DILyricScatter373.inc`、以及它调用的「挑歌词」逻辑
+    （`diActivityTextApply` 等，搬在 `KZLSGlue.mm` 里）
 
-**2.7.6 起：以下代码块是直接照抄 DriftIsland 的源码**（保留原注释思路，改了类名/日志调用）：
-- `DIVideoView +loadVideo:` 的「AVMutableComposition 只保留视频轨、剥掉音轨」做法
-- `DIVideoView -syncFrameToHost` 的「每帧对齐 presentationLayer.bounds，外扩 2pt；
-  cornerRadius 跟宿主；几何静止降 30fps」做法
-- `DIVideoView` 的「播放器 2 秒起不来就重播/重载」看门狗
-- `setupAudioSession` 的「只设 Ambient+MixWithOthers、绝不 setActive」
-- `_SBGainMapView` 摘除（rascalblackpill 0.1 的做法）
+`KZLSGlue.mm` 只做三件事：补齐那个 `.inc` 需要的 6 个外部符号、提供两个入口
+（SpringBoard 侧安装 / MediaRemoteUI 侧写歌词）、以及照原码搬过来的挑歌词函数。
 
 说明：DriftIsland 仓库根目录未附带 LICENSE 文件（只有它内嵌的 touchviz 子项目带 MIT 许可）。
-本项目按其公开源码的做法/代码实现；若原作者认为不妥，可联系删除。
+本项目按其公开源码的实现使用；若原作者认为不妥，可联系删除。
 
-另外，本插件还使用了自己写的模块：
-- 写轮眼 / 录屏红点替换（KZEye）
-- 193pt 灵动岛拉长 / 右岛素材（KZDance）
-- 岛背景素材选择界面（KZPrefs）
+---
+
+本插件其余模块为自己编写：
+- 写轮眼 / 录屏红点替换（`src/Eye/KZEye.xm`）
+- 193pt 灵动岛拉长 / 右岛素材（`src/Dance/KZDance.xm`）
+- 设置界面（`KZPrefs`）
+
+> 2.9.10 起已整体移除「岛背景（GIF / MP4）」模块（`src/Background/` 与
+> `KZPrefs/Lists/KZBGListController.mm`），本声明中不再涉及该功能。

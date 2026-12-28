@@ -65,7 +65,6 @@ static NSInteger kzMax(id self, SEL _cmd) {
 // 歌词粒子模块（代码来自 DriftIsland 3.2.90，见 src/Vendor/LyricScatter/）
 extern void KZLyricInstall(void);
 extern void KZLyricSyncFromMRU(void);
-extern void KZExpTextExport(void);
 static BOOL KZIsMRUProcess(void) {
     NSString *b = [NSBundle mainBundle].bundleIdentifier;
     return [b isEqualToString:@"com.apple.MediaRemoteUI"];
@@ -150,7 +149,6 @@ static void KZLogCapRec(void) {
 static void KZTick(void) {
     if (KZIsMRUProcess()) { KZLyricSyncFromMRU(); return; }   // MRU 进程：只负责把歌词写出去
     KZLyricInstall();                                          // SpringBoard：装歌词粒子
-    KZExpTextExport();                                         // SpringBoard：导出展开岛文字参数
     KZCVLogFlush(NO);
     KZReportCaught();
     KZInstall();

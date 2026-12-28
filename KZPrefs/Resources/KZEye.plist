@@ -128,7 +128,7 @@
 			<key>cell</key>
 			<string>PSStaticTextCell</string>
 			<key>default</key>
-			<real>1.2</real>
+			<real>0.5</real>
 			<key>key</key>
 			<string>breatheDur</string>
 			<key>label</key>
@@ -144,7 +144,7 @@
 			<key>cell</key>
 			<string>PSStaticTextCell</string>
 			<key>default</key>
-			<real>0.1</real>
+			<real>0.3</real>
 			<key>key</key>
 			<string>breatheMin</string>
 			<key>label</key>

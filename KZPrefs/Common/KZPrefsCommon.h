@@ -38,11 +38,6 @@ extern NSString *const kKZKeyDanceScale;
 extern NSString *const kKZKeyDanceOffX;
 extern NSString *const kKZKeyDanceOffY;
 extern NSString *const kKZKeyDiagMode;
-extern NSString *const kKZKeyBGOn;
-extern NSString *const kKZKeyBGSet;
-extern NSString *const kKZKeyBGScale;
-extern NSString *const kKZKeyBGOffX;
-extern NSString *const kKZKeyBGOffY;
 
 id KZPrefRaw(NSString *key);
 NSString *KZPrefStr(NSString *key);
@@ -71,5 +66,3 @@ void KZEyeMigrateLegacy(void);
 NSString *KZDanceRootEnsure(void);
 NSArray<NSString *> *KZDanceSetNames(void);
 
-NSString *KZBGRootEnsure(void);
-NSArray<NSString *> *KZBGFileNames(void);
