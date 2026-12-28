@@ -23956,6 +23956,9 @@ extern "C" void KZIslandBGInstall(void) {
     static BOOL kzInstalled = NO;
     if (kzInstalled) return;
     kzInstalled = YES;
+    /* 2.10.1 隔离测试：先一律不安装，确认"只把代码编进来"不会影响眼睛/跳舞。
+       确认后再逐个打开下面的调用，定位到底哪一个冲突。 */
+    if (getenv("KZ_ISLAND_BG_ENABLE") == NULL) return;
     @autoreleasepool {
         @try { refreshPrefs(); } @catch (__unused NSException *e) {}
         @try { diInstallDisplayPower328(); } @catch (__unused NSException *e) {}
