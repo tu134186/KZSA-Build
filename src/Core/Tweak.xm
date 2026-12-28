@@ -62,7 +62,7 @@ static NSInteger kzMax(id self, SEL _cmd) {
     return v;
 }
 
-// 歌词掉落模块（代码来自 DriftIsland 3.2.90，见 src/Vendor/LyricScatter/）
+// 歌词粒子模块（代码来自 DriftIsland 3.2.90，见 src/Vendor/LyricScatter/）
 extern void KZLyricInstall(void);
 extern void KZLyricSyncFromMRU(void);
 static BOOL KZIsMRUProcess(void) {
