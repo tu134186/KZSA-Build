@@ -1,5 +1,5 @@
 //  KZLSGlue.mm
-//  歌词粒子（歌词掉落）模块 —— 依赖补充
+//  歌词粒子模块 —— 依赖补充
 //
 //  【代码来源】核心功能代码 DILyricScatter373.inc 逐字照抄自
 //  漂流岛 DriftIsland v3.2.90（作者 独白，github.com/abgg332/driftisland-pub），未做修改。
