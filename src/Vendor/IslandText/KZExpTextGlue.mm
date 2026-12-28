@@ -91,7 +91,12 @@ static BOOL diMruPrefOn(void) { return NO; }
 extern void KZLSWriteLyricBridge(UIView *root, NSArray *stable);
 
 /* 原码里所有 diLSWriteLyric(root, stable) 都调这个同名包装 */
-#define diLSWriteLyric(root, stable) KZLSWriteLyricBridge((root), (stable))
+#define KZLSWriteLyric(root, stable) KZLSWriteLyricBridge((root), (stable))
+
+/* 原码里定义在别处、本模块要用到的几个全局（原样搬） */
+static UIColor *gNotifyColor = nil;      /* 原码全局: 通知配色 */
+static char kLabelFlowMask;              /* 原码全局: 流光关联对象 key */
+static IMP gDIActivityOrigLayout;        /* 原码全局: 素材布局 hook 原函数 */
 
 #include "DIExpText.inc"
 
