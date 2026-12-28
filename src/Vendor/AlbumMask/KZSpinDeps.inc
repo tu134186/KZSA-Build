@@ -1,3 +1,11 @@
+static void (*gMRGetNowPlayingInfo)(dispatch_queue_t, void (^)(CFDictionaryRef)) = NULL;
+static void (*gMRRegisterNotes)(dispatch_queue_t) = NULL;
+static CFStringRef *gMRArtworkKeyPtr = NULL;
+static CFStringRef *gMRRateKeyPtr = NULL;
+static CFStringRef *gMRTitleKeyPtr = NULL;
+static BOOL gMRTried = NO;
+
+/* 以下为 Tweak.mm 原码摘录 */
 static NSInteger gDIPlayRateState=-1;   /* Tweak.mm:60 原样 */
 
 /* Tweak.mm:20027 原样 */
@@ -43,10 +51,4 @@ static void diNPLoadMediaRemote(void) {
         RLog(@"[背景] MediaRemote 取不到 MRMediaRemoteGetNowPlayingInfo, 背景暂不可用");
 }
 
-/* Tweak.mm:21101/21104 原样 */
-static void (*gMRGetNowPlayingInfo)(dispatch_queue_t, void (^)(CFDictionaryRef)) = NULL;
-static void (*gMRRegisterNotes)(dispatch_queue_t) = NULL;
-static CFStringRef *gMRArtworkKeyPtr = NULL;
-static CFStringRef *gMRRateKeyPtr = NULL;
-static CFStringRef *gMRTitleKeyPtr = NULL;
-static BOOL gMRTried = NO;
+
