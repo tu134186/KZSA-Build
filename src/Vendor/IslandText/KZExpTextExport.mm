@@ -8,7 +8,7 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <QuartzCore/QuartzCore.h>
 
-extern NSString *KZLyricSharedDir(void);   // MRU 容器（KZLSGlue.mm 里提供）
+extern "C" NSString *KZLyricSharedDir(void);   // MRU 容器（KZLSGlue.mm 里提供）
 
 static NSString *KZExpPrefStr(NSString *key, NSString *def) {
     CFPreferencesAppSynchronize(CFSTR("xc.lzsxcl.dynamic.prefs"));
