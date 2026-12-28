@@ -174,7 +174,9 @@ jobs:
           dest = Path('_unpacked'); subprocess.run(['dpkg-deb','-x',str(deb),str(dest)], check=True)
           assert len(list(dest.rglob('KZSA.dylib'))) == 1
           prefbin = next(dest.rglob('KZPrefs.bundle/KZPrefs'))
-          nmout = subprocess.check_output(['nm', '-u', str(prefbin)], text=True)
+          # Linux 上的 nm 是 GNU 版，读不了 Mach-O；用 llvm-nm
+          NM = shutil.which('llvm-nm') or shutil.which('nm')
+          nmout = subprocess.check_output([NM, '-u', str(prefbin)], text=True)
           bad = [l.strip() for l in nmout.splitlines() if 'KZ' in l and not l.strip().endswith(':')]
           assert not bad, ('KZPrefs 里有未定义的 KZ 符号（ObjC/ObjC++ 符号名不一致）', bad)
           out = Path('_delivery'); out.mkdir(exist_ok=True)
