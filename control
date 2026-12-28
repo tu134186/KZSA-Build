@@ -1,6 +1,6 @@
 Package: com.minis.kzsa
 Name: KZ SA Probe
-Version: 2.9.9
+Version: 3.0.0
 Architecture: iphoneos-arm64
 Description: 把系统录屏红点换成写轮眼（跳舞式：录屏拉长岛 193pt + 右槽跳舞素材；左岛素材与跳舞素材都可导入切换）
 Maintainer: Minis
