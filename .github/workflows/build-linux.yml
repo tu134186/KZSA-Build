@@ -158,7 +158,9 @@ jobs:
       - name: Compile DEB
         run: |
           set -o pipefail
-          make clean package FINALPACKAGE=1 2>&1 | tee build-output.log
+          # 注意：LLD 不支持 arm64e（authenticated pointers），这里只编 arm64。
+          # arm64 的 dylib 在 arm64e 进程（SpringBoard）里能正常加载，够用。
+          make clean package FINALPACKAGE=1 ARCHS=arm64 2>&1 | tee build-output.log
 
       - name: Verify package
         run: |
