@@ -5,7 +5,7 @@ INSTALL_TARGET_PROCESSES = SpringBoard
 
 include $(THEOS)/makefiles/common.mk
 
-SUBPROJECTS += KZPrefs
+SUBPROJECTS += KZPrefs KZIslandBG
 
 TWEAK_NAME = KZSA
 KZSA_FILES = src/Common/KZCommon.mm src/Core/Tweak.xm src/Eye/KZEye.xm src/Dance/KZDance.xm src/Vendor/LyricScatter/KZLSGlue.mm
