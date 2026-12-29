@@ -254,13 +254,14 @@ static void KZTick(void) {
             KZCVLogFlush(YES);
             KZStopDanceLink();
             KZOnceReset();
-            if (KZEyeTrackedCount() > 0) {
-                KZEyeClearTracked();
-                KZRestoreHiddenContent();
-                KZRemoveAllDance();
-                KZReleaseDanceFrames();
-                KZOnce(@"clean", @"[inject] 录屏结束，已移除素材");
-            }
+            // 2.9.12：不管有没有跟踪到宿主都要清。
+            // 旧写法把「摘跳舞视图」藏在 KZEyeTrackedCount() > 0 里面，万一这次录屏没登记到宿主，
+            // 跳舞视图就会留在系统复用的岛上容器里 —— 之后有实时活动、岛一变形它就露出来闪两秒。
+            KZEyeClearTracked();
+            KZRestoreHiddenContent();
+            KZRemoveAllDance();
+            KZReleaseDanceFrames();
+            KZOnce(@"clean", @"[inject] 录屏结束，已移除素材");
             if (recDur > 0) {
                 NSString *recStr = [NSString stringWithFormat:@"%02ld:%02ld 已清理",
                                     (long)((long)recDur / 60), (long)((long)recDur % 60)];

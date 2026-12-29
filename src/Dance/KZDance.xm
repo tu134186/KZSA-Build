@@ -270,8 +270,14 @@ static void KZContainerDanceSync(UIView *cont, CGSize passedSize) {
 
     KZDanceView *v = mv;
     if (!ok) {
-        if (v && (!v.hidden || v.isAnimating)) {
-            [UIView performWithoutAnimation:^{ v.hidden = YES; [v stopAnimating]; }];
+        if (v) {
+            if (!KZEyeAllowed() || !gPrefOn) {
+                // 2.9.12：根本没在录屏（或跳舞开关关了）→ 直接摘掉，别留个隐藏视图在容器里，
+                // 系统把容器复用到实时活动时它会重新露出半截。
+                [v removeFromSuperview];
+            } else if (!v.hidden || v.isAnimating) {
+                [UIView performWithoutAnimation:^{ v.hidden = YES; [v stopAnimating]; }];
+            }
         }
         if (KZDiagOn()) KZFrameLog(cont, modelSize, size, v, @"notok");
         return;
@@ -438,6 +444,12 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
                 }
                 // 容器级跳舞同步（每次 setFrame 都跟手，变形时不会跑出岛）
                 KZContainerDanceSync(self, r.size);
+            } else if (!gDanceLink) {
+                // 2.9.12：这个容器不是录屏用的，当前也没在录屏（逐帧同步没跑）——
+                // 把上次录屏可能残留的跳舞视图清掉，免得实时活动让岛变形时闪一下。
+                for (UIView *s in [self.subviews copy]) {
+                    if (s.tag == KZ_DANCE_TAG) [s removeFromSuperview];
+                }
             }
         }
     } @catch (id e) { KZCaught(@"KZDance.xm:kzCVSetFrame", e); }
