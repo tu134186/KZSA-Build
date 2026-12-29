@@ -39,18 +39,26 @@ CHK
 chmod 755 /var/jb/usr/bin/kzsa-check 2>/dev/null
 # 2.0.16：跳舞素材切换目录（导入的素材放这里，权限给 mobile 读写）
 mkdir -p /var/mobile/DynamicIsland/dance_sets 2>/dev/null
-# 2.9.11：目录 755 / 文件 644 就够（原来是 777 谁都能写）；顺手修正历史文件属主
-chown -R mobile:wheel /var/mobile/DynamicIsland/dance_sets 2>/dev/null
-find /var/mobile/DynamicIsland/dance_sets -type d -exec chmod 755 {} + 2>/dev/null
-find /var/mobile/DynamicIsland/dance_sets -type f -exec chmod 644 {} + 2>/dev/null
+chown mobile:wheel /var/mobile/DynamicIsland/dance_sets 2>/dev/null
+chmod 777 /var/mobile/DynamicIsland/dance_sets 2>/dev/null
 echo "[kzsa] dance_sets: $(ls -ld /var/mobile/DynamicIsland/dance_sets 2>&1)"
 
 # 2.0.17：写轮眼素材目录（导入的素材放这里，权限给 mobile 读写）
 mkdir -p /var/mobile/DynamicIsland/eye_sets 2>/dev/null
-# 2.9.11：目录 755 / 文件 644 就够（原来是 777 谁都能写）；顺手修正历史文件属主
-chown -R mobile:wheel /var/mobile/DynamicIsland/eye_sets 2>/dev/null
-find /var/mobile/DynamicIsland/eye_sets -type d -exec chmod 755 {} + 2>/dev/null
-find /var/mobile/DynamicIsland/eye_sets -type f -exec chmod 644 {} + 2>/dev/null
+chown mobile:wheel /var/mobile/DynamicIsland/eye_sets 2>/dev/null
+chmod 777 /var/mobile/DynamicIsland/eye_sets 2>/dev/null
 echo "[kzsa] eye_sets: $(ls -ld /var/mobile/DynamicIsland/eye_sets 2>&1)"
+
+# 模块化功能素材目录（P0：新增模块按同样三段建立）
+for m in widgethide colorisland islandfx pillhide rhythm; do
+  mkdir -p "/var/mobile/DynamicIsland/$m" 2>/dev/null
+  chown mobile:wheel "/var/mobile/DynamicIsland/$m" 2>/dev/null
+  chmod 777 "/var/mobile/DynamicIsland/$m" 2>/dev/null
+done
+
+# KZSAudio 子 tweak（mediaserverd 侧 FFT 采样）权限
+DL=/Library/MobileSubstrate/DynamicLibraries
+chown mobile:wheel "$DL/KZSAudio.dylib" 2>/dev/null
+chmod 644 "$DL/KZSAudio.dylib" 2>/dev/null
 
 exit 0
