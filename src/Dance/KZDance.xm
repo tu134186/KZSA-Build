@@ -447,7 +447,8 @@ void kzCVSetFrame(id self, SEL _cmd, CGRect r) {
             } else if (!gDanceLink) {
                 // 2.9.12：这个容器不是录屏用的，当前也没在录屏（逐帧同步没跑）——
                 // 把上次录屏可能残留的跳舞视图清掉，免得实时活动让岛变形时闪一下。
-                for (UIView *s in [self.subviews copy]) {
+                UIView *cv = (UIView *)self;      // hook 的 self 是 id，取属性要先转成 UIView
+                for (UIView *s in [cv.subviews copy]) {
                     if (s.tag == KZ_DANCE_TAG) [s removeFromSuperview];
                 }
             }
