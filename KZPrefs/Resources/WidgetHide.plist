@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>default</key><false/>
+			<key>key</key><string>enabled</string>
+			<key>label</key><string>启用组件隐藏</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>default</key><true/>
+			<key>key</key><string>widgetHideSystemOn</string>
+			<key>label</key><string>隐藏系统组件底板</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>default</key><true/>
+			<key>key</key><string>widgetHideDarkOn</string>
+			<key>label</key><string>强制深色</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSGroupCell</string>
+			<key>footerText</key><string>绘制阈值：大于该尺寸的背景绘制指令会被丢弃，只保留组件内容。</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSStaticTextCell</string>
+			<key>default</key><real>150</real>
+			<key>key</key><string>widgetHideMaxW</string>
+			<key>label</key><string>最大元素宽</string>
+			<key>max</key><real>400</real>
+			<key>min</key><real>40</real>
+			<key>step</key><real>10</real>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSStaticTextCell</string>
+			<key>default</key><real>150</real>
+			<key>key</key><string>widgetHideMaxH</string>
+			<key>label</key><string>最大元素高</string>
+			<key>max</key><real>400</real>
+			<key>min</key><real>40</real>
+			<key>step</key><real>10</real>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSGroupCell</string>
+			<key>footerText</key><string>启用应用列表见源码 KZWidgetHide.xm 的 diwReloadPrefs()（默认 TopWidgets+、Scriptable、LaunchPad）。</string>
+		</dict>
+		<dict>
+			<key>action</key><string>respringModule</string>
+			<key>cell</key><string>PSButtonCell</string>
+			<key>label</key><string>注销生效</string>
+		</dict>
+	</array>
+	<key>title</key><string>组件隐藏</string>
+</dict>
+</plist>
