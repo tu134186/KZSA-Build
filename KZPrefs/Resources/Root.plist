@@ -73,6 +73,76 @@
 			<string>PSGroupCell</string>
 		</dict>
 		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>cellClass</key>
+			<string>KZIconLinkCell</string>
+			<key>detail</key>
+			<string>KZModulePageController</string>
+			<key>height</key>
+			<integer>58</integer>
+			<key>kzColor</key>
+			<string>#FF6B8A</string>
+			<key>kzIcon</key>
+			<string>paintbrush</string>
+			<key>kzModule</key>
+			<string>ColorIsland</string>
+			<key>kzPlist</key>
+			<string>ColorIsland</string>
+			<key>kzSubtitle</key>
+			<string>三色渐变 · 流光</string>
+			<key>label</key>
+			<string>彩色岛渐变</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>cellClass</key>
+			<string>KZIconLinkCell</string>
+			<key>detail</key>
+			<string>KZModulePageController</string>
+			<key>height</key>
+			<integer>58</integer>
+			<key>kzColor</key>
+			<string>#AF52DE</string>
+			<key>kzIcon</key>
+			<string>sparkles.rectangle.stack</string>
+			<key>kzModule</key>
+			<string>IslandFx</string>
+			<key>kzPlist</key>
+			<string>IslandFx</string>
+			<key>kzSubtitle</key>
+			<string>边框流光 · 背部发光</string>
+			<key>label</key>
+			<string>边框与发光</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>cellClass</key>
+			<string>KZIconLinkCell</string>
+			<key>detail</key>
+			<string>KZModulePageController</string>
+			<key>height</key>
+			<integer>58</integer>
+			<key>kzColor</key>
+			<string>#8E8E93</string>
+			<key>kzIcon</key>
+			<string>circle.fill</string>
+			<key>kzModule</key>
+			<string>PillHide</string>
+			<key>kzPlist</key>
+			<string>PillHide</string>
+			<key>kzSubtitle</key>
+			<string>与隐藏红点二选一</string>
+			<key>label</key>
+			<string>隐藏药丸黑底</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+		</dict>
+		<dict>
 			<key>action</key>
 			<string>openMaterialDir</string>
 			<key>cell</key>

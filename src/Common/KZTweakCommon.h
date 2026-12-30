@@ -17,18 +17,14 @@
 #define KZ_DOMAIN "com.minis.kzprobe"
 #define KZ_PREF_DOMAIN "com.minis.kzsa"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
-// 2.9.11：素材变更专用通知。设置页导入/切换素材时发它，插件据此强制重读帧；
-// 普通调参数（大小/位置/速度）只发 KZ_NOTIFY，不再把 200 张帧从磁盘重读一遍。
-#define KZ_NOTIFY_MAT "com.minis.kzsa.material"
 #define KZ_EYE_TAG 0x4B5A
 #define KZ_DANCE_TAG 0x4B5D
 #define KZ_BG_TAG 0x4B60
-#define KZ_VER "2.9.12"
+#define KZ_VER "2.9.20"
 #define KZ_EYE_BUILTIN @"鼬"
 
 extern NSString *const kKZKeyEnabled;
 extern NSString *const kKZKeyHideDot;
-extern NSString *const kKZKeyEyeOn;      // 2.9.11：左岛眼睛独立开关
 extern NSString *const kKZKeyBreathe;
 extern NSString *const kKZKeyBreatheDur;
 extern NSString *const kKZKeyBreatheMin;
@@ -80,5 +76,23 @@ double KZEyeGate(void);
 
 // 窗口工具
 NSArray<UIWindow *> *KZAllWindows(void);
+
+#pragma mark - 模块公共能力（P0：独立偏好域 / 素材目录 / 视图 tag）
+
+// 视图 tag 从 0x4B70 起递增，避开 KZ_EYE_TAG / KZ_DANCE_TAG / KZ_BG_TAG
+#define KZ_MOD_TAG_BASE 0x4B70
+#define KZ_MOD_ASSETS_ROOT "/var/mobile/DynamicIsland"
+
+// 每个模块用独立偏好域 com.minis.kzsa.<module>，不污染主域，也不沿用漂流岛键名
+NSString *KZModDomain(NSString *name);
+NSString *KZModNotifyName(NSString *name);
+NSString *KZModAssetsDir(NSString *name);
+id KZModPrefRaw(NSString *name, NSString *key);
+BOOL KZModPrefBool(NSString *name, NSString *key, BOOL dflt);
+double KZModPrefNum(NSString *name, NSString *key, double dflt);
+NSString *KZModPrefStr(NSString *name, NSString *key);
+void KZModPrefSet(NSString *name, NSString *key, id value);
+void KZModPrefReload(NSString *name);
+void KZModPost(NSString *name);
 
 #endif

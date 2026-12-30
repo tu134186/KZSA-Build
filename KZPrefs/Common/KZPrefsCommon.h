@@ -11,13 +11,11 @@
 #define KZ_DOMAIN @"com.minis.kzsa"
 #define KZ_DIAG_DOMAIN @"com.minis.kzprobe"
 #define KZ_NOTIFY "com.minis.kzsa.changed"
-#define KZ_NOTIFY_MAT "com.minis.kzsa.material"
 #define KZ_DANCE_BUILTIN @"小狗跳舞"
 #define KZ_EYE_BUILTIN @"鼬"
 
 extern NSString *const kKZKeyEnabled;
 extern NSString *const kKZKeyHideDot;
-extern NSString *const kKZKeyEyeOn;
 extern NSString *const kKZKeyBreathe;
 extern NSString *const kKZKeyBreatheDur;
 extern NSString *const kKZKeyBreatheMin;
@@ -45,11 +43,7 @@ id KZPrefRaw(NSString *key);
 NSString *KZPrefStr(NSString *key);
 void KZPrefSet(NSString *key, id value);
 void KZPrefClear(NSString *key);
-// 2.9.11：滑块/开关的连续写入合并——同一批改动等 150ms 停手后只落盘一次、只发一次通知
-void KZPrefSetCoalesced(NSString *key, id value);
-void KZPrefFlushPending(void);
 void KZPost(void);
-void KZPostMat(void);   // 素材变了（导入/切换/删除）：插件据此强制重读帧/图片
 void KZShowAlert(UIViewController *vc, NSString *title, NSString *msg);
 
 NSArray *KZImagePickTypes(void);
