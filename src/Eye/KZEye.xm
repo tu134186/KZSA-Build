@@ -436,7 +436,6 @@ void KZInjectInto(UIView *host, NSString *slot) {
     if (!host) return;
     KZTrack(host);
     if (!KZPrefBool(kKZKeyEnabled, YES)) return;
-    if (!KZPrefBool(kKZKeyEyeOn, YES)) return;    // 2.9.11：左岛眼睛独立开关（关掉不影响拉长岛/右岛跳舞）
     if (!KZEyeAllowed()) return;    // 3-2-1 倒计时期间不动系统界面
 
     KZEyeDot *eye = nil;
@@ -450,10 +449,22 @@ void KZInjectInto(UIView *host, NSString *slot) {
         eye.alpha = 1.0;
         eye.img.alpha = 0.0;
         [host addSubview:eye];
-        [UIView animateWithDuration:0.18 delay:0
-                            options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
-                         animations:^{ eye.img.alpha = 1.0; }
-                         completion:nil];
+        // 不使用 UIView block animation：该注入路径由 SpringBoard 定时器高频触发，
+        // 在系统重建 accessory / 释放旧视图的边界时，UIKit block 动画初始化可能
+        // 对已失效的动画目标执行 retain，导致 SpringBoard 主线程 EXC_BAD_ACCESS。
+        // 直接给当前 image layer 添加 Core Animation，避免 block 捕获 UIView，
+        // 同时保留原来的 0.18s 淡入效果。
+        UIImageView *fadeTarget = eye.img;
+        if (fadeTarget && fadeTarget.layer) {
+            fadeTarget.alpha = 1.0; // model value
+            CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+            fade.fromValue = @(0.0);
+            fade.toValue = @(1.0);
+            fade.duration = 0.18;
+            fade.removedOnCompletion = YES;
+            fade.fillMode = kCAFillModeBoth;
+            [fadeTarget.layer addAnimation:fade forKey:@"kzeye.fadein"];
+        }
         if (KZDiagOn()) {
             KZOnce([NSString stringWithFormat:@"inj-%@", slot],
                    [NSString stringWithFormat:@"[inject] %@ ← %@ %.0fx%.0f t=%.2f",

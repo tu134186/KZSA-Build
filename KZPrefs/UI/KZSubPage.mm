@@ -61,7 +61,8 @@
         [super setPreferenceValue:value specifier:specifier];
         return;
     }
-    KZPrefSetCoalesced(key, value);   // 2.9.11：停手 150ms 才落盘 + 只发一次通知
+    KZPrefSet(key, value);
+    KZPost();
 }
 
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
@@ -109,4 +110,43 @@ static NSString *const kKZLyricDomain = @"xc.lzsxcl.dynamic.prefs";
     return v;
 }
 
+@end
+
+
+// ============================================================================
+// 通用模块设置页：所有模块化移植功能共用本控制器，不再需要每个模块写 PageController。
+// 主页行的 kzModule = "ColorIsland" 决定偏好域 com.minis.kzsa.ColorIsland 与
+// 通知名 com.minis.kzsa.ColorIsland.changed；读写与 KZModPrefRaw / KZModPrefSet 对齐。
+// ============================================================================
+@interface KZModulePageController : KZSubPageController
+@end
+
+@implementation KZModulePageController
+
+- (NSString *)kzModuleName {
+    NSString *n = [self.specifier propertyForKey:@"kzModule"];
+    return [n isKindOfClass:NSString.class] && n.length ? n : @"Example";
+}
+- (CFStringRef)kzDomain {
+    return (__bridge CFStringRef)[@"com.minis.kzsa." stringByAppendingString:[self kzModuleName]];
+}
+- (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
+    NSString *key = [specifier propertyForKey:@"key"];
+    if (!key) { [super setPreferenceValue:value specifier:specifier]; return; }
+    CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value, [self kzDomain]);
+    CFPreferencesAppSynchronize([self kzDomain]);
+    NSString *notify = [NSString stringWithFormat:@"com.minis.kzsa.%@.changed", [self kzModuleName]];
+    notify_post([notify UTF8String]);
+}
+- (id)readPreferenceValue:(PSSpecifier *)specifier {
+    NSString *key = [specifier propertyForKey:@"key"];
+    if (!key) return [super readPreferenceValue:specifier];
+    id v = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, [self kzDomain]));
+    if (!v) v = [specifier propertyForKey:@"default"];
+    return v;
+}
+- (void)respringModule {
+    NSString *notify = [NSString stringWithFormat:@"com.minis.kzsa.%@.respring", [self kzModuleName]];
+    notify_post([notify UTF8String]);
+}
 @end

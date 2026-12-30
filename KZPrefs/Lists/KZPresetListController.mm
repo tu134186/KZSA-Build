@@ -75,13 +75,6 @@
         for (NSURL *u in urls) {
             @autoreleasepool {
                 BOOL access = [u startAccessingSecurityScopedResource];
-                // 2.9.11：先看文件大小再读（整个文件要先进内存）
-                NSNumber *fsz = nil;
-                [u getResourceValue:&fsz forKey:NSURLFileSizeKey error:nil];
-                if (fsz.unsignedLongLongValue > 64ull * 1024 * 1024) {
-                    if (access) [u stopAccessingSecurityScopedResource];
-                    continue;
-                }
                 NSData *data = [NSData dataWithContentsOfURL:u];
                 if (access) [u stopAccessingSecurityScopedResource];
                 if (data.length < 100) continue;
@@ -141,7 +134,6 @@
             }
             if (ok == 1 && lastName.length) KZPrefSet(kKZKeyEyeSet, lastName);   // 单张导入：自动选中它
             KZPost();
-            KZPostMat();   // 2.9.11：素材变了，强制插件重读眼睛图
             [ss kzReloadList];
             NSString *msg = [NSString stringWithFormat:@"导入了 %ld 个素材", (long)ok];
             if (ow > 0) msg = [msg stringByAppendingFormat:@"（同名覆盖 %ld 个）", (long)ow];

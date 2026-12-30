@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>default</key><false/>
+			<key>key</key><string>enabled</string>
+			<key>label</key><string>隐藏药丸黑底</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSGroupCell</string>
+			<key>footerText</key><string>与 KZSA 原有「隐藏红点」功能重叠，建议只启用其中一个；展开态自动还原系统衬底，录屏期间自动避让。</string>
+		</dict>
+	</array>
+	<key>title</key><string>隐藏药丸黑底</string>
+</dict>
+</plist>

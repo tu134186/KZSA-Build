@@ -88,17 +88,27 @@ info = plistlib.loads(P('KZPrefs/Resources/Info.plist').read_bytes())
 assert info.get('CFBundleIdentifier') == 'com.minis.kzsa', \
     'Info.plist 的 CFBundleIdentifier 必须是 com.minis.kzsa（设置页默认写域靠它）'
 
-print(f'check_prefs ok: 主域 {len(prefs)} 键（bool {len(code_bool)} / num {len(code_num)}），'
-      f'歌词域 {len(lyric)} 键，bundle id={info.get("CFBundleIdentifier")}')
+# ---------- ③ 模块化独立域（P0） ----------
+root_items = plistlib.loads(P('KZPrefs/Resources/Root.plist').read_bytes()).get('items', [])
+modules = set()
+for it in root_items:
+    if isinstance(it, dict) and 'kzModule' in it:
+        m = it['kzModule']
+        assert re.fullmatch(r'[A-Z][A-Za-z0-9]*', m), f'模块名不合法: {m}'
+        page = P(f'KZPrefs/Resources/{m}.plist')
+        assert page.is_file(), f'缺少模块设置页: {page}'
+        page_items = plistlib.loads(page.read_bytes()).get('items', [])
+        keys = [x.get('key') for x in page_items if isinstance(x, dict) and 'key' in x]
+        # 逐字模块（原码读原版键名）允许用原版总开关键，如 ColorIsland 的 colorIslandOn
+        assert ('enabled' in keys) or ('colorIslandOn' in keys), f'{m}.plist 缺少总开关'
+        assert it.get('detail') in ('KZModulePageController', 'KZSubPageController'), \
+            f'{m}: 主页 detail 应为 KZModulePageController'
+        api = P(f'src/Modules/KZ{m}/KZ{m}API.h')
+        assert api.is_file(), f'缺少模块 API 头: {api}'
+        api_text = api.read_text()
+        for fn in ('Install', 'Tick', 'Reapply', 'Uninstall', 'Enabled'):
+            assert f'KZ{m}{fn}' in api_text, f'{m}: API.h 缺少 KZ{m}{fn}'
+        modules.add(m)
 
-# ---------- ③ 运行时读的键必须都在偏好快照白名单里 ----------
-# 2.9.11：Tweak 侧读偏好走 KZPrefSnapKeys 白名单（0.5s 快照）。新增了键却忘了加进白名单，
-# 表现就是「设置页能调，插件永远读到默认值」，很难查。这里直接自动比对，防止再踩。
-snap_src = P('src/Common/KZCommon.mm').read_text()
-m = re.search(r'keys = @\[(.*?)\];', snap_src, re.S)
-assert m, 'KZCommon.mm 里找不到 KZPrefSnapKeys 的白名单数组'
-snap = set(re.findall(r'kKZKey\w+', m.group(1)))
-used = set(re.findall(r'kKZKey\w+', tweak))
-missing_snap = sorted(used - snap)
-assert not missing_snap, f'源码读了但没进偏好快照白名单（读了永远拿默认值）: {missing_snap}'
-print(f'快照白名单覆盖 {len(snap)} 键，源码用到 {len(used)} 键，无遗漏')
+print(f'check_prefs ok: 主域 {len(prefs)} 键（bool {len(code_bool)} / num {len(code_num)}），'
+      f'歌词域 {len(lyric)} 键，模块 {len(modules)} 个，bundle id={info.get("CFBundleIdentifier")}')
