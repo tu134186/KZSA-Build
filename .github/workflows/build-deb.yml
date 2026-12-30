@@ -57,6 +57,7 @@ jobs:
               f.write('DELIVERY_VERSION=' + version + '\n')
           PY
           python3 tests/check_prefs.py
+          python3 tools/doctor_modular.py .
 
       - name: Test zip parser
         run: |

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>colorIslandOn</string>
+			<key>label</key>
+			<string>彩色岛渐变</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>key</key>
+			<string>colorIslandFlow</string>
+			<key>label</key>
+			<string>流光特效</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>default</key>
+			<string>B5CCFF,C6A8FF,FFC6DE</string>
+			<key>key</key>
+			<string>colorIslandColors</string>
+			<key>label</key>
+			<string>三色渐变（HEX，逗号分隔）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>录屏期间自动避让，避免与写轮眼 / 右岛跳舞重叠；渐变层固定在岛画布最底层，GPU 合成。</string>
+		</dict>
+	</array>
+	<key>title</key>
+	<string>彩色岛渐变</string>
+</dict>
+</plist>
