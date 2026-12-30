@@ -1,4 +1,5 @@
 #import "KZTweakCommon.h"
+#import <notify.h>
 
 #pragma mark - 日志
 
@@ -41,7 +42,6 @@ void KZCaught(NSString *where, id e) {
 // 偏好键名集中管理（字符串值与原代码逐字一致）
 NSString *const kKZKeyEnabled = @"enabled";
 NSString *const kKZKeyHideDot = @"hideDot";
-NSString *const kKZKeyEyeOn = @"eyeOn";
 NSString *const kKZKeyBreathe = @"breathe";
 NSString *const kKZKeyBreatheDur = @"breatheDur";
 NSString *const kKZKeyBreatheMin = @"breatheMin";
@@ -70,7 +70,7 @@ void KZPrefCacheClear(void) { gPrefSnap = nil; gPrefSnapAt = 0; }
 static NSArray<NSString *> *KZPrefSnapKeys(void) {
     static NSArray<NSString *> *keys = nil;
     if (!keys) {
-        keys = @[ kKZKeyEnabled, kKZKeyHideDot, kKZKeyEyeOn, kKZKeyBreathe, kKZKeyBreatheDur,
+        keys = @[ kKZKeyEnabled, kKZKeyHideDot, kKZKeyBreathe, kKZKeyBreatheDur,
                   kKZKeyBreatheMin, kKZKeyScale, kKZKeyOffX, kKZKeyOffY,
                   kKZKeyDuration, kKZKeyEyeRoot, kKZKeyEyeSet, kKZKeyDanceRoot,
                   kKZKeyDanceSet, kKZKeyDanceSpeed, kKZKeyDanceOn, kKZKeyStretchOn,
@@ -184,9 +184,8 @@ void KZCVLogFlush(BOOL force) {
     gCVLogDirty = NO;
     gCVLogFlushedAt = now;
     if (!gCVLogBuf) return;
-    // 2.9.11：不再每次落盘都 CFPreferencesAppSynchronize。
-    // cfprefsd 是各进程共享的存储，写完立刻能被读到；synchronize 只是强制刷盘，逐帧频次下纯属白等 IO。
     CFPreferencesSetAppValue(CFSTR("cvlog"), (__bridge CFStringRef)[gCVLogBuf copy], CFSTR(KZ_DOMAIN));
+    CFPreferencesAppSynchronize(CFSTR(KZ_DOMAIN));
     @try {
         [gCVLogBuf writeToFile:@"/var/mobile/DynamicIsland/cvlog.txt" atomically:YES
                       encoding:NSUTF8StringEncoding error:nil];
@@ -201,4 +200,83 @@ void KZCVLog(NSString *line) {
     if (gCVLogBuf.length > 60000) [gCVLogBuf deleteCharactersInRange:NSMakeRange(0, gCVLogBuf.length - 50000)];
     gCVLogDirty = YES;
     KZCVLogFlush(NO);
+}
+
+#pragma mark - 模块公共能力（P0：独立偏好域 / 素材目录 / 通知）
+
+NSString *KZModDomain(NSString *name) {
+    return [@"com.minis.kzsa." stringByAppendingString:name ?: @"example"];
+}
+NSString *KZModNotifyName(NSString *name) {
+    return [NSString stringWithFormat:@"com.minis.kzsa.%@.changed", name ?: @"example"];
+}
+NSString *KZModAssetsDir(NSString *name) {
+    return [NSString stringWithFormat:@"%s/%@", KZ_MOD_ASSETS_ROOT, name ?: @"example"];
+}
+void KZModPost(NSString *name) {
+    notify_post([KZModNotifyName(name) UTF8String]);
+}
+
+// 每个模块独立 0.5s 快照：一次读该域全部键，避免每帧 CFPreferencesCopyAppValue
+static NSMutableDictionary<NSString *, NSMutableDictionary *> *gModSnaps = nil;
+static NSMutableDictionary<NSString *, NSNumber *> *gModSnapAt = nil;
+
+void KZModPrefReload(NSString *name) {
+    [gModSnaps removeObjectForKey:name];
+    [gModSnapAt removeObjectForKey:name];
+}
+
+static NSDictionary *KZModSnap(NSString *name) {
+    double now = CACurrentMediaTime();
+    NSNumber *at = gModSnapAt[name];
+    if (at && now - at.doubleValue <= 0.5) {
+        NSDictionary *cached = gModSnaps[name];
+        if (cached) return cached;
+    }
+    NSMutableDictionary *d = [NSMutableDictionary dictionary];
+    CFStringRef dom = (__bridge CFStringRef)KZModDomain(name);
+    CFArrayRef keys = CFPreferencesCopyKeyList(dom, kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+    if (keys) {
+        CFDictionaryRef vals = CFPreferencesCopyMultiple(keys, dom, kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+        if (vals) {
+            for (id k in (__bridge NSArray *)keys) {
+                id v = (__bridge id)CFDictionaryGetValue(vals, (__bridge const void *)k);
+                if (v) d[k] = v;
+            }
+            CFRelease(vals);
+        }
+        CFRelease(keys);
+    }
+    if (!gModSnaps) gModSnaps = [NSMutableDictionary dictionary];
+    if (!gModSnapAt) gModSnapAt = [NSMutableDictionary dictionary];
+    gModSnaps[name] = d;
+    gModSnapAt[name] = @(now);
+    return d;
+}
+
+id KZModPrefRaw(NSString *name, NSString *key) {
+    return KZModSnap(name)[key];
+}
+BOOL KZModPrefBool(NSString *name, NSString *key, BOOL dflt) {
+    id v = KZModPrefRaw(name, key);
+    if ([v isKindOfClass:[NSNumber class]]) return [v boolValue];
+    if ([v isKindOfClass:[NSString class]]) return [(NSString *)v boolValue];
+    return dflt;
+}
+double KZModPrefNum(NSString *name, NSString *key, double dflt) {
+    id v = KZModPrefRaw(name, key);
+    if ([v isKindOfClass:[NSNumber class]]) return [v doubleValue];
+    if ([v isKindOfClass:[NSString class]]) return [(NSString *)v doubleValue];
+    return dflt;
+}
+NSString *KZModPrefStr(NSString *name, NSString *key) {
+    id v = KZModPrefRaw(name, key);
+    return [v isKindOfClass:[NSString class]] ? v : nil;
+}
+void KZModPrefSet(NSString *name, NSString *key, id value) {
+    CFStringRef dom = (__bridge CFStringRef)KZModDomain(name);
+    if (value) CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value, dom);
+    else CFPreferencesSetAppValue((__bridge CFStringRef)key, NULL, dom);
+    CFPreferencesAppSynchronize(dom);
+    KZModPrefReload(name);
 }

@@ -17,6 +17,23 @@
 static void diPostFxTune(void) { notify_post("xc.lzsxcl.dynamic.prefs.changed"); }
 #define diStep(...) do { } while (0)
 
+/* —— 模块化接线：原码只服务歌词粒子域，现在按宿主页控制器的 kzDomain 取域 ——
+   KZLyricPageController 没有 kzDomain → 回落歌词域；KZModulePageController 有
+   → 取 com.minis.kzsa.<Module>（与设置页读写同一处）。 */
+@interface UIViewController (KZDIFxDomain)
+- (CFStringRef)kzDomain;
+@end
+
+static NSString *kzColorDomainOf(UIResponder *r) {
+    while (r && ![r isKindOfClass:UIViewController.class]) r = r.nextResponder;
+    if (r && [r respondsToSelector:@selector(kzDomain)]) {
+        CFStringRef d = nil;
+        @try { d = [(UIViewController *)r kzDomain]; } @catch (__unused NSException *e) {}
+        if (d) return [(__bridge NSString *)d copy];
+    }
+    return @"xc.lzsxcl.dynamic.prefs";
+}
+
 /* 原码 diColorFromHexStr（原样） */
 static UIColor *diColorFromHexStr(NSString *hex, UIColor *def) {
     if (!hex.length) return def;
@@ -48,6 +65,7 @@ static UIColor *diColorFromHexStr(NSString *hex, UIColor *def) {
 @interface DIFxColorBridge : NSObject <UIColorPickerViewControllerDelegate>
 @property (nonatomic, copy) NSString *key;
 @property (nonatomic, copy) NSString *modeKey;
+@property (nonatomic, copy) NSString *domain;
 @property (nonatomic, weak) id page;
 @end
 
@@ -65,27 +83,36 @@ static DIFxColorBridge *gDIFxColorBridge = nil;
         if (![c getWhite:&r alpha:&a]) return;
         g = b = r;
     }
-    NSString *hex = [NSString stringWithFormat:@"#%02X%02X%02X%02X",
-                     (unsigned)lround(r * 255.0), (unsigned)lround(g * 255.0),
-                     (unsigned)lround(b * 255.0), (unsigned)lround(a * 255.0)];
+    NSString *dom = self.domain.length ? self.domain : @"xc.lzsxcl.dynamic.prefs";
+    BOOL lyric = [dom isEqualToString:@"xc.lzsxcl.dynamic.prefs"];
+    /* 歌词粒子的解析器吃 #RRGGBBAA；模块原码（diColorFromHex）吃 #RRGGBB，写 8 位会串色 */
+    NSString *hex = lyric
+        ? [NSString stringWithFormat:@"#%02X%02X%02X%02X",
+           (unsigned)lround(r * 255.0), (unsigned)lround(g * 255.0),
+           (unsigned)lround(b * 255.0), (unsigned)lround(a * 255.0)]
+        : [NSString stringWithFormat:@"#%02X%02X%02X",
+           (unsigned)lround(r * 255.0), (unsigned)lround(g * 255.0),
+           (unsigned)lround(b * 255.0)];
     if ([hex isEqualToString:_lastHex]) return;
     CFTimeInterval now = CFAbsoluteTimeGetCurrent();
     if (now - _lastAt < 0.05) return;      /* 连续取色时最多 20 次/秒, 别把设置页拖卡 */
     _lastAt = now; _lastHex = hex;
+    CFStringRef domcf = (__bridge CFStringRef)dom;
     CFPreferencesSetAppValue((__bridge CFStringRef)self.key,
                              (__bridge CFPropertyListRef)hex,
-                             kKZLyricDomain);
+                             domcf);
     /* 选完色还用"跟随封面"就等于白选 —— 自动切到自定义 */
     if (self.modeKey.length) {
         id mv = (__bridge_transfer id)CFPreferencesCopyAppValue(
-            (__bridge CFStringRef)self.modeKey, kKZLyricDomain);
+            (__bridge CFStringRef)self.modeKey, domcf);
         if (!mv || [mv intValue] == 0) {
             CFPreferencesSetAppValue((__bridge CFStringRef)self.modeKey,
-                                     (__bridge CFPropertyListRef)@1, kKZLyricDomain);
+                                     (__bridge CFPropertyListRef)@1, domcf);
         }
     }
-    CFPreferencesAppSynchronize(kKZLyricDomain);
-    diPostFxTune();
+    CFPreferencesAppSynchronize(domcf);
+    if (lyric) diPostFxTune();
+    else notify_post([[dom stringByAppendingString:@".changed"] UTF8String]);
     diStep(@"配色 %@ = %@", self.key, hex);
 }
 
@@ -155,6 +182,7 @@ static DIFxColorBridge *gDIFxColorBridge = nil;
     if (!key.length) return;
     DIFxColorBridge *b = [DIFxColorBridge new];
     b.key = key;
+    b.domain = kzColorDomainOf(self);
     b.modeKey = [sp propertyForKey:@"diModeKey"];
     b.page = [self kzHostController];
     gDIFxColorBridge = b;
@@ -169,8 +197,14 @@ static DIFxColorBridge *gDIFxColorBridge = nil;
 
 /* ② 接线：原码从 specifier 的 diColorHex 取，我们直接读偏好域 */
 - (NSString *)kzCurrentHex {
-    id v = (__bridge_transfer id)CFPreferencesCopyAppValue(
-        (__bridge CFStringRef)[self.specifier propertyForKey:@"key"], kKZLyricDomain);
+    NSString *dom = kzColorDomainOf(self);
+    NSString *key = [self.specifier propertyForKey:@"key"];
+    id v = (__bridge_transfer id)CFPreferencesCopyAppValue((__bridge CFStringRef)key,
+                                                           (__bridge CFStringRef)dom);
+    if (![v isKindOfClass:NSString.class] || ![(NSString *)v length]) {
+        id def = [self.specifier propertyForKey:@"default"];
+        if ([def isKindOfClass:NSString.class] && [(NSString *)def length]) v = def;
+    }
     return [v isKindOfClass:NSString.class] ? v : nil;
 }
 

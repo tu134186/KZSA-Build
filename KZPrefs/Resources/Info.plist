@@ -2,13 +2,21 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleIdentifier</key><string>com.minis.kzsa</string>
-	<key>CFBundleName</key><string>KZPrefs</string>
-	<key>CFBundleExecutable</key><string>KZPrefs</string>
-	<key>CFBundlePackageType</key><string>BNDL</string>
-	<key>CFBundleShortVersionString</key><string>2.9.12</string>
-	<key>CFBundleVersion</key><string>2.9.12</string>
-	<key>NSPrincipalClass</key><string>KZRootListController</string>
-	<key>NSPhotoLibraryUsageDescription</key><string>选择图片 / GIF / 视频作为灵动岛素材</string>
+	<key>CFBundleExecutable</key>
+	<string>KZPrefs</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.minis.kzsa</string>
+	<key>CFBundleName</key>
+	<string>KZPrefs</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.9.21</string>
+	<key>CFBundleVersion</key>
+	<string>2.9.21</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>选择图片 / GIF / 视频作为灵动岛素材</string>
+	<key>NSPrincipalClass</key>
+	<string>KZRootListController</string>
 </dict>
 </plist>
